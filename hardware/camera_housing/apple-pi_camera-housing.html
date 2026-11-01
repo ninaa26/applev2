@@ -179,7 +179,7 @@ const P = window.API_HOUSING.p;   // the built design (tools/build_housing.py)
 const TRAP = { w: 97.5, peak: 110, sheet: 278, between: 227, lip: 25.5 }, CARD = { x: 87, z: 99 };
 const SENSOR = [2592 * 0.0014, 1944 * 0.0014], F = Math.hypot(...SENSOR) / 2 / (Math.PI / 3);
 const HALF = { across: SENSOR[1] / 2 / F, along: SENSOR[0] / 2 / F };
-const THETA = Math.atan2(TRAP.peak, TRAP.w), LEG = 1.8, GAP = 0.25;
+const THETA = Math.atan2(TRAP.peak, TRAP.w), LEG = 2.6, GAP = 0.25, FLARE = 2.4;   // the clips, as in build_housing.py
 
 // ---------------------------------------------------------------- renderer + scene
 const vp = $('#viewport');
@@ -301,7 +301,7 @@ scene.add(esp);
 }
 
 // ---------------------------------------------------------------- the numbers, the cross-section, the calculator
-const PANEL = Math.hypot(TRAP.w, TRAP.peak), LOOP = 1, WALL = 2, CLEAR = 2, DEPTH = 14;
+const PANEL = Math.hypot(TRAP.w, TRAP.peak), LOOP = 1, WALL = 2, CLEAR = 2, DEPTH = 30;
 function solve(lens, apexAngle, room, one, sheet = P.sheet, fit = P.fit) {   // build_housing.py's solve(), for the calculator
   const clipW = sheet + GAP + LEG;
   let th, base, halfIn, corner, run, edge;
@@ -320,8 +320,8 @@ function solve(lens, apexAngle, room, one, sheet = P.sheet, fit = P.fit) {   // 
     halfIn = (fit[1] + 2 * room) / 2 + (fit[2] + room) / Math.tan(base);
     corner = Math.max(TRAP.w - run + clipW / Math.sin(th), halfIn + WALL / Math.tan(base / 2));
   }
-  const gap = 2 * (TRAP.w - run), floor = edge + LOOP, height = corner * Math.tan(base), legIn = (GAP + LEG) / Math.sin(th);
-  const sight = Math.min(...[0, DEPTH * Math.sin(th)].map((d) => (gap / 2 + run * d / edge - legIn) - CARD.x * (1 - (edge - d) / lens)));
+  const gap = 2 * (TRAP.w - run), floor = edge + LOOP, height = corner * Math.tan(base);
+  const sight = Math.min(...[[0, GAP + LEG], [DEPTH * Math.sin(th), GAP + LEG + FLARE]].map(([d, off]) => (gap / 2 + run * d / edge - off / Math.sin(th)) - CARD.x * (1 - (edge - d) / lens)));
   return { lens, one, apexAngle: 180 - 2 * base * 180 / Math.PI, room, edge, gap, panelAngle: th * 180 / Math.PI, floor, corner, height,
     apex: floor + height, margin: lens * Math.tan(HALF.across) - CARD.x, sight, inside: [2 * halfIn, halfIn * Math.tan(base)] };
 }
