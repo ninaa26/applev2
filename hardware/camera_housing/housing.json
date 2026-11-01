@@ -65,6 +65,31 @@
   "fits beside the hole": true,
   "sightline clears the clips": true,
   "clear of the spine": true,
-  "camera sees the whole card": true
+  "camera sees the whole card": true,
+  "drawer clear of the cap": true,
+  "ESP32 passes through the hatch": true
+ },
+ "drawer_overlap_mm3": 0.0,
+ "hatch": {
+  "frame": 3.0,
+  "hood": 8.0,
+  "plate": 3.0,
+  "slide": 0.4,
+  "groove": [
+   2.0,
+   1.2
+  ],
+  "sill_drop": 3.0,
+  "boss": 4.5,
+  "insert": 4.0,
+  "screw": 3.4,
+  "boss_len": 8.0,
+  "handle": [
+   30.0,
+   6.0,
+   8.0
+  ],
+  "opening_half_at_esp32_top": 15.6,
+  "esp32_half": 14.1
  }
 }

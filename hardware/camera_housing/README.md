@@ -17,6 +17,14 @@ solid 12 mm down the full length, a beam that spreads the pull into both walls a
 raised a little above the clips and closed except for a hole under the camera; below it the cap is open between the
 clips. The camera sits on the floor, lens down through the hole, and the ESP32 lies on the same floor beside it.
 
+The floor is a drawer: it slides out of the cap's +z end with the camera and the ESP32 on it. Its 3 mm end plate
+closes on a 3 mm frame 14 mm in from the end, pressing a soft gasket cord (TPU or foam, in a 2 × 1.2 mm U-shaped
+groove on the plate) against it, held by two M3 thumbscrews into heat-set inserts in bosses behind the frame. The
+end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 8 mm past the
+plate as a hood, and the sill under the opening slopes down and out so water can't stand against the plate. The
+drawer rides on the solid rails beside the clips; the seam between them faces down, inside the trap, out of the
+rain. Checked by sliding it out 300 mm: nothing catches, and the ESP32 clears the frame by 1 mm a side.
+
 The shape so far (2026-11-01): the cap's body, clips and hole, sized for the ESP32. No mounts yet. (Earlier versions
 are in git history: the small cap of its own 83° slope, commit a77e579; a gambrel that held the battery, 04930da.)
 
@@ -41,7 +49,9 @@ calculator shows other values.
 ## Files
 
 - `tools/build_housing.py` (run with `~/boat-sim/cad/.venv/bin/python -I`, options `--fit`, `--room`, `--sheet`,
-  or `--apex-angle` and `--lens` for a separate cap; it stops if the contents, sightline or view don't fit) writes `housing.step`, `housing.stl` (to print), `housing.glb` and `housing.json` (the numbers).
+  `--margin`, or `--apex-angle` and `--lens` for a separate cap; it stops if the contents, sightline, view or drawer
+  don't fit) writes the cap (`housing.step`, `housing.stl`), the drawer (`drawer.step`, `drawer.stl`), `housing.glb`
+  (both) and `housing.json` (the numbers).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator. Serve the
   folder: `python3 -m http.server 8778 --directory .`, or the `camera-housing` preview in `.claude/launch.json`.
@@ -53,8 +63,8 @@ calculator shows other values.
 
 ## Strength and rain tests (simulated, 2026-11-01)
 
-Run on earlier versions (the 3D strength model before the drip edges and the raised floor, the rain test before the
-raised floor and the open bottom): rerun them for the current shape. The cap is still closed above its floor, but
+Run on earlier versions (the 3D strength model before the drip edges, the raised floor and the hatch; the rain test
+before the raised floor, the open bottom and the hatch): rerun them for the current shape. The cap is still closed above its floor, but
 the wider cap, steeper panels and the clips now running up to the raised floor may shift the numbers.
 
 Simulation tools: `uv venv .venv --python 3.12 && uv pip install --python .venv/bin/python -r tools/requirements-sim.txt`

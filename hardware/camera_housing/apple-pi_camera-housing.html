@@ -124,6 +124,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <div class="tools">
   <button class="tb" id="b-ghost" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4L3 19h18z"/></svg>See-through cap</button>
   <button class="tb" id="b-cone" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4L4 20h16z" stroke-dasharray="3 2"/></svg>Camera's view</button>
+  <button class="tb" id="b-hatch" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h10v12H4zM14 12h6M17 9l3 3-3 3"/></svg>Open hatch</button>
   <button class="tb" id="b-trap" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 19h18M5 19l6-12M19 19l-6-12"/></svg>Trap</button>
   <span class="hint">Drag to orbit · right-drag to pan · END looks along the trap</span>
 </div>
@@ -274,12 +275,16 @@ const gltf = await new Promise((res, rej) => new GLTFLoader().parse(Uint8Array.f
 const cap = new THREE.Group();
 scene.add(cap);
 const capMeshes = [];
+const drawerGroup = new THREE.Group();   // the hatch's drawer: the floor, its end plate, and what rides on it
+scene.add(drawerGroup);
+const drawerMat = new THREE.MeshPhysicalMaterial({ color: 0x8fb3d9, roughness: 0.45, clearcoat: 0.2, side: THREE.DoubleSide });
 gltf.scene.updateMatrixWorld(true);
 gltf.scene.traverse((o) => {
   if (!o.isMesh) return;
-  const m = new THREE.Mesh(toCreasedNormals(o.geometry, THREE.MathUtils.degToRad(25)), capGhost);
+  const isDrawer = (o.name || '').startsWith('drawer') || (o.parent?.name || '').startsWith('drawer');
+  const m = new THREE.Mesh(toCreasedNormals(o.geometry, THREE.MathUtils.degToRad(25)), isDrawer ? drawerMat : capGhost);
   m.applyMatrix4(o.matrixWorld); m.castShadow = true; m.receiveShadow = true;
-  cap.add(m); capMeshes.push(m);
+  if (isDrawer) drawerGroup.add(m); else { cap.add(m); capMeshes.push(m); }
 });
 const camBody = new THREE.Group();
 camBody.position.z = P.cam_z;
@@ -289,13 +294,13 @@ camBody.position.z = P.cam_z;
   const l = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.6, 24), std({ color: 0x3a2a6a, roughness: 0.1, metalness: 0.4 }));
   l.position.y = P.lens - 0.1; camBody.add(l);
 }
-scene.add(camBody);
+drawerGroup.add(camBody);
 const cone = new THREE.Group();
 scene.add(cone);
 const esp = new THREE.Mesh(new THREE.BoxGeometry(P.fit[1], P.fit[2], P.fit[0]), std({ color: 0x14191a, roughness: 0.5, transparent: true, opacity: 0.85 }));   // the ESP32, as its box
 esp.position.set(0, P.floor + 2 + P.fit[2] / 2, (P.fit_z[0] + P.fit_z[1]) / 2);
 esp.castShadow = true;
-scene.add(esp);
+drawerGroup.add(esp);
 {
   const h = P.lens, a = h * Math.tan(HALF.along), b = h * Math.tan(HALF.across), zc = P.cam_z, apex = V(0, h, zc);
   const c4 = [V(-b, 0.3, zc - a), V(b, 0.3, zc - a), V(b, 0.3, zc + a), V(-b, 0.3, zc + a)];
@@ -347,6 +352,7 @@ $('#sub').textContent = `${P.shape === 'one triangle' ? 'One triangle' : 'Cap'} 
 $('#design tbody').innerHTML = [
   ['Shape', `${P.shape}: ${P.shape === 'one triangle' ? `panels and cap both at ${P.pitch}° (the trap was ${P.old_panel_angle}°)` : `cap at ${P.pitch}°, panels at ${P.panel_angle}°`}`],
   ['Lens height', `${P.lens} mm above the card, the camera on the cap's floor, for ${P.margin} mm of view past the card's long edges (crop it later; the trap's peak was 110)`],
+  ['Hatch', P.hatch ? `the floor is a drawer that slides out of one end (Open hatch): its ${P.hatch.plate} mm end plate closes on a ${P.hatch.frame} mm frame ${P.hatch.hood + P.hatch.plate + P.hatch.frame} mm in from the end, with a gasket cord in a ${P.hatch.groove[0]} × ${P.hatch.groove[1]} mm groove and two M3 thumbscrews into heat-set inserts; the walls and ridge carry on ${P.hatch.hood} mm past it as a hood, and the sill below slopes out` : 'none'],
   ['Floor', `the floor the camera and ESP32 sit on is raised ${P.floor_rise} mm above the clips, to ${P.floor}; each clip's inner leg runs up its own line to it, solid to the wall, and between the clips the cap is open below the floor; ${P.camera_headroom} mm above the camera to the solid ridge`],
   ['Panels', `full length (${P.panel} mm), tops held ${P.gap} mm apart at ${P.edge} mm by the clips at the cap's corners`],
   ['Cap', `${(2 * P.corner).toFixed(1)} wide × ${P.height} tall × ${P.length} long; floor at ${P.floor}, apex at ${P.apex}`],
@@ -413,6 +419,8 @@ const press = (b, on) => b.setAttribute('aria-pressed', String(on));
 let ghost = true;
 $('#b-ghost').onclick = (e) => { ghost = !ghost; press(e.currentTarget, ghost); for (const m of capMeshes) m.material = ghost ? capGhost : capSolid; };
 $('#b-cone').onclick = (e) => { cone.visible = !cone.visible; press(e.currentTarget, cone.visible); };
+let hatchOpen = 0, hatchTarget = 0;   // the drawer slides out of the +z end
+$('#b-hatch').onclick = (e) => { hatchTarget = hatchTarget ? 0 : 1; press(e.currentTarget, !!hatchTarget); cone.visible = !hatchTarget && $('#b-cone').getAttribute('aria-pressed') === 'true'; if (hatchTarget) flyTo(V(-150, 230, 560), V(0, 150, 230)); };
 $('#b-trap').onclick = (e) => { trap.visible = !trap.visible; press(e.currentTarget, trap.visible); };
 let anim = null;
 function flyTo(pos, target) { anim = { t0: performance.now(), p0: camera.position.clone(), t0v: controls.target.clone(), p1: pos, t1: target }; }
@@ -444,6 +452,7 @@ function frame(now) {
     controls.target.lerpVectors(anim.t0v, anim.t1, e);
     if (k >= 1) anim = null;
   }
+  if (Math.abs(hatchOpen - hatchTarget) > 1e-3) { hatchOpen += (hatchTarget - hatchOpen) * 0.1; drawerGroup.position.z = 180 * hatchOpen; }
   controls.update();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

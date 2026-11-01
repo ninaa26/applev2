@@ -76,6 +76,10 @@ LOOP = 1.0                     # the floor's underside above the panels' edges
 HOLE_MIN = 14.0                # lens Ø3.6 + the 120° view through the 2 mm floor, with room to spare
 MARGIN = 20.0                  # the view past the card's long edges, each side (crop it later in software)
 CAM = 4.0                      # the camera module's height, lens to back
+# the hatch: the raised floor is a drawer that slides out of the cap's +z end, through a frame 14 mm in from the end
+# (the walls and ridge carry on past it as a hood), its end plate pressing a gasket cord against the frame
+HATCH = dict(frame=3.0, hood=8.0, plate=3.0, slide=0.4, groove=(2.0, 1.2), sill_drop=3.0,
+             boss=4.5, insert=4.0, screw=3.4, boss_len=8.0, handle=(30.0, 6.0, 8.0))
 ROOM = 3.0                     # wiggle room around what goes inside
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
 
@@ -193,26 +197,20 @@ def build(p):
     inner_wire = cq.Wire.assembleEdges(wire.Edges()).offset2D(-WALL, "intersection")[0]
     inner = cq.Workplane("XY").add(cq.Face.makeFromWires(inner_wire)).wires().toPending().extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2))
     body = outer.cut(inner)
-    # the floor the camera and the ESP32 sit on, raised above the clips when the lens needs the height. The bottom of
-    # the cap is then open between the clips: only a strip along each side stays, tying the clip's inner leg (which
-    # sits inside the wall's line) into the wall
-    if p["floor_rise"] > 0.01:
-        x_in = lambda y: corner - WALL / math.sin(base) - (y - bottom) / math.tan(base)   # noqa: E731  the walls' inside
-        plate = (cq.Workplane("XY").polyline([(-x_in(floor), floor), (x_in(floor), floor), (x_in(floor + WALL), floor + WALL),
-                                               (-x_in(floor + WALL), floor + WALL)]).close()
-                 .extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2)))
-        body = body.union(plate)
+    # with the floor raised, the floor itself is the hatch's drawer (built in drawer()): the cap is open between the
+    # clips below it, and the solid between each clip's inner leg (which runs up its own line) and the wall stops at
+    # the floor's underside, as the rail the drawer slides on
+    x_in = lambda y: corner - WALL / math.sin(base) - (y - bottom) / math.tan(base)   # noqa: E731  the walls' inside
+    raised = p["floor_rise"] > 0.01
+    if raised:
         leg_in = p["gap"] / 2 - LOOP / math.tan(theta) - (GAP + LEG) / math.sin(theta)   # the inner leg's inside, at the bottom
-        open_half = leg_in                               # the strip ends at the inner leg, which runs on up to the floor
-        body = body.cut(cq.Workplane("XY").box(2 * open_half, WALL + 2, L - 2 * WALL).translate((0, bottom + WALL / 2, 0)))
-        # between the inner leg (running up to the floor) and the wall: solid, not a sealed pocket
+        body = body.cut(cq.Workplane("XY").box(2 * leg_in, WALL + 2, L - 2 * WALL).translate((0, bottom + WALL / 2, 0)))
         x_leg = lambda y: leg_in - (y - bottom) / math.tan(theta)   # noqa: E731  the inner leg's inside face
         for sx in (-1, 1):
-            fill = [(sx * x_leg(bottom), bottom), (sx * x_in(bottom), bottom), (sx * x_in(floor + WALL), floor + WALL),
-                    (sx * x_leg(floor + WALL), floor + WALL)]
-            body = body.union(cq.Workplane("XY").polyline(fill).close().extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2)))
-    # the hole under the camera
-    body = body.cut(cq.Workplane("XY").box(p["hole_across"], 3 * WALL, p["hole_along"]).translate((0, floor + WALL / 2, p["cam_z"])))
+            rail = [(sx * x_leg(bottom), bottom), (sx * x_in(bottom), bottom), (sx * x_in(floor), floor), (sx * x_leg(floor), floor)]
+            body = body.union(cq.Workplane("XY").polyline(rail).close().extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2)))
+    else:
+        body = body.cut(cq.Workplane("XY").box(p["hole_across"], 3 * WALL, p["hole_along"]).translate((0, floor + WALL / 2, p["cam_z"])))
     # the hanger: the apex filled solid SPINE mm down the full length (a beam that spreads the pull into both walls),
     # and a fin on the ridge in the middle with an eye across the trap
     half = SPINE * (corner / (apex - bottom))               # the outer triangle's half-width SPINE below the apex
@@ -243,17 +241,88 @@ def build(p):
         body = body.union(lip)
     # the clips, one per side, the trap's full length, on the panels' top edges. With the floor raised, the legs run on
     # up their own line to it (the inner leg ties the clip into the floor; the outer one is inside the wall anyway)
-    raised = p["floor_rise"] > 0.01
-    top_y = (floor + WALL) if raised else (bottom + WALL)
+    top_y = floor if raised else (bottom + WALL)
     clip0 = clip_profile(sheet, L, up=(top_y - p["edge"]) / math.sin(theta) + 2)
     for sx in (-1, 1):
         # the frame for the left side (u up the panel toward the middle, v out of the trap) is right-handed
         clip = clip0.rotate((0, 0, 0), (0, 0, 1), math.degrees(theta)).translate((-p["gap"] / 2, p["edge"], -L / 2))
         if sx > 0:
             clip = clip.mirror("YZ")
-        clip = clip.intersect(cq.Workplane("XY").box(400, top_y, L + 2, centered=(True, False, True)))   # nothing above the floor's top
+        clip = clip.intersect(cq.Workplane("XY").box(400, top_y, L + 2, centered=(True, False, True)))   # nothing above the rails
         body = body.union(clip)
+    if raised:
+        body = hatch_frame(p, body, x_in)
     return body
+
+
+def hatch_geometry(p, x_in):
+    """The hatch's shapes in the cross-section (x, y) and where they sit along the trap (z)."""
+    h, L, floor = HATCH, p["length"], p["floor"]
+    top = p["apex"] - SPINE                                   # the cavity's top: the solid ridge's underside
+    trap = lambda inset, y0, y1: [(-(x_in(y0) - inset), y0), (x_in(y0) - inset, y0), (x_in(y1) - inset, y1), (-(x_in(y1) - inset), y1)]   # noqa: E731
+    z_out = L / 2 - h["hood"]                                 # the plate's outer face
+    z_frame = z_out - h["plate"] - h["frame"]                 # the frame's inner face
+    opening = trap(h["frame"], floor, top - h["frame"])       # through the frame (down to the rails, so the drawer's floor passes)
+    plate = trap(h["slide"], floor, top - h["slide"])         # the end plate, inside the hood with a slide gap
+    y_boss = floor + WALL + 6.0
+    x_boss = x_in(y_boss) - h["boss"]
+    return dict(top=top, z_out=z_out, z_frame=z_frame, opening=opening, plate=plate, bosses=[(-x_boss, y_boss), (x_boss, y_boss)])
+
+
+def hatch_frame(p, body, x_in):
+    """The cap's side of the hatch: open the +z end above the rails, then a frame for the plate to close on, two bosses
+    for M3 heat-set inserts, and a sill under the opening that slopes outward."""
+    h, L, floor, bottom = HATCH, p["length"], p["floor"], p["bottom"]
+    g = hatch_geometry(p, x_in)
+    cavity = [(-x_in(floor), floor), (x_in(floor), floor), (x_in(g["top"]), g["top"]), (-x_in(g["top"]), g["top"])]
+    poly = lambda pts: cq.Workplane("XY").polyline(pts).close()   # noqa: E731
+    # open the end above the rails, through the end wall
+    body = body.cut(poly(cavity).extrude(WALL + h["hood"] + 2).translate((0, 0, L / 2 - WALL - 1)))
+    # the frame: the cavity's outline less the opening, 3 mm thick
+    frame = poly(cavity).extrude(h["frame"]).cut(poly(g["opening"]).extrude(h["frame"])).translate((0, 0, g["z_frame"]))
+    body = body.union(frame)
+    for bx, by in g["bosses"]:                               # bosses behind the frame, with holes for the inserts
+        boss = cq.Workplane("XY").center(bx, by).circle(h["boss"]).extrude(h["boss_len"] + h["frame"]).translate((0, 0, g["z_frame"] - h["boss_len"]))
+        body = body.union(boss.intersect(poly(cavity).extrude(L).translate((0, 0, -L / 2))))
+        body = body.cut(cq.Workplane("XY").center(bx, by).circle(h["insert"] / 2).extrude(h["boss_len"]).translate((0, 0, g["z_frame"] + h["frame"] - h["boss_len"])))
+    # the sill: the end of the open space under the floor, closed from the frame out, its top under the plate and then
+    # sloping down and out so water can't stand against the plate's bottom edge
+    z0 = g["z_frame"]
+    inner_bottom = [(-x_in(bottom), bottom - 1), (x_in(bottom), bottom - 1), (x_in(floor), floor), (-x_in(floor), floor)]
+    sill = poly(inner_bottom).extrude(L / 2 - z0).translate((0, 0, z0))
+    slope = (cq.Workplane("YZ").polyline([(floor + 0.01, g["z_out"]), (floor + 0.01, L / 2 + 1), (floor - h["sill_drop"], L / 2 + 1)]).close()
+             .extrude(200, both=True))
+    body = body.union(sill.cut(slope))
+    return body
+
+
+def drawer(p):
+    """The drawer: the floor the camera and the ESP32 sit on (it rides on the rails, through the frame) and the end
+    plate that closes the hatch, with a gasket groove on its inner face (around the opening, down to the floor), two
+    screw holes and a pull."""
+    h, L, floor, bottom, corner = HATCH, p["length"], p["floor"], p["bottom"], p["corner"]
+    base = math.radians(p["pitch"])
+    x_in = lambda y: corner - WALL / math.sin(base) - (y - bottom) / math.tan(base)   # noqa: E731
+    g = hatch_geometry(p, x_in)
+    poly = lambda pts: cq.Workplane("XY").polyline(pts).close()   # noqa: E731
+    half = x_in(floor + WALL) - h["frame"] - h["slide"]       # fits through the opening, rests on the rails
+    z0, z1 = -L / 2 + WALL + h["slide"], g["z_frame"] + h["frame"]
+    tray = cq.Workplane("XY").box(2 * half, WALL, z1 - z0).translate((0, floor + WALL / 2, (z0 + z1) / 2))
+    tray = tray.cut(cq.Workplane("XY").box(p["hole_across"], 3 * WALL, p["hole_along"]).translate((0, floor + WALL / 2, p["cam_z"])))
+    plate = poly(g["plate"]).extrude(h["plate"]).translate((0, 0, z1))
+    # the gasket groove: a band around the opening, on the plate's inner face, where it presses on the frame
+    ow = cq.Wire.assembleEdges(poly(g["opening"]).val().Edges())
+    band = (cq.Workplane("XY").add(cq.Face.makeFromWires(ow.offset2D(h["frame"] / 2 + h["groove"][0] / 2)[0])).wires().toPending().extrude(h["groove"][1])
+            .cut(cq.Workplane("XY").add(cq.Face.makeFromWires(ow.offset2D(h["frame"] / 2 - h["groove"][0] / 2)[0])).wires().toPending().extrude(h["groove"][1])))
+    band = band.intersect(cq.Workplane("XY").box(400, 400, 400).translate((0, floor + WALL + 0.5 + 200, 0)))
+    plate = plate.cut(band.translate((0, 0, z1)))
+    for bx, by in g["bosses"]:
+        plate = plate.cut(cq.Workplane("XY").center(bx, by).circle(h["screw"] / 2).extrude(h["plate"] + 1).translate((0, 0, z1 - 0.5)))
+    hw, hh, hd = h["handle"]                                  # a pull on the outer face, inside the hood's depth
+    y_h = floor + (g["top"] - floor) * 0.45
+    hd = min(hd, h["hood"] - 1)
+    plate = plate.union(cq.Workplane("XY").box(hw, hh, hd).translate((0, y_h, z1 + h["plate"] + hd / 2)))
+    return tray.union(plate)
 
 
 def main():
@@ -273,14 +342,36 @@ def main():
     if bad:
         raise SystemExit("doesn't work: " + ", ".join(bad))
     body = build(p)
+    parts = {"housing": body}
+    if p["floor_rise"] > 0.01:
+        parts["drawer"] = drawer(p)
+        overlap = body.intersect(parts["drawer"]).val().Volume()
+        p["checks"]["drawer clear of the cap"] = overlap < 1.0
+        p["drawer_overlap_mm3"] = round(overlap, 2)
+        # the ESP32 rides out on the drawer: through the frame's opening at its own top
+        base = math.radians(p["pitch"])
+        x_in = lambda y: p["corner"] - WALL / math.sin(base) - (y - p["bottom"]) / math.tan(base)   # noqa: E731
+        y_top = p["floor"] + WALL + p["fit"][2]
+        p["hatch"] = dict(HATCH, opening_half_at_esp32_top=round(x_in(y_top) - HATCH["frame"], 1), esp32_half=p["fit"][1] / 2)
+        p["checks"]["ESP32 passes through the hatch"] = x_in(y_top) - HATCH["frame"] >= p["fit"][1] / 2 + 0.5
     cq.exporters.export(body, str(out / "housing.step"))
     cq.exporters.export(body, str(out / "housing.stl"), tolerance=0.05, angularTolerance=0.2)
-    v, f = body.val().tessellate(0.05, 0.2)
-    m = trimesh.Trimesh(np.array([(q.x, q.y, q.z) for q in v]), np.array(f), process=True)
-    m.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(baseColorFactor=[235, 235, 230, 255]))
-    trimesh.Scene({"housing": m}).export(out / "housing.glb", include_normals=False)
+    scene = trimesh.Scene()
+    for name, shape in parts.items():
+        if name != "housing":
+            cq.exporters.export(shape, str(out / f"{name}.step"))
+            cq.exporters.export(shape, str(out / f"{name}.stl"), tolerance=0.05, angularTolerance=0.2)
+        v, f = shape.val().tessellate(0.05, 0.2)
+        m = trimesh.Trimesh(np.array([(q.x, q.y, q.z) for q in v]), np.array(f), process=True)
+        m.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(baseColorFactor=[235, 235, 230, 255]))
+        scene.add_geometry(m, node_name=name, geom_name=name)
+    scene.export(out / "housing.glb", include_normals=False)
     (out / "housing.json").write_text(json.dumps(p, indent=1) + "\n")
-    print("volume", round(body.val().Volume() / 1000, 1), "cm3;", len(m.faces), "triangles; bounds", m.bounds.round(1).tolist())
+    for name, shape in parts.items():
+        print(name, round(shape.val().Volume() / 1000, 1), "cm3,", round(shape.val().Volume() * 1.27e-3), "g in PETG")
+    bad = [k for k, ok in p["checks"].items() if not ok]
+    if bad:
+        raise SystemExit("doesn't work: " + ", ".join(bad))
 
 
 if __name__ == "__main__":
