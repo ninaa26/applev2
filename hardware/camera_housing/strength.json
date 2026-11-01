@@ -1,0 +1,59 @@
+{
+ "masses_g": {
+  "trap": 60.0,
+  "card": 15.0,
+  "esp32": 10.0,
+  "camera": 3.0,
+  "battery": 400.0,
+  "cap": 269
+ },
+ "steady_N": 7.4,
+ "peak_N": 50.0,
+ "checks": {
+  "eye, steady": {
+   "max_von_mises_MPa": 0.32,
+   "allowed_MPa": 5.0,
+   "top_moves_mm": 0.001
+  },
+  "eye, peak": {
+   "max_von_mises_MPa": 2.12,
+   "allowed_MPa": 45.0,
+   "top_moves_mm": 0.0069
+  },
+  "cap bending along the trap (across layers), steady": {
+   "moment_Nmm": 258,
+   "max_MPa": 0.029,
+   "allowed_MPa": 5.0
+  },
+  "cap bending along the trap (across layers), peak": {
+   "moment_Nmm": 1738,
+   "max_MPa": 0.197,
+   "allowed_MPa": 20.0
+  },
+  "clips and sheet, steady": {
+   "per_side_N": 4.3,
+   "wall_MPa": 0.008,
+   "per_bolt_N": 0.9,
+   "leg_bearing_MPa": 0.05,
+   "sheet_bearing_MPa": 0.6,
+   "sheet_tear_out_MPa": 0.05,
+   "sheet_bearing_allowed_MPa": 25.0,
+   "sheet_shear_allowed_MPa": 15.0
+  },
+  "clips and sheet, peak": {
+   "per_side_N": 28.6,
+   "wall_MPa": 0.052,
+   "per_bolt_N": 5.7,
+   "leg_bearing_MPa": 0.37,
+   "sheet_bearing_MPa": 3.8,
+   "sheet_tear_out_MPa": 0.32,
+   "sheet_bearing_allowed_MPa": 25.0,
+   "sheet_shear_allowed_MPa": 15.0
+  }
+ },
+ "section": {
+  "area_mm2": 748,
+  "I_mm4": 438001,
+  "centroid_y": 136.9
+ }
+}

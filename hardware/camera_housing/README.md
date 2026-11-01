@@ -45,6 +45,53 @@ calculator shows other values.
   python3 -c "import base64,json; p=json.load(open('housing.json')); d=base64.b64encode(open('housing.glb','rb').read()).decode(); open('apple-pi_camera-housing-models.js','w').write('// GLB model for apple-pi_camera-housing.html, base64 (window.API_HOUSING.glb), and its numbers (window.API_HOUSING.p),\n// both written from tools/build_housing.py\'s output (housing.glb, housing.json).\nwindow.API_HOUSING = { p: '+json.dumps(p)+', glb: \"'+d+'\" };\n')"
   ```
 
+## Strength and rain tests (simulated, 2026-11-01)
+
+Simulation tools: `uv venv .venv --python 3.12 && uv pip install --python .venv/bin/python -r tools/requirements-sim.txt`
+(gmsh, scikit-fem, trimesh and their helpers). Then:
+
+- `.venv/bin/python tools/simulate_strength.py` (writes `strength_3d.json`, `strength_3d.png`): a 3D finite-element
+  model of the test slice (`housing_test_slice.step`, the middle 60 mm: the eye, the spine, both clips with one bolt
+  hole each), meshed by gmsh into quadratic tetrahedra and solved by scikit-fem. The eye is pulled up with 50 N
+  (5 kg); the slice is held only by its two bolt holes. That is harsher than the trap, where the clips along all
+  278 mm share the load.
+- `~/boat-sim/cad/.venv/bin/python -I tools/strength_check.py` (writes `strength.json`, `strength.png`): the loads, a 2D
+  model of the eye, the cap bending along its length, and hand checks of the bolts and the corrugated sheet.
+- `.venv/bin/python tools/simulate_rain.py` (writes `rain.json`, `rain.png`): wind-driven rain (straight down to 60°
+  off vertical, 12 directions, 3 mm apart) on the cap and panels, then 400 drops running downhill off the cap's
+  outside until they drip.
+
+Results:
+
+| | Load | Result | Limit | Margin |
+|---|---|---|---|---|
+| Whole test slice, 3D | 50 N peak | 2.0 MPa max, at a clip's bolt hole; moves 0.02 mm | PETG ~45 MPa | 22× |
+| Across the layer lines, 3D | 50 N peak | 1.3 MPa | ~20 MPa layer adhesion | 15× |
+| Steady (cap 269 g + trap, card, ESP32, camera, a 400 g battery: 7.4 N) | steady | 0.3 MPa | 5 MPa for no creep | 16× |
+| Corrugated sheet at the bolts (bearing) | 50 N peak | 3.8 MPa | ~25 MPa | 6.5×: the weakest link |
+| Rain into the cap | 308,579 rays | none | | |
+| Run-off from the cap | 400 drops | all drip off outside the trap, none on the card or camera | | |
+| Run-off over a bolt hole | 400 drops | 70 run across one | | seal the bolts |
+
+What they say: the printed cap and clips are many times stronger than they need to be; the weakest part is the
+corrugated plastic around the bolts, and even that has a 6× margin with all five bolts a side. The cap keeps rain
+out, and its run-off goes down the outside of the panels. Rain still reaches the card through the trap's open ends
+(16,909 rays in the model), as on any delta trap. Water running over the bolt heads can get into the gap between a
+clip and its panel, and from there inside the trap: use sealing (rubber-backed) washers under the bolt heads, or a
+dab of silicone. The material values are datasheet figures and the masses estimates, so these are not a substitute
+for the real tests below.
+
+## Real tests before it goes on a trap
+
+1. Pull test: print `housing_test_slice.stl` (60 mm, 62 g) standing on one end, in the real material. Push two
+   60 mm strips of the trap's plastic into the clips, drill and bolt one M3 each side, hang the slice by the eye and
+   hang a bucket from the strips. Add water to 5 kg for a minute (the 50 N peak), then leave 1 kg on it for a week
+   and measure whether the strips have slipped or the eye stretched (creep). Then the same without the bolts, to see
+   what the teeth hold alone.
+2. Hose test: the full cap on a trap with a sticky card and a paper towel inside the cap, sprayed from the side
+   and from 45° above for 10 minutes. The towel must stay dry; check the card under each bolt for drips.
+3. A week outside before trusting it, and check the clips for creep and the cap for warping in the sun.
+
 ## To check before printing
 
 - Strength: print standing on one end, so every layer is a whole cross-section of the clip (and cuts straight across
