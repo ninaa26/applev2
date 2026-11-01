@@ -52,7 +52,8 @@ Simulation tools: `uv venv .venv --python 3.12 && uv pip install --python .venv/
 
 - `.venv/bin/python tools/simulate_strength.py` (writes `strength_3d.json`, `strength_3d.png`): a 3D finite-element
   model of the test slice (`housing_test_slice.step`, the middle 60 mm: the eye, the spine, both clips with one bolt
-  hole each), meshed by gmsh into quadratic tetrahedra and solved by scikit-fem. The eye is pulled up with 50 N
+  hole each), meshed by gmsh into quadratic tetrahedra (148,692 at 1.2 mm; 78,750 at 1.6 mm gave 2.04 MPa against
+  2.09, so the mesh is fine enough) and solved by scikit-fem. The eye is pulled up with 50 N
   (5 kg); the slice is held only by its two bolt holes. That is harsher than the trap, where the clips along all
   278 mm share the load.
 - `~/boat-sim/cad/.venv/bin/python -I tools/strength_check.py` (writes `strength.json`, `strength.png`): the loads, a 2D
@@ -65,8 +66,8 @@ Results:
 
 | | Load | Result | Limit | Margin |
 |---|---|---|---|---|
-| Whole test slice, 3D | 50 N peak | 2.0 MPa max, at a clip's bolt hole; moves 0.02 mm | PETG ~45 MPa | 22× |
-| Across the layer lines, 3D | 50 N peak | 1.3 MPa | ~20 MPa layer adhesion | 15× |
+| Whole test slice, 3D | 50 N peak | 2.1 MPa max, at a clip's bolt hole; moves 0.02 mm | PETG ~45 MPa | 21× |
+| Across the layer lines, 3D | 50 N peak | 1.6 MPa, at the same bolt hole | ~20 MPa layer adhesion | 12× |
 | Steady (cap 269 g + trap, card, ESP32, camera, a 400 g battery: 7.4 N) | steady | 0.3 MPa | 5 MPa for no creep | 16× |
 | Corrugated sheet at the bolts (bearing) | 50 N peak | 3.8 MPa | ~25 MPa | 6.5×: the weakest link |
 | Rain into the cap | 308,579 rays | none | | |
