@@ -3,7 +3,8 @@
 A closed cap that goes on the apex of the Alpha Scents delta trap ([../TRAP.md](../TRAP.md)) and holds the camera
 above the sticky card, with the ESP32 inside. Cut the trap along its apex fold so the two roof panels come apart (they
 keep their full length), and slide each panel's top edge up into the R-clip at one of the cap's bottom corners, as a
-channel the full 278 mm of the roof. The whole trap hangs from the cap, so the clips are built to carry it: legs
+channel the full 278 mm of the roof. The clip's outer leg carries straight on from the cap's wall and both legs run
+up into the cap's floor, so the outline is one clean triangle. The whole trap hangs from the cap, so the clips are built to carry it: legs
 30 mm down the panel and 2.6 mm thick, three ratchet teeth on the inner leg that ramp so the panel slides in and drop
 square so the plastic's flutes (which run along the trap, like the teeth) catch if it is pulled out, and M3 holes
 through both legs every 50 mm (five a side): drill the panels through them and bolt or pin them. The cap's walls carry on at the panels' slope, so the trap becomes one taller triangle. The cap is closed
@@ -17,13 +18,13 @@ are in git history: the small cap of its own 83° slope, commit a77e579; a gambr
 
 - The cap's floor has to fit the Freenove ESP32-S3 WROOM CAM standing on its pins (57.2 × 28.2 × 17.5 mm, antenna
   included), long side along the trap, with 3 mm all round: 57 × 51 mm inside at the floor.
-- That puts the panels' tops 50.7 mm apart. Each panel is 147 mm from the floor edge to the old peak, so they reach
-  128 mm and stand at 60.6° (they were 48.4°); the cap's walls take the same slope (a 58.8° apex). The cap is
-  64 mm wide and 57 mm tall, and the trap's peak goes from 110 to 186 mm.
+- That puts the panels' tops 51.6 mm apart. Each panel is 147 mm from the floor edge to the old peak, so they reach
+  128 mm and stand at 60.8° (they were 48.4°); the cap's walls take the same slope (a 58.4° apex). The cap is
+  64 mm wide and 57 mm tall, and the trap's peak goes from 110 to 186.5 mm.
 - The camera on the cap's floor has its lens at 131 mm. The 120° lens (estimated as an equidistant fisheye:
   f ≈ 2.17 mm on the OV5640's 1/4" sensor, 36° to the long edges) needs 119.7 mm to see the card's 174 mm across,
-  so it sees 190 × 291 mm: 8 mm past the card's long edges. The sightline clears the clips' inner legs, flared end
-  included, by 14.7 mm.
+  so it sees 191 × 292 mm: 8 mm past the card's long edges. The sightline clears the clips' inner legs, flared end
+  included, by 15 mm.
 
 All of it follows from `--fit`, `--room` and `--sheet` (or `--apex-angle` and `--lens` for a separate cap); the page's
 calculator shows other values.
@@ -51,5 +52,5 @@ calculator shows other values.
 - The lens angle is an estimate. Take a full-resolution photo of the grid card first (as in
   [../CAMERAS.md](../CAMERAS.md)) and rebuild with the lens height that really covers it.
 - The corrugated sheet's thickness (3 mm here) is a guess: measure it, then rebuild with `--sheet`.
-- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 60.6°: they may not, so the lips may need new tabs or a different lock.
+- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 60.8°: they may not, so the lips may need new tabs or a different lock.
 - The cap is 278 mm long, longer than most print beds: it may need printing in two halves.

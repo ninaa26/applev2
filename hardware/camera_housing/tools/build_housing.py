@@ -75,7 +75,7 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
         for _ in range(80):                                 # the panels' slope and the cap's corners settle together
             half_in = (fit[1] + 2 * room) / 2 + (fit[2] + room) / math.tan(theta)
             corner = half_in + WALL / math.tan(theta / 2)
-            run = W - (corner - clip_w / math.sin(theta))
+            run = W - (corner - clip_w / math.sin(theta) + LOOP / math.tan(theta))   # the wall carries on the leg's outer face
             theta = math.atan2(math.sqrt(PANEL ** 2 - run ** 2), run)
         base = theta
         edge_y = math.sqrt(PANEL ** 2 - run ** 2)
@@ -86,7 +86,7 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
         theta = math.atan2(edge_y, run)
         base = math.radians(90 - apex_angle / 2)
         half_in = (fit[1] + 2 * room) / 2 + (fit[2] + room) / math.tan(base)
-        corner = max(W - run + clip_w / math.sin(theta), half_in + WALL / math.tan(base / 2))
+        corner = max(W - run + clip_w / math.sin(theta) - LOOP / math.tan(theta), half_in + WALL / math.tan(base / 2))
     gap = 2 * (W - run)                                    # how far apart the clips hold the edges
     floor = edge_y + LOOP                                  # the floor's underside
     height = corner * math.tan(base)                        # outside, floor underside to apex
@@ -116,26 +116,26 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
 
 
 def clip_profile(sheet, L):
-    """The R-clip's section in its own frame: u along the roof (up toward the apex), v out of the trap. The sheet
-    sits at v in [0, sheet], u <= 0, its cut edge at u = 0. A straight outer leg; an inner leg with ratchet teeth
-    (each ramps up on its lower side so the sheet slides in, and drops square on its upper side, so the corrugated
-    sheet's flutes, which run along the trap like the teeth, catch on it if the sheet is pulled out) and a flared
-    lead-in; the R's loop over the edge. Then M3 holes through both legs every BOLT_PITCH, so a bolt or pin through
-    the drilled sheet holds it whatever the friction does."""
+    """The clip's section in its own frame: u along the roof (up toward the apex), v out of the trap. The sheet sits
+    at v in [0, sheet], u <= 0, its cut edge at u = 0. A straight outer leg whose outer face the cap's wall carries
+    on; an inner leg with ratchet teeth (each ramps up on its lower side so the sheet slides in, and drops square on
+    its upper side, so the corrugated sheet's flutes, which run along the trap like the teeth, catch on it if the
+    sheet is pulled out) and a flared lead-in. Both legs run up past the edge into the cap's floor and wall (build()
+    trims them level with the floor's top), which closes the R over the sheet's edge without a bulge. Then M3 holes
+    through both legs every BOLT_PITCH, so a bolt or pin through the drilled sheet holds it whatever the friction
+    does."""
+    up = 12.0                            # into the cap
     o0, o1 = sheet + GAP, sheet + GAP + LEG
-    outer = cq.Workplane("XY").polyline([(-DEPTH, o0), (0, o0), (0, o1), (-DEPTH, o1)]).close()
+    outer = cq.Workplane("XY").polyline([(-DEPTH, o0), (up, o0), (up, o1), (-DEPTH, o1)]).close()
     i0 = -GAP                            # the inner leg's face toward the sheet
-    face = [(0, i0)]
+    face = [(up, i0), (0, i0)]
     for f in TEETH:                      # from the edge down: square face on top, ramp below
         u = -f * DEPTH
         face += [(u, i0), (u, i0 + GAP + TOOTH), (u - 3.0, i0)]
     face += [(-0.9 * DEPTH, i0), (-DEPTH, i0 - FLARE)]
-    back = [(-DEPTH, i0 - FLARE - LEG), (-0.9 * DEPTH, i0 - LEG), (0, i0 - LEG)]
+    back = [(-DEPTH, i0 - FLARE - LEG), (-0.9 * DEPTH, i0 - LEG), (up, i0 - LEG)]
     inner = cq.Workplane("XY").polyline(face + back).close()
-    r_out, r_in, mid = o1 - (i0 - LEG), o0 - i0, (o1 + i0 - LEG) / 2
-    loop = (cq.Workplane("XY").center(0, mid).circle(r_out / 2).circle(r_in / 2).extrude(L)
-            .cut(cq.Workplane("XY").center(-r_out, mid).rect(2 * r_out, 2 * r_out).extrude(L)))   # the half over the edge
-    clip = outer.extrude(L).union(inner.extrude(L)).union(loop)
+    clip = outer.extrude(L).union(inner.extrude(L))
     n = int((L - 2 * 15) // BOLT_PITCH)
     for k in range(n + 1):               # bolt holes, centred along the clip, between the teeth
         z = L / 2 + (k - n / 2) * BOLT_PITCH
@@ -165,6 +165,7 @@ def build(p):
         clip = clip0.rotate((0, 0, 0), (0, 0, 1), math.degrees(theta)).translate((-p["gap"] / 2, p["edge"], -L / 2))
         if sx > 0:
             clip = clip.mirror("YZ")
+        clip = clip.intersect(cq.Workplane("XY").box(400, floor + WALL, L + 2, centered=(True, False, True)))   # nothing above the floor's top
         body = body.union(clip)
     return body
 

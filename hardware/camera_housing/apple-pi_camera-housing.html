@@ -310,7 +310,7 @@ function solve(lens, apexAngle, room, one, sheet = P.sheet, fit = P.fit) {   // 
     for (let i = 0; i < 80; i++) {
       halfIn = (fit[1] + 2 * room) / 2 + (fit[2] + room) / Math.tan(th);
       corner = halfIn + WALL / Math.tan(th / 2);
-      run = TRAP.w - (corner - clipW / Math.sin(th));
+      run = TRAP.w - (corner - clipW / Math.sin(th) + LOOP / Math.tan(th));   // the wall carries on the leg's outer face
       th = Math.atan2(Math.sqrt(PANEL ** 2 - run ** 2), run);
     }
     base = th; edge = Math.sqrt(PANEL ** 2 - run ** 2); lens = edge + LOOP + WALL;
@@ -318,7 +318,7 @@ function solve(lens, apexAngle, room, one, sheet = P.sheet, fit = P.fit) {   // 
     edge = lens - LOOP - WALL; run = Math.sqrt(Math.max(0, PANEL ** 2 - edge ** 2)); th = Math.atan2(edge, run);
     base = (90 - apexAngle / 2) * Math.PI / 180;
     halfIn = (fit[1] + 2 * room) / 2 + (fit[2] + room) / Math.tan(base);
-    corner = Math.max(TRAP.w - run + clipW / Math.sin(th), halfIn + WALL / Math.tan(base / 2));
+    corner = Math.max(TRAP.w - run + clipW / Math.sin(th) - LOOP / Math.tan(th), halfIn + WALL / Math.tan(base / 2));
   }
   const gap = 2 * (TRAP.w - run), floor = edge + LOOP, height = corner * Math.tan(base);
   const sight = Math.min(...[[0, GAP + LEG], [DEPTH * Math.sin(th), GAP + LEG + FLARE]].map(([d, off]) => (gap / 2 + run * d / edge - off / Math.sin(th)) - CARD.x * (1 - (edge - d) / lens)));
@@ -337,7 +337,7 @@ $('#design tbody').innerHTML = [
   ['Hole', `${P.hole_across} × ${P.hole_along}, under the lens`],
   ['Camera sees', `${P.seen_across} × ${P.seen_along}: ${P.margin_across} mm past the card's long edges, ${P.margin_along} past its ends`],
   ['Sightline', `clears the clips' inner legs by ${P.sight_room} mm`],
-  ['Clips', `R-profile, the full length: legs 30 mm down the panel, 2.6 mm thick; 3 ratchet teeth bite 0.5 mm into the ${P.sheet} mm sheet; M3 holes through both legs every 50 mm (5 a side) to bolt or pin through the drilled sheet`],
+  ['Clips', `the full length, the cap's wall carrying straight on into the outer leg: legs 30 mm down the panel, 2.6 mm thick; 3 ratchet teeth bite 0.5 mm into the ${P.sheet} mm sheet; M3 holes through both legs every 50 mm (5 a side) to bolt or pin through the drilled sheet`],
 ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
 function xsec(s) {   // the cross-section, to scale: the trap as it comes (dashed), with the cap (red, grey), sightlines (blue)
   const W = 220, H = 200, k = 1.0, X = (x) => W / 2 + x * k, Y = (y) => H - 6 - y * k, w = TRAP.w;
