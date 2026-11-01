@@ -1,46 +1,44 @@
 {
- "shape": "gambrel",
+ "shape": "cap",
  "lens": 124.0,
- "cut": 60.0,
- "cam_z": -25.0,
- "edge": 83.1,
- "gap": 143.5,
- "panel_angle": 72.8,
+ "cam_z": 0.0,
+ "edge": 121.0,
+ "gap": 28.1,
+ "panel_angle": 55.4,
  "old_panel_angle": 48.4,
- "pitch": 45.0,
- "apex_angle": 90.0,
- "floor": 84.1,
- "apex": 161.1,
- "corner": 77.0,
- "height": 77.0,
+ "pitch": 48.5,
+ "apex_angle": 83.1,
+ "floor": 122.0,
+ "apex": 166.8,
+ "corner": 39.7,
+ "height": 44.8,
  "sheet": 3.0,
- "hole_across": 58.0,
- "hole_along": 65.7,
- "sight_room": 35.7,
- "headroom": 34.3,
+ "hole_across": 14.0,
+ "hole_along": 14.0,
+ "sight_room": 9.3,
  "seen_across": 180.2,
  "seen_along": 275.4,
  "length": 278.0,
  "margin_across": 3.1,
- "margin_along": 13.7,
- "panel": 87.0,
- "battery": [
-  119.9,
-  73.4,
-  31.5
+ "margin_along": 38.7,
+ "taller_by": 11.0,
+ "panel": 147.0,
+ "fit": [
+  57.2,
+  28.2,
+  17.5
  ],
- "battery_z": [
-  9.9,
-  129.8
+ "room": 3.0,
+ "fit_z": [
+  10.0,
+  67.2
  ],
- "battery_spare": 5.2,
- "inside_width": 144.4,
- "inside_height": 72.2,
- "overall": 161.1,
+ "fit_spare": 66.8,
+ "inside_width": 70.5,
+ "inside_height": 39.8,
+ "overall": 166.8,
  "checks": {
-  "battery fits beside the hole": true,
-  "sightline clears the clips": true,
-  "camera fits under the apex": true,
-  "lens above the floor": true
+  "fits beside the hole": true,
+  "sightline clears the clips": true
  }
 }
