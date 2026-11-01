@@ -1,0 +1,23 @@
+{
+ "lens": 124.0,
+ "edge": 121.0,
+ "gap": 28.1,
+ "panel_angle": 55.4,
+ "old_panel_angle": 48.4,
+ "floor": 122.0,
+ "apex": 144.8,
+ "corner": 20.2,
+ "apex_angle": 83.1,
+ "height": 22.8,
+ "sheet": 3.0,
+ "hole_across": 14.0,
+ "hole_along": 14.0,
+ "sight_room": 9.3,
+ "seen_across": 180.2,
+ "seen_along": 275.4,
+ "length": 278.0,
+ "margin_across": 3.1,
+ "margin_along": 38.7,
+ "taller_by": 11.0,
+ "panel": 147.0
+}

@@ -66,6 +66,18 @@
         "hardware/led_strip"
       ],
       "port": 8777
+    },
+    {
+      "name": "camera-housing",
+      "runtimeExecutable": "/usr/bin/python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8778",
+        "--directory",
+        "hardware/camera_housing"
+      ],
+      "port": 8778
     }
   ]
 }
