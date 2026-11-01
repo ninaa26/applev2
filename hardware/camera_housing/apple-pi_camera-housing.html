@@ -153,7 +153,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <label>Wiggle room <input type="range" id="c-room" min="0" max="10" step="0.5"><output id="c-room-v"></output></label>
       <div id="c-out"></div>
     </div>
-    <p class="foot">How it fits: cut the trap along its apex fold so the two roof panels come apart (they keep their full length). Push each panel's top edge up into the R-clip at one of the cap's bottom corners, between the straight outer leg and the sprung inner leg, whose bump pinches the plastic. The cap's walls carry on at the panels' slope, so the trap becomes one taller triangle; the floor, lips and card don't change. The cap runs the roof's full 278 mm and is closed except for the hole in its floor; the camera sits on the floor, lens down through the hole, and the ESP32 lies on the floor beside it.</p>
+    <p class="foot">How it fits: cut the trap along its apex fold so the two roof panels come apart (they keep their full length). Push each panel's top edge up into the R-clip at one of the cap's bottom corners, 30 mm deep, between the straight outer leg and the inner leg, whose ratchet teeth catch the plastic's flutes. The whole trap hangs from the cap, so drill the panels through the clips' M3 holes (five a side, 50 mm apart) and bolt or pin them. The cap's walls carry on at the panels' slope, so the trap becomes one taller triangle; the floor, lips and card don't change. The cap runs the roof's full 278 mm and is closed except for the hole in its floor; the camera sits on the floor, lens down through the hole, and the ESP32 lies on the floor beside it.</p>
     <p class="foot">Why this shape: the cap's floor has to be wide enough for the ESP32 (57.2 × 28.2 × 17.5 mm on its pins, antenna included) with wiggle room, which sets where the panels' tops are. Each panel is 147 mm from the floor edge to the old peak, so that also sets how high they reach and how steep they stand; the cap takes the same slope. The camera on the cap's floor then sits above the 120 mm the 120° lens needs to see the card's 174 mm across. The lens angle is an estimate (equidistant fisheye, f ≈ 2.17 mm): measure it with a grid-card photo before printing. The sheet thickness (3 mm) is a guess, and the lips' locking tabs were cut for the old roof angle, so check they still reach their slits.</p>
   </aside>
 </div>
@@ -337,7 +337,7 @@ $('#design tbody').innerHTML = [
   ['Hole', `${P.hole_across} × ${P.hole_along}, under the lens`],
   ['Camera sees', `${P.seen_across} × ${P.seen_along}: ${P.margin_across} mm past the card's long edges, ${P.margin_along} past its ends`],
   ['Sightline', `clears the clips' inner legs by ${P.sight_room} mm`],
-  ['Clips', `R-profile, the full length; ${P.sheet} mm sheet, bump pinches 0.45`],
+  ['Clips', `R-profile, the full length: legs 30 mm down the panel, 2.6 mm thick; 3 ratchet teeth bite 0.5 mm into the ${P.sheet} mm sheet; M3 holes through both legs every 50 mm (5 a side) to bolt or pin through the drilled sheet`],
 ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
 function xsec(s) {   // the cross-section, to scale: the trap as it comes (dashed), with the cap (red, grey), sightlines (blue)
   const W = 220, H = 200, k = 1.0, X = (x) => W / 2 + x * k, Y = (y) => H - 6 - y * k, w = TRAP.w;

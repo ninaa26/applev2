@@ -50,10 +50,15 @@ HALF_ACROSS = SENSOR[1] / 2 / F    # the short side across the trap
 HALF_ALONG = SENSOR[0] / 2 / F
 # the cap
 WALL = 2.0                     # walls, floor, end walls
-LEG = 1.8                      # clip leg thickness
+# the clips carry the whole trap (it hangs from the cap), so: long, thick, toothed, and bolted through
+LEG = 2.6                      # clip leg and loop thickness
 GAP = 0.25                     # clip clearance either side of the sheet
-BUMP = 0.45                    # the inner leg's bump: pinches the sheet by this much
-DEPTH = 14.0                   # how far the sheet goes into the clip
+DEPTH = 30.0                   # how far the sheet goes into the clip
+TEETH = (0.3, 0.5, 0.7)        # ratchet teeth on the inner leg, as fractions of DEPTH down from the edge
+TOOTH = 0.5                    # how far each tooth bites past the sheet's face
+FLARE = 2.4                    # the lead-in at the inner leg's end, away from the sheet
+BOLT = 3.4                     # M3 clearance holes through both legs (and the sheet, drilled to match)
+BOLT_PITCH = 50.0              # along the trap
 CLEAR = 2.0                    # the sightline past the clips' inner legs
 LOOP = 1.0                     # the floor's underside above the panels' edges
 HOLE_MIN = 14.0                # lens Ø3.6 + the 120° view through the 2 mm floor, with room to spare
@@ -86,8 +91,9 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
     floor = edge_y + LOOP                                  # the floor's underside
     height = corner * math.tan(base)                        # outside, floor underside to apex
     apex = floor + height
-    leg_in = (GAP + LEG) / math.sin(theta)
-    sight = min((gap / 2 + run * d / edge_y - leg_in) - CARD[0] * (1 - (edge_y - d) / lens) for d in (0, DEPTH * math.sin(theta)))
+    # the sightline past the clip's inner leg: at the edge, and at the leg's flared end down the panel
+    sight = min((gap / 2 + run * d / edge_y - off / math.sin(theta)) - CARD[0] * (1 - (edge_y - d) / lens)
+                for d, off in ((0, GAP + LEG), (DEPTH * math.sin(theta), GAP + LEG + FLARE)))
     k = 1 - floor / lens                                    # the view's spread at the floor's underside
     hole = (max(HOLE_MIN, 2 * CARD[0] * k + 2), max(HOLE_MIN, 2 * CARD[1] * k + 2))
     fit_from = cam_z + hole[1] / 2 + room                   # the contents start past the hole, toward +z
@@ -111,19 +117,31 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
 
 def clip_profile(sheet, L):
     """The R-clip's section in its own frame: u along the roof (up toward the apex), v out of the trap. The sheet
-    sits at v in [0, sheet], u <= 0, its cut edge at u = 0. Straight outer leg, inner leg with a pinch bump and a
-    flared lead-in, and the R's loop over the edge."""
+    sits at v in [0, sheet], u <= 0, its cut edge at u = 0. A straight outer leg; an inner leg with ratchet teeth
+    (each ramps up on its lower side so the sheet slides in, and drops square on its upper side, so the corrugated
+    sheet's flutes, which run along the trap like the teeth, catch on it if the sheet is pulled out) and a flared
+    lead-in; the R's loop over the edge. Then M3 holes through both legs every BOLT_PITCH, so a bolt or pin through
+    the drilled sheet holds it whatever the friction does."""
     o0, o1 = sheet + GAP, sheet + GAP + LEG
     outer = cq.Workplane("XY").polyline([(-DEPTH, o0), (0, o0), (0, o1), (-DEPTH, o1)]).close()
     i0 = -GAP                            # the inner leg's face toward the sheet
-    face = [(0, i0), (-0.45 * DEPTH, i0), (-0.6 * DEPTH, i0 + BUMP + GAP), (-0.75 * DEPTH, i0), (-0.85 * DEPTH, i0),
-            (-DEPTH - 1.5, i0 - 2.2)]    # bump, then the lead-in flaring away from the sheet
-    back = [(u, v - LEG) for u, v in reversed(face)]
+    face = [(0, i0)]
+    for f in TEETH:                      # from the edge down: square face on top, ramp below
+        u = -f * DEPTH
+        face += [(u, i0), (u, i0 + GAP + TOOTH), (u - 3.0, i0)]
+    face += [(-0.9 * DEPTH, i0), (-DEPTH, i0 - FLARE)]
+    back = [(-DEPTH, i0 - FLARE - LEG), (-0.9 * DEPTH, i0 - LEG), (0, i0 - LEG)]
     inner = cq.Workplane("XY").polyline(face + back).close()
     r_out, r_in, mid = o1 - (i0 - LEG), o0 - i0, (o1 + i0 - LEG) / 2
     loop = (cq.Workplane("XY").center(0, mid).circle(r_out / 2).circle(r_in / 2).extrude(L)
             .cut(cq.Workplane("XY").center(-r_out, mid).rect(2 * r_out, 2 * r_out).extrude(L)))   # the half over the edge
-    return outer.extrude(L).union(inner.extrude(L)).union(loop)
+    clip = outer.extrude(L).union(inner.extrude(L)).union(loop)
+    n = int((L - 2 * 15) // BOLT_PITCH)
+    for k in range(n + 1):               # bolt holes, centred along the clip, between the teeth
+        z = L / 2 + (k - n / 2) * BOLT_PITCH
+        hole = cq.Workplane("XZ").center(-0.6 * DEPTH, z).circle(BOLT / 2).extrude(20, both=True)
+        clip = clip.cut(hole)
+    return clip
 
 
 def build(p):
