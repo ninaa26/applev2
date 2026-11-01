@@ -118,7 +118,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <body>
 <header class="top">
   <div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="ttl"><h1>Camera housing · a cap added on top of the delta trap's apex</h1>
+  <div class="ttl"><h1>Camera housing · a cap that turns the delta trap into a gambrel roof</h1>
     <p id="sub"></p></div>
 </header>
 <div class="tools">
@@ -148,12 +148,13 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <div class="side-h"><h2>Try another lens height</h2></div>
     <div class="calc">
       <label>Lens <input type="range" id="c-lens" min="114" max="145" step="1"><output id="c-lens-v"></output></label>
-      <label>Panel cut <input type="range" id="c-cut" min="0" max="45" step="1"><output id="c-cut-v"></output></label>
-      <label>Apex angle <input type="range" id="c-apex" min="50" max="120" step="0.5"><output id="c-apex-v"></output></label>
+      <label>Panel cut <input type="range" id="c-cut" min="20" max="80" step="1"><output id="c-cut-v"></output></label>
+      <label>Cap pitch <input type="range" id="c-pitch" min="30" max="60" step="1"><output id="c-pitch-v"></output></label>
+      <label><input type="checkbox" id="c-one" style="flex:none"> One triangle (the cap at the panels' slope)</label>
       <div id="c-out"></div>
     </div>
-    <p class="foot">How it fits: cut the trap along its apex fold so the two roof panels come apart, and trim the cut off each panel's top. Push each top edge up into its clip, between the straight outer leg and the sprung inner leg, whose bump pinches the plastic. The clips hold the edges apart; the floor, lips and card don't change. The cap runs the roof's full 278 mm and is closed except for the hole in its floor. Inside: the camera hangs at the lens height over the hole, and the battery lies flat on the floor beside it.</p>
-    <p class="foot">Why this shape: the 120° lens needs to be about 120 mm or more above the card to see its 174 mm across. The cap is sized for the battery (4.72 × 2.89 × 1.24 in, lying flat, 2 mm all round), which leaves room to hang the camera high inside it. That lets the panels' tops sit low, as long as the sightline to the card's edges still clears the clips by 2 mm: trimming the panels moves the tops lower and lowers the whole trap. The lens angle is an estimate (equidistant fisheye, f ≈ 2.17 mm): measure it with a grid-card photo before printing. The sheet thickness (3 mm) is a guess, and the lips' locking tabs were cut for the old roof angle, so check they still reach their slits.</p>
+    <p class="foot">How it fits: cut the trap along its apex fold so the two roof panels come apart, and trim the cut off each panel's top. Push each top edge up into the clip at one of the cap's bottom corners, between the straight outer leg and the sprung inner leg, whose bump pinches the plastic. The panels and the cap make one roof: steep panels below, the cap's slopes above (a gambrel), or one triangle if the cap takes the panels' slope. The floor, lips and card don't change. The cap runs the roof's full 278 mm and is closed except for the hole in its floor; the camera hangs inside over the hole, and the battery lies flat on the floor beside it.</p>
+    <p class="foot">Why this shape: the 120° lens needs to be about 120 mm or more above the card to see its 174 mm across. The cap has to hold the battery (4.72 × 2.89 × 1.24 in, flat, 2 mm all round), which with its pitch sets how wide it is, and so where the panels' tops go. Trimming the panels lowers everything, until the floor is so low that the camera's view through it needs a hole too long for the battery to fit beside. A shallower pitch is lower but wider; one triangle is narrower but taller. The lens angle is an estimate (equidistant fisheye, f ≈ 2.17 mm): measure it with a grid-card photo before printing. The sheet thickness (3 mm) is a guess, and the lips' locking tabs were cut for the old roof angle, so check they still reach their slits.</p>
   </aside>
 </div>
 
@@ -300,37 +301,44 @@ scene.add(battery);
 }
 
 // ---------------------------------------------------------------- the numbers, the cross-section, the calculator
-const PANEL = Math.hypot(TRAP.w, TRAP.peak), LOOP = 1, WALL = 2, CLEAR = 2, CAM_ROOM = 4, ROOM = 2, DEPTH = 14;
-function solve(lens, cut, apexAngle = P.apex_angle, sheet = P.sheet, bat = P.battery) {   // build_housing.py's solve(), for the calculator
-  const panel = PANEL - cut;
-  const room = (e) => {
-    const run = Math.sqrt(panel ** 2 - e ** 2), th = Math.atan2(e, run), legIn = (GAP + LEG) / Math.sin(th);
-    return Math.min(...[0, DEPTH * Math.sin(th)].map((d) => (TRAP.w - run + run * d / e - legIn) - CARD.x * (1 - (e - d) / lens)));
-  };
-  let edge = null;
-  for (let e = 30; e <= Math.min(panel, lens - LOOP - WALL - CAM_ROOM); e += 0.1) if (TRAP.w - Math.sqrt(panel ** 2 - e ** 2) > 0 && room(e) >= CLEAR) { edge = e; break; }
-  if (edge === null) return null;
-  const run = Math.sqrt(panel ** 2 - edge ** 2), gap = 2 * (TRAP.w - run), th = Math.atan2(edge, run), floor = edge + LOOP;
-  const base = (90 - apexAngle / 2) * Math.PI / 180, halfIn = (bat[1] + 2 * ROOM) / 2 + (bat[2] + ROOM) / Math.tan(base);
-  const corner = Math.max(gap / 2 + (sheet + GAP + LEG) / Math.sin(th), halfIn + WALL / Math.tan(base / 2)), height = corner * Math.tan(base);
-  return { lens, cut, apexAngle, edge, gap, panelAngle: th * 180 / Math.PI, floor, corner, height, apex: floor + height,
-    margin: lens * Math.tan(HALF.across) - CARD.x, taller: edge - TRAP.peak, inside: [2 * halfIn, halfIn * Math.tan(base)] };
+const PANEL = Math.hypot(TRAP.w, TRAP.peak), LOOP = 1, WALL = 2, CLEAR = 2, ROOM = 2, DEPTH = 14, HOLE_MIN = 14, ROOF_LEN = 278;
+function solve(lens, cut, pitch, one, sheet = P.sheet, bat = P.battery, camZ = P.cam_z) {   // build_housing.py's solve(), for the calculator
+  const panel = PANEL - cut, clipW = sheet + GAP + LEG;
+  let th = Math.PI / 3, base, halfIn, corner, top, run;
+  for (let i = 0; i < 60; i++) {
+    base = one ? th : pitch * Math.PI / 180;
+    halfIn = (bat[1] + 2 * ROOM) / 2 + (bat[2] + ROOM) / Math.tan(base);
+    corner = halfIn + WALL / Math.tan(base / 2);
+    top = corner - clipW / Math.sin(th); run = TRAP.w - top;
+    if (run <= 0 || run >= panel) return null;
+    th = Math.atan2(Math.sqrt(panel ** 2 - run ** 2), run);
+  }
+  const edge = Math.sqrt(panel ** 2 - run ** 2), floor = edge + LOOP, height = corner * Math.tan(base);
+  const headroom = floor + WALL + halfIn * Math.tan(base) - lens;
+  const legIn = (GAP + LEG) / Math.sin(th);
+  const sight = Math.min(...[0, DEPTH * Math.sin(th)].map((d) => (top + run * d / edge - legIn) - CARD.x * (1 - (edge - d) / lens)));
+  const k = 1 - floor / lens, holeAlong = Math.max(HOLE_MIN, 2 * CARD.z * k + 2);
+  const spare = (ROOF_LEN / 2 - WALL) - (camZ + holeAlong / 2 + ROOM + bat[0] + ROOM);
+  const checks = { 'battery beside the hole': spare >= 0, 'sightline past the clips': sight >= CLEAR, 'camera under the apex': headroom >= 8, 'lens above the floor': lens > floor + WALL + 4 };
+  return { lens, cut, one, pitch: base * 180 / Math.PI, edge, gap: 2 * top, panelAngle: th * 180 / Math.PI, floor, corner, height,
+    apex: floor + height, margin: lens * Math.tan(HALF.across) - CARD.x, spare, sight, headroom, checks };
 }
 const f1 = (x) => (Math.round(x * 10) / 10).toString();
-$('#sub').textContent = `${P.cut} mm trimmed off each panel · tops held ${P.gap} mm apart at ${P.edge} mm · cap ${(2 * P.corner).toFixed(0)} × ${P.height} mm, apex ${P.apex_angle}°, ${P.overall} mm overall · lens at ${P.lens} · holds the battery`;
+$('#sub').textContent = `${P.shape}: panels trimmed ${P.cut} mm, at ${P.panel_angle}° · cap ${(2 * P.corner).toFixed(0)} wide at ${P.pitch}° (apex ${P.apex_angle}°) · ${P.overall} mm overall · lens at ${P.lens} · holds the battery`;
 $('#design tbody').innerHTML = [
+  ['Shape', `${P.shape}: panels at ${P.panel_angle}° (were ${P.old_panel_angle}°), cap at ${P.pitch}°`],
   ['Lens height', `${P.lens} mm above the card, ${Math.abs(P.cam_z)} mm off-centre along the trap`],
-  ['Panels', `${P.cut} mm trimmed off the top (${P.panel} of 147 left), tops held ${P.gap} mm apart at ${P.edge} mm: ${P.panel_angle}° instead of ${P.old_panel_angle}°`],
+  ['Panels', `${P.cut} mm trimmed off the top (${P.panel} of 147 left), tops at ${P.edge} mm, ${P.gap} mm apart`],
   ['Cap', `${(2 * P.corner).toFixed(1)} wide × ${P.height} tall × ${P.length} long; floor at ${P.floor}, apex at ${P.apex} (the trap's peak was 110)`],
-  ['Inside', `${P.inside_width} × ${P.inside_height} at the floor, apex ${P.apex_angle}°`],
+  ['Inside', `${P.inside_width} × ${P.inside_height} at the floor; ${P.headroom} mm from the lens to the apex`],
   ['Battery', `${P.battery.join(' × ')} mm, flat on the floor beside the hole: ${P.battery_spare} mm to spare along`],
   ['Hole', `${P.hole_across} × ${P.hole_along}, under the camera`],
   ['Camera sees', `${P.seen_across} × ${P.seen_along}: ${P.margin_across} mm past the card's long edges, ${P.margin_along} past its ends`],
   ['Sightline', `clears the clips' inner legs by ${P.sight_room} mm`],
-  ['Clips', `R-profile, the full length; ${P.sheet} mm sheet, bump pinches 0.45`],
+  ['Clips', `R-profile at the cap's corners, the full length; ${P.sheet} mm sheet, bump pinches 0.45`],
 ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
 function xsec(s) {   // the cross-section, to scale: the trap as it comes (dashed), with the cap (red, grey), sightlines (blue)
-  const W = 220, H = 200, k = 0.95, X = (x) => W / 2 + x * k, Y = (y) => H - 6 - y * k, w = TRAP.w;
+  const W = 220, H = 190, k = 1.0, X = (x) => W / 2 + x * k, Y = (y) => H - 6 - y * k, w = TRAP.w;
   const n = P.sheet / Math.sin(s.panelAngle * Math.PI / 180), top = s.gap / 2;
   const pt = (pts) => pts.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cross-section of the cap on the trap">
@@ -342,29 +350,34 @@ function xsec(s) {   // the cross-section, to scale: the trap as it comes (dashe
     <rect x="${X(-P.battery[1] / 2)}" y="${Y(s.floor + 2 + P.battery[2])}" width="${P.battery[1] * k}" height="${P.battery[2] * k}" fill="#2d6cdf" fill-opacity=".55"/>
     ${[-1, 1].map((sx) => `<line x1="${X(0)}" y1="${Y(s.lens)}" x2="${X(sx * 87)}" y2="${Y(0)}" stroke="#1a73d9" stroke-dasharray="3 2"/>`).join('')}
     <circle cx="${X(0)}" cy="${Y(s.lens)}" r="2" fill="#1a73d9"/>
-    <text x="${X(s.corner) + 4}" y="${Y(s.apex) + 6}" font-size="7" fill="currentColor">apex ${f1(s.apex)} · ${f1(s.apexAngle)}°</text>
-    <text x="${X(s.corner) + 4}" y="${Y(s.floor) + 4}" font-size="7" fill="currentColor">tops ${f1(s.edge)} · gap ${f1(s.gap)}</text>
+    <text x="${X(s.corner * 0.3) + 4}" y="${Y(s.apex) + 6}" font-size="7" fill="currentColor">apex ${f1(s.apex)} · cap ${f1(s.pitch)}°</text>
+    <text x="${X(-W / 2 + 4)}" y="${Y(s.floor) + 4}" font-size="7" fill="currentColor">tops ${f1(s.edge)} · panels ${f1(s.panelAngle)}°</text>
     <text x="${X(0) + 4}" y="${Y(s.lens) - 3}" font-size="7" fill="#1a73d9">lens ${f1(s.lens)}</text>
     <text x="${X(w) - 4}" y="${Y(TRAP.peak) + 4}" font-size="7" fill="currentColor" text-anchor="end" opacity=".6">old peak 110</text>
   </svg>`;
 }
 function calc() {
-  const s = solve(+$('#c-lens').value, +$('#c-cut').value, +$('#c-apex').value);
-  $('#c-lens-v').textContent = `${$('#c-lens').value} mm`; $('#c-cut-v').textContent = `${$('#c-cut').value} mm`; $('#c-apex-v').textContent = `${$('#c-apex').value}°`;
-  if (!s) { $('#c-out').innerHTML = '<p class="foot bad" style="padding:6px 0 0">No fit: the sightline can\'t clear the clips with the floor under the lens. Cut more or raise the lens.</p>'; return; }
+  const one = $('#c-one').checked;
+  $('#c-pitch').disabled = one;
+  const s = solve(+$('#c-lens').value, +$('#c-cut').value, +$('#c-pitch').value, one);
+  $('#c-lens-v').textContent = `${$('#c-lens').value} mm`; $('#c-cut-v').textContent = `${$('#c-cut').value} mm`;
+  $('#c-pitch-v').textContent = one ? (s ? `${f1(s.pitch)}°` : '–') : `${$('#c-pitch').value}°`;
+  if (!s) { $('#c-out').innerHTML = '<p class="foot bad" style="padding:6px 0 0">No fit: the panels can\'t reach a cap this wide. Cut less or steepen the pitch.</p>'; return; }
   const rows = [
     ['View past the card, across', `<b class="${s.margin >= 0 ? 'ok' : 'bad'}">${f1(s.margin)} mm each side</b>`],
-    ['Panel tops', `<b>${f1(s.edge)} mm, ${f1(s.gap)} apart, ${f1(s.panelAngle)}°</b>`],
+    ['Panels', `<b>${f1(s.panelAngle)}°, tops at ${f1(s.edge)}</b>`],
     ['Cap width × height', `<b>${f1(2 * s.corner)} × ${f1(s.height)}</b>`],
     ['Overall height', `<b>${f1(s.apex)} mm</b>`],
+    ...Object.entries(s.checks).map(([k, ok]) => [k, `<b class="${ok ? 'ok' : 'bad'}">${ok ? 'yes' : 'no'}</b>`]),
   ];
-  const built = s.lens === P.lens && s.cut === P.cut && s.apexAngle === P.apex_angle;
+  const built = s.lens === P.lens && s.cut === P.cut && (one ? P.shape === 'one triangle' : P.shape === 'gambrel' && s.pitch === P.pitch);
+  const cmd = `tools/build_housing.py --lens ${s.lens} --cut ${s.cut} ${one ? '--one-triangle' : `--pitch ${f1(s.pitch)}`}`;
   $('#c-out').innerHTML = rows.map(([k, v]) => `<div class="row"><span>${k}</span>${v}</div>`).join('')
-    + (built ? '' : `<p class="foot" style="padding:6px 0 0">Not built: run <code>tools/build_housing.py --lens ${s.lens} --cut ${s.cut} --apex-angle ${s.apexAngle}</code> for this one.</p>`);
+    + (built ? '' : `<p class="foot" style="padding:6px 0 0">Not built: run <code>${cmd}</code> for this one.</p>`);
   $('#xsec').innerHTML = xsec(s);
 }
-$('#c-lens').value = P.lens; $('#c-cut').value = P.cut; $('#c-apex').value = P.apex_angle;
-$('#c-lens').oninput = $('#c-cut').oninput = $('#c-apex').oninput = calc;
+$('#c-lens').value = P.lens; $('#c-cut').value = P.cut; $('#c-pitch').value = P.pitch; $('#c-one').checked = P.shape === 'one triangle';
+$('#c-lens').oninput = $('#c-cut').oninput = $('#c-pitch').oninput = $('#c-one').onchange = calc;
 calc();
 
 // ---------------------------------------------------------------- tools and views

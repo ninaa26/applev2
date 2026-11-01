@@ -1,11 +1,12 @@
-# Camera housing: a cap on the delta trap's apex
+# Camera housing: a cap that turns the delta trap into a gambrel roof
 
-A closed triangular cap that goes on top of the Alpha Scents delta trap ([../TRAP.md](../TRAP.md)) and holds the
-camera above the sticky card, with the battery (4.72 × 2.89 × 1.24 in) inside. Cut the trap along its apex fold so
-the two roof panels come apart, trim 20 mm off each panel's top, and slide each top edge up into one of the cap's two
-clips. The clips are R-clip-style channels the full 278 mm of the roof: a straight outer leg and a sprung inner leg
-whose bump pinches the corrugated plastic. The cap is closed except for a hole in its floor; the camera hangs inside,
-lens down over the hole, and the battery lies flat on the floor beside it.
+A closed cap that goes on the Alpha Scents delta trap ([../TRAP.md](../TRAP.md)) and holds the camera above the
+sticky card, with the battery (4.72 × 2.89 × 1.24 in) inside. Cut the trap along its apex fold so the two roof panels
+come apart, trim 60 mm off each panel's top, and slide each top edge up into the clip at one of the cap's bottom
+corners. The clips are R-clip-style channels the full 278 mm of the roof: a straight outer leg and a sprung inner leg
+whose bump pinches the corrugated plastic. Panels and cap make one roof: the panels steep below, the cap's 45° slopes
+above (a gambrel). The cap is closed except for a hole in its floor; the camera hangs inside, lens down over the hole,
+and the battery lies flat on the floor beside it.
 
 The shape so far (2026-11-01): the cap's body, clips and hole, sized for the battery. No camera, battery or ESP32
 mounts yet.
@@ -14,24 +15,25 @@ mounts yet.
 
 - The 120° lens has to be about 120 mm or more above the card to see its 174 mm across (estimated as an equidistant
   fisheye: f ≈ 2.17 mm on the OV5640's 1/4" sensor, 36° to the long edges). The lens is at 124 mm: it sees
-  180 × 275 mm, 3 mm past the card's long edges and 24 mm past its ends.
-- The cap is sized for the battery lying flat on its floor, long side along the trap, with 2 mm all round: 137 mm
-  wide and 77 mm tall inside at the trap's 83.1° apex angle, so 146 × 82 mm outside. Its floor runs out past the
-  clips as eaves over the panels.
-- That leaves room to hang the camera high inside the cap, so the panels' tops can sit low. How low is set by the
-  sightline to the card's edge, which has to clear the clips' inner legs by 2 mm. With 20 mm trimmed off each
-  147 mm panel (127 mm left), the tops sit at 101 mm, 41 mm apart, at 52.8° instead of 48.4°.
-  The cap's floor is at 102 mm and its apex at 184 mm (the trap's peak was 110). Every 5 mm more trimmed lowers it
-  all by about 4 mm.
-- The camera sits 15 mm off-centre along the trap so the battery fits beside the 33 × 37 mm hole (9.6 mm to spare).
+  180 × 275 mm, 3 mm past the card's long edges and 14 mm past its ends.
+- The cap holds the battery lying flat on its floor, long side along the trap, with 2 mm all round. At a 45° pitch
+  (90° apex) that makes it 154 mm wide and 77 mm tall outside, 144 × 72 inside: that is where the panels' tops go.
+- The panels, trimmed to 87 mm, reach up from the floor's edges to the cap's corners at 72.8° (they were 48.4°),
+  which puts the cap's floor at 84 mm and its apex at 161 mm (the trap's peak was 110).
+- Trimming lowers everything until the floor is so low that the camera's view through it needs a hole too long for
+  the battery to fit beside it: at 60 mm trimmed the hole is 58 × 66 mm, the camera sits 25 mm off-centre along the
+  trap, and the battery has 5 mm to spare. The sightline to the card's edge clears the clips by 36 mm, and the
+  camera has 34 mm under the apex.
+- Other shapes, from the same sweep: a 40° cap at a 65 mm trim is 151 mm tall but 168 mm wide; one triangle (the cap
+  at the panels' slope, about 62°) is 120 mm wide but 194 mm tall at a 55 mm trim.
 
-All of it follows from `--lens`, `--cut`, `--cam-z`, `--apex-angle`, `--sheet` and `--battery`; the page's
-calculator shows the result of other values.
+All of it follows from `--pitch` (or `--one-triangle`), `--cut`, `--lens`, `--cam-z`, `--sheet` and `--battery`; the
+page's calculator shows other values and which checks they pass.
 
 ## Files
 
-- `tools/build_housing.py` (run with `~/boat-sim/cad/.venv/bin/python -I`, options `--lens`, `--cut`, `--cam-z`,
-  `--apex-angle`, `--sheet`, `--battery`) writes `housing.step`, `housing.stl` (to print), `housing.glb` and `housing.json` (the numbers).
+- `tools/build_housing.py` (run with `~/boat-sim/cad/.venv/bin/python -I`, options `--pitch`, `--one-triangle`,
+  `--cut`, `--lens`, `--cam-z`, `--sheet`, `--battery`; it stops if the battery, sightline or camera don't fit) writes `housing.step`, `housing.stl` (to print), `housing.glb` and `housing.json` (the numbers).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the battery, the card and the camera's view, the cross-section, and the calculator. Serve the
   folder: `python3 -m http.server 8778 --directory .`, or the `camera-housing` preview in `.claude/launch.json`.
@@ -46,5 +48,5 @@ calculator shows the result of other values.
 - The lens angle is an estimate. Take a full-resolution photo of the grid card first (as in
   [../CAMERAS.md](../CAMERAS.md)) and rebuild with the lens height that really covers it.
 - The corrugated sheet's thickness (3 mm here) is a guess: measure it, then rebuild with `--sheet`.
-- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 52.8°.
-- The cap is 278 mm long and 146 mm wide, larger than most print beds: it will likely print in two or more pieces.
+- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 72.8°: they likely don't, so the lips may need new tabs or a different lock.
+- The cap is 278 mm long and 154 mm wide, larger than most print beds: it will likely print in two or more pieces.
