@@ -76,7 +76,6 @@ LOOP = 1.0                     # the floor's underside above the panels' edges
 HOLE_MIN = 14.0                # lens Ø3.6 + the 120° view through the 2 mm floor, with room to spare
 MARGIN = 20.0                  # the view past the card's long edges, each side (crop it later in software)
 CAM = 4.0                      # the camera module's height, lens to back
-STRIP = 3.0                    # with the floor raised: the cap's bottom keeps this much past each clip's inner leg
 ROOM = 3.0                     # wiggle room around what goes inside
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
 
@@ -152,16 +151,16 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0, margin=MARGI
                 spine_room=round(spine_room, 1), camera_headroom=round(cam_head, 1), margin=margin, drip=dict(DRIP, lands_down_slope=round(drip_lands, 1)), checks=checks)
 
 
-def clip_profile(sheet, L):
+def clip_profile(sheet, L, up=12.0):
     """The clip's section in its own frame: u along the roof (up toward the apex), v out of the trap. The sheet sits
     at v in [0, sheet], u <= 0, its cut edge at u = 0. A straight outer leg whose outer face the cap's wall carries
     on; an inner leg with ratchet teeth (each ramps up on its lower side so the sheet slides in, and drops square on
     its upper side, so the corrugated sheet's flutes, which run along the trap like the teeth, catch on it if the
     sheet is pulled out) and a flared lead-in. Both legs run up past the edge into the cap's floor and wall (build()
-    trims them level with the floor's top), which closes the R over the sheet's edge without a bulge. Then M3 holes
+    trims them level with the floor's top), which closes the R over the sheet's edge without a bulge; with the floor
+    raised, they run up their own line to it. Then M3 holes
     through both legs every BOLT_PITCH, so a bolt or pin through the drilled sheet holds it whatever the friction
     does."""
-    up = 12.0                            # into the cap
     o0, o1 = sheet + GAP, sheet + GAP + LEG
     outer = cq.Workplane("XY").polyline([(-DEPTH, o0), (up, o0), (up, o1), (-DEPTH, o1)]).close()
     i0 = -GAP                            # the inner leg's face toward the sheet
@@ -204,8 +203,14 @@ def build(p):
                  .extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2)))
         body = body.union(plate)
         leg_in = p["gap"] / 2 - LOOP / math.tan(theta) - (GAP + LEG) / math.sin(theta)   # the inner leg's inside, at the bottom
-        open_half = leg_in - STRIP
+        open_half = leg_in                               # the strip ends at the inner leg, which runs on up to the floor
         body = body.cut(cq.Workplane("XY").box(2 * open_half, WALL + 2, L - 2 * WALL).translate((0, bottom + WALL / 2, 0)))
+        # between the inner leg (running up to the floor) and the wall: solid, not a sealed pocket
+        x_leg = lambda y: leg_in - (y - bottom) / math.tan(theta)   # noqa: E731  the inner leg's inside face
+        for sx in (-1, 1):
+            fill = [(sx * x_leg(bottom), bottom), (sx * x_in(bottom), bottom), (sx * x_in(floor + WALL), floor + WALL),
+                    (sx * x_leg(floor + WALL), floor + WALL)]
+            body = body.union(cq.Workplane("XY").polyline(fill).close().extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2)))
     # the hole under the camera
     body = body.cut(cq.Workplane("XY").box(p["hole_across"], 3 * WALL, p["hole_along"]).translate((0, floor + WALL / 2, p["cam_z"])))
     # the hanger: the apex filled solid SPINE mm down the full length (a beam that spreads the pull into both walls),
@@ -236,14 +241,17 @@ def build(p):
         pts = [tuple(r1 + 0.6 * up), tuple(tip), tuple(kick), tuple(r2)]
         lip = cq.Workplane("XY").polyline(pts).close().extrude(L).translate((0, 0, -L / 2))
         body = body.union(lip)
-    # the clips, one per side, the trap's full length, on the panels' top edges
-    clip0 = clip_profile(sheet, L)
+    # the clips, one per side, the trap's full length, on the panels' top edges. With the floor raised, the legs run on
+    # up their own line to it (the inner leg ties the clip into the floor; the outer one is inside the wall anyway)
+    raised = p["floor_rise"] > 0.01
+    top_y = (floor + WALL) if raised else (bottom + WALL)
+    clip0 = clip_profile(sheet, L, up=(top_y - p["edge"]) / math.sin(theta) + 2)
     for sx in (-1, 1):
         # the frame for the left side (u up the panel toward the middle, v out of the trap) is right-handed
         clip = clip0.rotate((0, 0, 0), (0, 0, 1), math.degrees(theta)).translate((-p["gap"] / 2, p["edge"], -L / 2))
         if sx > 0:
             clip = clip.mirror("YZ")
-        clip = clip.intersect(cq.Workplane("XY").box(400, bottom + WALL, L + 2, centered=(True, False, True)))   # nothing above the bottom strip's top
+        clip = clip.intersect(cq.Workplane("XY").box(400, top_y, L + 2, centered=(True, False, True)))   # nothing above the floor's top
         body = body.union(clip)
     return body
 

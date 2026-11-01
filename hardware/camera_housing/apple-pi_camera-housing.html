@@ -347,7 +347,7 @@ $('#sub').textContent = `${P.shape === 'one triangle' ? 'One triangle' : 'Cap'} 
 $('#design tbody').innerHTML = [
   ['Shape', `${P.shape}: ${P.shape === 'one triangle' ? `panels and cap both at ${P.pitch}° (the trap was ${P.old_panel_angle}°)` : `cap at ${P.pitch}°, panels at ${P.panel_angle}°`}`],
   ['Lens height', `${P.lens} mm above the card, the camera on the cap's floor, for ${P.margin} mm of view past the card's long edges (crop it later; the trap's peak was 110)`],
-  ['Floor', `the floor the camera and ESP32 sit on is raised ${P.floor_rise} mm above the clips, to ${P.floor}; below it the cap is open between the clips, except for a strip along each side that ties the clip's inner leg into the wall; ${P.camera_headroom} mm above the camera to the solid ridge`],
+  ['Floor', `the floor the camera and ESP32 sit on is raised ${P.floor_rise} mm above the clips, to ${P.floor}; each clip's inner leg runs up its own line to it, solid to the wall, and between the clips the cap is open below the floor; ${P.camera_headroom} mm above the camera to the solid ridge`],
   ['Panels', `full length (${P.panel} mm), tops held ${P.gap} mm apart at ${P.edge} mm by the clips at the cap's corners`],
   ['Cap', `${(2 * P.corner).toFixed(1)} wide × ${P.height} tall × ${P.length} long; floor at ${P.floor}, apex at ${P.apex}`],
   ['Hanger', `a solid eye on the ridge, mid-length: ${P.hanger.thick} mm thick, ${P.hanger.base} mm long at the ridge, Ø${P.hanger.hole} hole across the trap, top at ${P.hanger.top_y}; the apex is solid ${P.hanger.spine} mm down the full length to spread the pull into both walls`],
