@@ -22,7 +22,9 @@ closes on a 3 mm frame 14 mm in from the end, pressing a soft gasket cord (TPU o
 groove on the plate) against it, held by three M3 thumbscrews into heat-set inserts in bosses behind the frame: one at
 the top of the triangle, under the ridge, and one in each lower corner. The opening is shaped round them (a slot just
 above the floor, a column for the ESP32, then the walls' slope up to an 11 mm bar under the ridge), so all three sit
-in solid frame outside the gasket's loop and their holes can't let water past it. The
+in solid frame outside the gasket's loop and their holes can't let water past it. The lower two bosses don't stop
+behind the frame: they run the cap's whole length to the far end as ribs (Ø7 mm, webbed into the walls), clear of
+the drawer and the ESP32. The
 end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 8 mm past the
 plate as a hood, and the sill under the opening slopes down and out so water can't stand against the plate. The
 drawer rides on the solid rails beside the clips; the seam between them faces down, inside the trap, out of the

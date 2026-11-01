@@ -284,8 +284,8 @@ def hatch_geometry(p, x_in):
 
 
 def hatch_frame(p, body, x_in):
-    """The cap's side of the hatch: open the +z end above the rails, then a frame for the plate to close on, two bosses
-    for M3 heat-set inserts, and a sill under the opening that slopes outward."""
+    """The cap's side of the hatch: open the +z end above the rails, then a frame for the plate to close on, three bosses
+    for M3 heat-set inserts (the lower two running the full length), and a sill under the opening that slopes outward."""
     h, L, floor, bottom = HATCH, p["length"], p["floor"], p["bottom"]
     g = hatch_geometry(p, x_in)
     cavity = [(-x_in(floor), floor), (x_in(floor), floor), (x_in(g["top"]), g["top"]), (-x_in(g["top"]), g["top"])]
@@ -295,8 +295,15 @@ def hatch_frame(p, body, x_in):
     # the frame: the cavity's outline less the opening, 3 mm thick
     frame = poly(cavity).extrude(h["frame"]).cut(poly(g["opening"]).extrude(h["frame"])).translate((0, 0, g["z_frame"]))
     body = body.union(frame)
-    for (bx, by), br in zip(g["bosses"], g["boss_r"]):        # bosses behind the frame, with holes for the inserts
-        boss = cq.Workplane("XY").center(bx, by).circle(br).extrude(h["boss_len"] + h["frame"]).translate((0, 0, g["z_frame"] - h["boss_len"]))
+    for i, ((bx, by), br) in enumerate(zip(g["bosses"], g["boss_r"])):   # bosses behind the frame, with holes for the inserts
+        # the lower two run the cap's whole length, a rib along each wall from the frame to the far end
+        z_start = -L / 2 if i < 2 else g["z_frame"] - h["boss_len"]
+        run = g["z_frame"] + h["frame"] - z_start
+        boss = cq.Workplane("XY").center(bx, by).circle(br).extrude(run).translate((0, 0, z_start))
+        if i < 2:                                             # webbed into the wall along its whole length
+            sx = 1 if bx > 0 else -1
+            web = [(bx, by - br), (sx * (x_in(by - br) + 1), by - br), (sx * (x_in(by + br) + 1), by + br), (bx, by + br)]
+            boss = boss.union(poly(web).extrude(run).translate((0, 0, z_start)))
         body = body.union(boss.intersect(poly(cavity).extrude(L).translate((0, 0, -L / 2))))
         body = body.cut(cq.Workplane("XY").center(bx, by).circle(h["insert"] / 2).extrude(h["boss_len"]).translate((0, 0, g["z_frame"] + h["frame"] - h["boss_len"])))
     # the sill: the end of the open space under the floor, closed from the frame out, its top under the plate and then
@@ -312,7 +319,7 @@ def hatch_frame(p, body, x_in):
 
 def drawer(p):
     """The drawer: the floor the camera and the ESP32 sit on (it rides on the rails, through the frame) and the end
-    plate that closes the hatch, with a gasket groove on its inner face (around the opening, down to the floor), two
+    plate that closes the hatch, with a gasket groove on its inner face (around the opening, down to the floor), three
     screw holes and a pull."""
     h, L, floor, bottom, corner = HATCH, p["length"], p["floor"], p["bottom"], p["corner"]
     base = math.radians(p["pitch"])
