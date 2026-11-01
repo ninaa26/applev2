@@ -149,8 +149,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <table class="tbl" id="tests"><tbody>
       <tr><td>Strength (3D)</td><td>test slice, eye pulled with 50 N (5 kg), held by one bolt per clip: max <b id="t-vm">2.1</b> MPa at a bolt hole; PETG ~45 (<b id="t-sf">21</b>× margin), across the layers 12×, steady load 16× under creep</td></tr>
       <tr><td>Weakest link</td><td>the corrugated plastic around the bolts: 6.5× margin with five bolts a side</td></tr>
-      <tr><td>Rain</td><td>none of 308,579 wind-driven rays (up to 60°) reaches inside the cap; all 400 run-off drops drip outside the trap</td></tr>
-      <tr><td>To fix</td><td>70 drops run over a bolt hole: use sealing washers or silicone under the bolt heads</td></tr>
+      <tr><td>Rain</td><td>none of 310,737 wind-driven rays (up to 60°) reaches inside the cap; all 229 run-off drops drip outside the trap</td></tr>
+      <tr><td>Drip edges</td><td>the roof's run-off no longer reaches the bolts (it did for 70 of 400 drops before); only rain blown straight onto the clips does (19 of 229): sealing washers for those</td></tr>
     </tbody></table>
     <p class="foot"><a href="strength_3d.png" target="_blank">Stress plot</a> · <a href="rain.png" target="_blank">Run-off plot</a> · then pull-test the printed test slice and hose-test the cap (README).</p>
     <div class="side-h"><h2>Try another lens height</h2></div>
@@ -346,6 +346,7 @@ $('#design tbody').innerHTML = [
   ['Hole', `${P.hole_across} × ${P.hole_along}, under the lens`],
   ['Camera sees', `${P.seen_across} × ${P.seen_along}: ${P.margin_across} mm past the card's long edges, ${P.margin_along} past its ends`],
   ['Sightline', `clears the clips' inner legs by ${P.sight_room} mm`],
+  ['Drip edges', `a lip along each side just above the clips, ${P.drip.length} mm long, ${P.drip.droop}° down, with a ${P.drip.kick} mm downturn: drops land ${P.drip.lands_down_slope} mm down the slope, below the bolts (18)`],
   ['Clips', `the full length, the cap's wall carrying straight on into the outer leg: legs 30 mm down the panel, 2.6 mm thick; 3 ratchet teeth bite 0.5 mm into the ${P.sheet} mm sheet; M3 holes through both legs every 50 mm (5 a side) to bolt or pin through the drilled sheet`],
 ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
 function xsec(s) {   // the cross-section, to scale: the trap as it comes (dashed), with the cap (red, grey), sightlines (blue)

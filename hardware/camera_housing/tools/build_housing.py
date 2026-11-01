@@ -61,7 +61,12 @@ BOLT = 3.4                     # M3 clearance holes through both legs (and the s
 BOLT_PITCH = 50.0              # along the trap
 # the hanger: the trap hangs from it, so a solid eye on the ridge and a solid spine under the ridge to spread the pull
 SPINE = 12.0                   # the apex filled solid this far down, the full length
-EYE = dict(base=60.0, top=24.0, height=22.0, thick=8.0, hole=10.0)   # fin along the ridge: base and top length, height above the apex, thickness, hole
+EYE = dict(base=60.0, top=24.0, height=22.0, thick=8.0, hole=10.0)
+# drip edges: run-off from the walls would run down over the clips' bolt heads and seep in. A lip along each side,
+# just above the clips, angled down so water runs to its tip and drips off; drops fall straight down and meet the
+# steep wall again about 1.8x the lip's reach further down the slope, so it has to reach out far enough to land them
+# below the bolts (18 mm down the panel, with a washer)
+DRIP = dict(up=2.0, root=4.0, length=16.0, droop=15.0, kick=2.0)   # mm above the panel's edge, root width, reach, degrees, tip   # fin along the ridge: base and top length, height above the apex, thickness, hole
 CLEAR = 2.0                    # the sightline past the clips' inner legs
 LOOP = 1.0                     # the floor's underside above the panels' edges
 HOLE_MIN = 14.0                # lens Ø3.6 + the 120° view through the 2 mm floor, with room to spare
@@ -103,7 +108,14 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
     spare = (ROOF_LEN / 2 - WALL) - (fit_from + fit[0] + room)
     seen = (lens * math.tan(HALF_ACROSS), lens * math.tan(HALF_ALONG))
     spine_room = (half_in * math.tan(base) - SPINE) - (fit[2] + room)   # inside height under the spine, over the contents
-    checks = {"fits beside the hole": spare >= 0, "sightline clears the clips": sight >= CLEAR, "clear of the spine": spine_room >= 0,
+    # the drip edge: a drop falls straight from its tip and meets the wall again where the wall has moved out by the
+    # tip's reach; measured down the slope from the panel's edge (the bolts are at 18)
+    d = DRIP
+    reach = d["length"] * math.cos(math.radians(d["droop"]))           # horizontally out from the wall
+    root_y = edge_y + d["up"] * math.sin(theta)
+    land_y = root_y - reach * math.tan(theta)
+    drip_lands = (edge_y - land_y) / math.sin(theta)
+    checks = {"drips land below the bolts": drip_lands >= 18 + 6, "fits beside the hole": spare >= 0, "sightline clears the clips": sight >= CLEAR, "clear of the spine": spine_room >= 0,
               "camera sees the whole card": seen[0] >= CARD[0]}
     return dict(shape="one triangle" if apex_angle is None else "cap", lens=round(lens, 1), cam_z=cam_z,
                 edge=round(edge_y, 1), gap=round(gap, 1), panel_angle=round(math.degrees(theta), 1),
@@ -117,7 +129,7 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
                 fit_z=[round(fit_from, 1), round(fit_from + fit[0], 1)], fit_spare=round(spare, 1),
                 inside_width=round(2 * half_in, 1), inside_height=round(half_in * math.tan(base), 1),
                 overall=round(apex + EYE["height"], 1), hanger=dict(EYE, spine=SPINE, top_y=round(apex + EYE["height"], 1)),
-                spine_room=round(spine_room, 1), checks=checks)
+                spine_room=round(spine_room, 1), drip=dict(DRIP, lands_down_slope=round(drip_lands, 1)), checks=checks)
 
 
 def clip_profile(sheet, L):
@@ -170,12 +182,27 @@ def build(p):
                       .extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2)))
     e = EYE
     r_top = e["top"] / 2
-    fin = (cq.Workplane("YZ").polyline([(apex - 4, -e["base"] / 2), (apex - 4, e["base"] / 2),
+    # the fin's root goes down to where the roof is as wide as the fin, so its sides rise straight out of the walls
+    # (rooted any higher, the fin would overhang the walls: a ledge that drips and needs supports to print)
+    root = apex - (e["thick"] / 2) * (apex - floor) / corner - 0.5
+    fin = (cq.Workplane("YZ").polyline([(root, -e["base"] / 2), (root, e["base"] / 2),
                                          (apex + e["height"] - r_top, r_top), (apex + e["height"] - r_top, -r_top)]).close()
            .extrude(e["thick"] / 2, both=True)
            .union(cq.Workplane("YZ").center(apex + e["height"] - r_top, 0).circle(r_top).extrude(e["thick"] / 2, both=True)))
     fin = fin.cut(cq.Workplane("YZ").center(apex + e["height"] - r_top, 0).circle(e["hole"] / 2).extrude(e["thick"], both=True))
-    body = body.union(fin.intersect(cq.Workplane("XY").box(400, 400, 400).translate((0, apex - 4 + 200, 0))))
+    body = body.union(fin.intersect(cq.Workplane("XY").box(400, 400, 400).translate((0, root + 200, 0))))
+    # the drip edges, on the line of the wall and the clips' outer legs
+    d = DRIP
+    out_x = p["gap"] / 2 + (sheet + GAP + LEG) / math.sin(theta)    # the outer leg's outer face, at the panel's edge
+    for sx in (-1, 1):
+        up = np.array([-sx * math.cos(theta), math.sin(theta)])       # up the wall
+        r1 = np.array([sx * out_x, p["edge"]]) + d["up"] * up - 0.5 * np.array([sx * math.sin(theta), math.cos(theta)])
+        r2 = r1 - d["root"] * up
+        tip = r1 + d["length"] * np.array([sx * math.cos(math.radians(d["droop"])), -math.sin(math.radians(d["droop"]))])
+        kick = tip + np.array([0, -d["kick"]])
+        pts = [tuple(r1 + 0.6 * up), tuple(tip), tuple(kick), tuple(r2)]
+        lip = cq.Workplane("XY").polyline(pts).close().extrude(L).translate((0, 0, -L / 2))
+        body = body.union(lip)
     # the clips, one per side, the trap's full length, on the panels' top edges
     clip0 = clip_profile(sheet, L)
     for sx in (-1, 1):

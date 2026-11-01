@@ -8,8 +8,11 @@ up into the cap's floor, so the outline is one clean triangle. The whole trap ha
 30 mm down the panel and 2.6 mm thick, three ratchet teeth on the inner leg that ramp so the panel slides in and drop
 square so the plastic's flutes (which run along the trap, like the teeth) catch if it is pulled out, and M3 holes
 through both legs every 50 mm (five a side): drill the panels through them and bolt or pin them.
-The trap hangs from a solid eye on the cap's ridge, in the middle of its length: a fin 8 mm thick and 60 mm long at
-the ridge, rising 22 mm, with a Ø10 mm hole across the trap for a hook, carabiner or wire. Under the ridge the apex is
+Along each side, just above the clips, a drip edge (a lip 16 mm long, angled 15° down, with a 2 mm downturn at its
+tip) sheds the water running down the roof: drops fall from its tip and land on the clip about 30 mm down the slope,
+below the bolts (18 mm down), so the roof's run-off never runs over a bolt head. The trap hangs from a solid eye on the cap's ridge, in the middle of its length: a fin 8 mm thick and 60 mm long at
+the ridge, rising 22 mm, with a Ø10 mm hole across the trap for a hook, carabiner or wire; its root goes down to where the roof
+is as wide as the fin, so its sides rise straight out of the walls with no ledge to drip from or print over. Under the ridge the apex is
 solid 12 mm down the full length, a beam that spreads the pull into both walls and on to the clips. The cap's walls carry on at the panels' slope, so the trap becomes one taller triangle. The cap is closed
 except for a hole in the middle of its floor; the camera sits on the floor, lens down through the hole, and the ESP32
 lies on the floor beside it.
@@ -60,7 +63,7 @@ Simulation tools: `uv venv .venv --python 3.12 && uv pip install --python .venv/
   model of the eye, the cap bending along its length, and hand checks of the bolts and the corrugated sheet.
 - `.venv/bin/python tools/simulate_rain.py` (writes `rain.json`, `rain.png`): wind-driven rain (straight down to 60°
   off vertical, 12 directions, 3 mm apart) on the cap and panels, then 400 drops running downhill off the cap's
-  outside until they drip.
+  outside until they drip; a drip that lands on the cap or a panel runs on from there.
 
 Results:
 
@@ -68,18 +71,20 @@ Results:
 |---|---|---|---|---|
 | Whole test slice, 3D | 50 N peak | 2.1 MPa max, at a clip's bolt hole; moves 0.02 mm | PETG ~45 MPa | 21× |
 | Across the layer lines, 3D | 50 N peak | 1.6 MPa, at the same bolt hole | ~20 MPa layer adhesion | 12× |
-| Steady (cap 269 g + trap, card, ESP32, camera, a 400 g battery: 7.4 N) | steady | 0.3 MPa | 5 MPa for no creep | 16× |
+| Steady (cap 296 g + trap, card, ESP32, camera, a 400 g battery: 7.7 N) | steady | 0.3 MPa | 5 MPa for no creep | 16× |
 | Corrugated sheet at the bolts (bearing) | 50 N peak | 3.8 MPa | ~25 MPa | 6.5×: the weakest link |
-| Rain into the cap | 308,579 rays | none | | |
-| Run-off from the cap | 400 drops | all drip off outside the trap, none on the card or camera | | |
-| Run-off over a bolt hole | 400 drops | 70 run across one | | seal the bolts |
+| Rain into the cap | 310,737 rays | none | | |
+| Run-off from the cap | 229 drops | all drip off outside the trap, none on the card or camera | | |
+| Roof run-off over a bolt head | 229 drops | none: the drip edges shed it below the bolts | | |
+| Rain blown straight onto the clips, below the drip edges | 229 drops | 19 run over a bolt head | | sealing washers |
 
 What they say: the printed cap and clips are many times stronger than they need to be; the weakest part is the
 corrugated plastic around the bolts, and even that has a 6× margin with all five bolts a side. The cap keeps rain
-out, and its run-off goes down the outside of the panels. Rain still reaches the card through the trap's open ends
-(16,909 rays in the model), as on any delta trap. Water running over the bolt heads can get into the gap between a
-clip and its panel, and from there inside the trap: use sealing (rubber-backed) washers under the bolt heads, or a
-dab of silicone. The material values are datasheet figures and the masses estimates, so these are not a substitute
+out, and its run-off goes down the outside of the panels. Before the drip edges, 70 of 400 drops of the roof's
+run-off crossed a bolt head; with them, none do. Only rain blown straight onto the clips below the drip edges still
+reaches the bolts (19 of 229 drops), and water there can get into the gap between a clip and its panel: use sealing
+(rubber-backed) washers under the bolt heads, or a dab of silicone. Rain still reaches the card through the trap's
+open ends (16,671 rays in the model), as on any delta trap. The material values are datasheet figures and the masses estimates, so these are not a substitute
 for the real tests below.
 
 ## Real tests before it goes on a trap

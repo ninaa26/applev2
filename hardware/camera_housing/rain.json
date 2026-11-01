@@ -1,19 +1,21 @@
 {
  "rain": {
   "directions": 49,
-  "rays_that_hit": 308579,
+  "rays_that_hit": 310737,
   "reached_inside_the_cap": 0,
-  "reached_the_card_through_the_open_ends": 16909
+  "reached_the_card_through_the_open_ends": 16671
  },
  "runoff": {
-  "drops": 400,
+  "drops": 229,
   "landed": {
-   "outside the trap": 400,
+   "outside the trap": 229,
    "on the trap's floor or card, inside": 0,
    "on the camera": 0,
    "stuck (no drip)": 0
   },
-  "crossed_a_bolt_hole": 70,
+  "crossed_a_bolt_hole": 19,
+  "crossed_from_above_the_drip_edge": 0,
+  "crossed_after_rain_hit_the_clip_directly": 19,
   "leaks": []
  },
  "rain_inside_the_cap_at": [],

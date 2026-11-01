@@ -5,15 +5,15 @@
   "esp32": 10.0,
   "camera": 3.0,
   "battery": 400.0,
-  "cap": 269
+  "cap": 296
  },
- "steady_N": 7.4,
+ "steady_N": 7.7,
  "peak_N": 50.0,
  "checks": {
   "eye, steady": {
-   "max_von_mises_MPa": 0.32,
+   "max_von_mises_MPa": 0.33,
    "allowed_MPa": 5.0,
-   "top_moves_mm": 0.001
+   "top_moves_mm": 0.0011
   },
   "eye, peak": {
    "max_von_mises_MPa": 2.12,
@@ -21,20 +21,20 @@
    "top_moves_mm": 0.0069
   },
   "cap bending along the trap (across layers), steady": {
-   "moment_Nmm": 258,
-   "max_MPa": 0.029,
+   "moment_Nmm": 267,
+   "max_MPa": 0.033,
    "allowed_MPa": 5.0
   },
   "cap bending along the trap (across layers), peak": {
    "moment_Nmm": 1738,
-   "max_MPa": 0.197,
+   "max_MPa": 0.214,
    "allowed_MPa": 20.0
   },
   "clips and sheet, steady": {
-   "per_side_N": 4.3,
+   "per_side_N": 4.4,
    "wall_MPa": 0.008,
    "per_bolt_N": 0.9,
-   "leg_bearing_MPa": 0.05,
+   "leg_bearing_MPa": 0.06,
    "sheet_bearing_MPa": 0.6,
    "sheet_tear_out_MPa": 0.05,
    "sheet_bearing_allowed_MPa": 25.0,
@@ -52,8 +52,8 @@
   }
  },
  "section": {
-  "area_mm2": 748,
-  "I_mm4": 438001,
-  "centroid_y": 136.9
+  "area_mm2": 812,
+  "I_mm4": 415631,
+  "centroid_y": 135.3
  }
 }

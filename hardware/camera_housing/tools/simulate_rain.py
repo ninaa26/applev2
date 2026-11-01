@@ -10,9 +10,10 @@ floor, and the sticky card. Two stages:
    grid. Each ray wets the first surface it hits. Checked: does any rain reach the inside of the cap (through the
    camera hole), and how much reaches the card through the trap's open ends (as it would on the trap without a cap).
 2. Run-off: drops start on the wet outside of the cap and flow downhill over the surfaces (0.5 mm steps, kept on the
-   surface), until they reach a surface facing down, where they drip; each drip falls straight down. Checked: where
-   the drips land (outside the trap, on its floor or card inside, on the camera), and whether any drop's path crosses
-   a clip's bolt hole, a way into the gap between the clip and the panel.
+   surface), until they reach a surface facing down, where they drip; each drip falls straight down, and if it lands
+   on the cap or a panel it runs on from there (up to six times). Checked: where the drips end up (outside the trap,
+   on its floor or card inside, on the camera), and whether any drop's path crosses a clip's bolt head (the hole and
+   a washer around it), a way into the gap between the clip and the panel.
 
 Not modelled: water creeping through FDM layer lines (print with enough walls, or seal), wicking along the 0.25 mm gap
 between a clip and its panel, condensation inside, splashes. These are for the real hose test.
@@ -106,8 +107,9 @@ def main():
     rng = np.random.default_rng(1)
     start = top[rng.choice(len(top), size=min(400, len(top)), replace=False)]
     pts = scene.triangles_center[start] + scene.face_normals[start] * 0.05
-    alive = np.ones(len(pts), bool)
     path = [pts.copy()]
+    lip_y = p["edge"] + p.get("drip", {}).get("up", 0) * math.sin(th) + 1   # above here: run-off from the roof; below: rain on the clip itself
+    from_above = pts[:, 1] > lip_y
     bolts = []
     for sx in (-1, 1):
         u = np.array([sx * math.cos(th), -math.sin(th), 0])
@@ -117,49 +119,93 @@ def main():
         for k in range(n_b + 1):
             bolts.append((c0 + np.array([0, 0, (k - n_b / 2) * 50]), v))
     crossed_bolt = np.zeros(len(pts), bool)
-    drip = np.full((len(pts), 3), np.nan)
+    crossed_at = np.full((len(pts), 3), np.nan)
     g = np.array([0, -1.0, 0])
-    for _ in range(900):
+    runs_on = {names.index(n) for n in ("cap", "left panel", "right panel")}   # a drip landing here keeps running
+
+    def flow(alive):
+        """Run the alive drops downhill until each drips; returns where each dripped (nan if it never did)."""
+        drip = np.full((len(pts), 3), np.nan)
+        below = np.zeros((len(pts), 3))
+        for _ in range(1500):
+            if not alive.any():
+                break
+            q, _, tri = trimesh.proximity.closest_point(scene, pts[alive])
+            n = scene.face_normals[tri]
+            gt = g - (n @ g)[:, None] * n                   # gravity along the surface
+            mag = np.linalg.norm(gt, axis=1)
+            idx = np.where(alive)[0]
+            drops = n[:, 1] < -0.15                          # under a down-facing surface: it drips
+            drip[idx[drops]] = q[drops] + n[drops] * 0.25    # just below that surface, in the air
+            alive[idx[drops]] = False
+            go = ~drops
+            flat = go & (mag < 0.05)                         # a flat spot facing up: the water spreads until it finds a slope
+            way = gt / np.maximum(mag, 1e-9)[:, None]
+            if flat.any():
+                a = rng.uniform(0, 2 * math.pi, flat.sum())
+                way[flat] = np.c_[np.cos(a), np.zeros(flat.sum()), np.sin(a)]
+            pts[idx[go]] = q[go] + way[go] * 0.5 + n[go] * 0.02
+            for c, v in bolts:                              # within a bolt hole's radius (+ a washer), on the clip's outside
+                d = pts[idx[go]] - c
+                along = d @ v                               # out of the panel: the head is on the clip's outer face
+                radial = np.linalg.norm(d - along[:, None] * v, axis=1)
+                hit = (radial < 1.7 + 3.5) & (along > 0) & (along < t + 0.25 + 2.6 + 4)
+                first = idx[go][hit & ~crossed_bolt[idx[go]]]
+                crossed_at[first] = pts[first]
+                crossed_bolt[idx[go]] |= hit
+            path.append(pts.copy())
+        return drip
+
+    def land(q):
+        """A drop falling straight down from q (already in the air, just under the surface it dripped from): the
+        triangle it hits (-1 for the ground) and where."""
+        o = q
+        tri = ray.intersects_first(o[None], np.array([[0, -1.0, 0]]))[0]
+        if tri < 0:
+            return -1, np.array([q[0], 0.0, q[2]])
+        n, v0 = scene.face_normals[tri], scene.triangles[tri][0]
+        return tri, o + np.array([0, -1.0, 0]) * ((n @ (v0 - o)) / (n @ np.array([0, -1.0, 0])))
+
+    leaks = []
+    landed = {"outside the trap": 0, "on the trap's floor or card, inside": 0, "on the camera": 0, "stuck (no drip)": 0}
+    land_pts = []
+    alive = np.ones(len(pts), bool)
+    unfinished = np.zeros(len(pts), bool)
+    for stage in range(6):                                  # drip, land, run again: down the clip and the panel
+        drip = flow(alive)
+        unfinished |= alive                                 # never dripped in this stage's steps
+        alive = np.zeros(len(pts), bool)
+        for i_d in np.where(~np.isnan(drip[:, 0]))[0]:
+            q = drip[i_d]
+            tri, at = land(q)
+            inside = abs(at[0]) < W - (W - p["gap"] / 2) * max(at[1], 0) / p["edge"] and abs(at[2]) < 113.5 and at[1] < floor
+            if tri >= 0 and owner[tri] in runs_on and not inside and at[1] > 0.5 and stage < 5:
+                pts[i_d] = at + scene.face_normals[tri] * 0.05
+                alive[i_d] = True
+                continue
+            land_pts.append(at)
+            rec = dict(started=[round(float(v), 1) for v in path[0][i_d]], dripped=[round(float(v), 1) for v in q], landed=[round(float(v), 1) for v in at])
+            rec["trace"] = [[round(float(v), 1) for v in snap[i_d]] for snap in path[::40]]
+            if abs(at[0]) < p["hole_across"] / 2 + 3 and abs(at[2] - p["cam_z"]) < p["hole_along"] / 2 + 3 and floor - 3 < at[1] < floor + 10:
+                landed["on the camera"] += 1
+                leaks.append(dict(rec, kind="camera"))
+            elif inside and (tri < 0 or owner[tri] in (names.index("card"), names.index("floor"))):
+                landed["on the trap's floor or card, inside"] += 1
+                leaks.append(dict(rec, kind="inside"))
+            else:
+                landed["outside the trap"] += 1
         if not alive.any():
             break
-        q, _, tri = trimesh.proximity.closest_point(scene, pts[alive])
-        n = scene.face_normals[tri]
-        gt = g - (n @ g)[:, None] * n                       # gravity along the surface
-        mag = np.linalg.norm(gt, axis=1)
-        idx = np.where(alive)[0]
-        drops = (n[:, 1] < -0.15) | (mag < 0.05)            # under a down-facing surface, or flat: it drips
-        drip[idx[drops]] = q[drops]
-        alive[idx[drops]] = False
-        go = ~drops
-        step = q[go] + gt[go] / mag[go, None] * 0.5 + n[go] * 0.02
-        pts[idx[go]] = step
-        for c, v in bolts:                                  # within a bolt hole's radius, on the clip's outside
-            d = pts[idx[go]] - c
-            radial = np.linalg.norm(d - (d @ v)[:, None] * v, axis=1)
-            crossed_bolt[idx[go]] |= radial < 1.7 + 0.5
-        path.append(pts.copy())
-    left_on = alive.sum()
-    # where each drip lands
-    leaks = []
-    landed = {"outside the trap": 0, "on the trap's floor or card, inside": 0, "on the camera": 0, "stuck (no drip)": int(left_on)}
-    land_pts = []
-    for i_d, q in zip(np.where(~np.isnan(drip[:, 0]))[0], drip[~np.isnan(drip[:, 0])]):
-        o = q + np.array([0, -0.2, 0])
-        tri = ray.intersects_first(o[None], np.array([[0, -1.0, 0]]))[0]
-        at = scene.triangles_center[tri] if tri >= 0 else np.array([q[0], 0, q[2]])
-        land_pts.append(at)
-        inside = abs(at[0]) < W - (W - p["gap"] / 2) * max(at[1], 0) / p["edge"] and abs(at[2]) < 113.5 and at[1] < floor
-        if abs(at[0]) < p["hole_across"] / 2 + 3 and abs(at[2] - p["cam_z"]) < p["hole_along"] / 2 + 3 and floor - 3 < at[1] < floor + 10:
-            landed["on the camera"] += 1
-            leaks.append(dict(kind="camera", started=[round(float(v), 1) for v in path[0][i_d]], dripped=[round(float(v), 1) for v in q], landed=[round(float(v), 1) for v in at]))
-        elif inside and (tri < 0 or owner[tri] in (names.index("card"), names.index("floor"))):
-            landed["on the trap's floor or card, inside"] += 1
-            leaks.append(dict(kind="inside", started=[round(float(v), 1) for v in path[0][i_d]], dripped=[round(float(v), 1) for v in q], landed=[round(float(v), 1) for v in at]))
-        else:
-            landed["outside the trap"] += 1
+    for i_d in np.where(alive | unfinished)[0]:             # still running when the simulation stops: where are they
+        at = pts[i_d]
+        inside = abs(at[0]) < W - (W - p["gap"] / 2) * max(at[1], 0) / p["edge"] and at[1] < floor
+        landed["on the trap's floor or card, inside" if inside else "outside the trap"] += 1
+    landed["stuck (no drip)"] = int(len(pts) - sum(landed.values()))
     out = dict(rain=dict(directions=49, rays_that_hit=hits["rays"], reached_inside_the_cap=hits["inside the cap"],
                          reached_the_card_through_the_open_ends=hits["card"]),
-               runoff=dict(drops=len(pts), landed=landed, crossed_a_bolt_hole=int(crossed_bolt.sum()), leaks=leaks),
+               runoff=dict(drops=len(pts), landed=landed, crossed_a_bolt_hole=int(crossed_bolt.sum()),
+                           crossed_from_above_the_drip_edge=int((crossed_bolt & from_above).sum()),
+                           crossed_after_rain_hit_the_clip_directly=int((crossed_bolt & ~from_above).sum()), leaks=leaks),
                rain_inside_the_cap_at=inside_at,
                verdict=("no rain reaches the inside of the cap, and the run-off drips off outside"
                         if hits["inside the cap"] == 0 and landed["on the trap's floor or card, inside"] == 0 and landed["on the camera"] == 0
