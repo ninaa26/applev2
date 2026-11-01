@@ -1,22 +1,27 @@
 """Camera housing for the Alpha Scents delta trap: a closed triangular cap added on top of the trap's apex.
 
-    ~/boat-sim/cad/.venv/bin/python -I tools/build_housing.py [--lens 124] [--apex-angle 83.1] [--sheet 3] [out_dir]
+    ~/boat-sim/cad/.venv/bin/python -I tools/build_housing.py [--lens 124] [--cut 20] [--cam-z -15]
+        [--apex-angle 83.1] [--sheet 3] [--battery 119.9,73.4,31.5] [out_dir]
 
-Cut the trap along its apex fold, so the two roof panels come apart but keep their full length. The cap's two bottom
-corners are R-clips (an R-clip's straight leg and sprung, bumped leg, here as a channel the full length of the trap)
+Cut the trap along its apex fold, so the two roof panels come apart, and trim --cut mm off each panel's top. The
+cap's two bottom corners are R-clips (an R-clip's straight leg and sprung, bumped leg, here as a channel the full length of the trap)
 that the panels' top edges slide up into. The clips hold the two edges a gap apart, so the panels stand a little
 steeper than before and the trap gets a little taller; the floor and everything below stay as they were. The cap is
-closed (two walls, two end walls, a floor) except for a hole in the middle of its floor; the camera sits on the
-floor, lens down through the hole.
+closed (two walls, two end walls, a floor) except for a hole in its floor; the camera hangs inside the cap, lens
+down, looking through the hole.
 
 What sets the shape (all heights from the card, mm):
 - h, the lens: the 120° lens (estimated as an equidistant fisheye, f = 2.17 mm on the OV5640's 1/4" sensor) has to
   see the card's 174 mm across, so atan(87 / h) <= 36°: h >= 119.7. --lens sets it (124: ~3 mm to spare per side).
-- The camera sits on the cap's floor, so the lens is at the floor's top: 1 mm (the clips' loops) + 2 mm (floor)
-  above the panels' top edges, which are at h - 3.
-  The panels are 147 mm (floor edge to the 110 mm peak), so that height fixes how far apart the clips hold them.
-- The sightline to the card's edge must clear the clips' inner legs: checked, it has lots of room here.
-- --apex-angle sets the cap's slope (default: the trap's own, 83.1°); its height follows.
+- The panels' top edges go as low as they can: the sightline to the card's edge has to clear the clips' inner legs
+  by 2 mm, and the floor has to stay 4 mm under the lens. Each panel is 147 mm (floor edge to the 110 mm peak)
+  less the --cut, so the edges' height fixes how far apart the clips hold them. Cutting more lowers everything.
+- The hole is the camera's view where it crosses the floor (+1 mm); --cam-z moves the camera along the trap
+  (default 15 mm toward one end) to leave the battery room at the other.
+- The cap holds the battery (--battery: length, width, thickness; default 4.72 x 2.89 x 1.24 in) lying flat on its
+  floor, long side along the trap, beside the camera hole, with 2 mm all round. --apex-angle sets the cap's slope
+  (default: the trap's own, 83.1°); the width and height follow. The floor runs out past the clips as eaves over
+  the panels, so the cap can be wider than the gap between them.
 
 Writes housing.step (mm), housing.stl (to print), housing.glb (for the page) and housing.json with the numbers.
 Frame: x across the trap, y up from the card, z along the trap; centred on the trap.
@@ -49,32 +54,51 @@ LEG = 1.8                      # clip leg thickness
 GAP = 0.25                     # clip clearance either side of the sheet
 BUMP = 0.45                    # the inner leg's bump: pinches the sheet by this much
 DEPTH = 14.0                   # how far the sheet goes into the clip
+CLEAR = 2.0                    # the sightline past the clips' inner legs
+CAM_ROOM = 4.0                 # floor top to the lens, at least
 LOOP = 1.0                     # the floor's underside above the panels' edges
 HOLE_MIN = 14.0                # lens Ø3.6 + the 120° view through the 2 mm floor, with room to spare
+ROOM = 2.0                     # around the battery
+BATTERY = (119.9, 73.4, 31.5)  # 4.72 x 2.89 x 1.24 in: length, width, thickness
 
 
-def solve(lens, apex_angle, sheet):
-    edge_y = lens - LOOP - WALL                            # the panels' top edges (inner surface)
-    run = math.sqrt(PANEL ** 2 - edge_y ** 2)              # each panel's horizontal run, floor edge to top edge
+def solve(lens, apex_angle, sheet, battery=BATTERY, cut=20.0, cam_z=-15.0):
+    panel = PANEL - cut
+
+    def sight_room(e):                                      # the sightline past the clip's inner leg, at the edge and the leg's end
+        run = math.sqrt(panel ** 2 - e ** 2)
+        th = math.atan2(e, run)
+        leg_in = (GAP + LEG) / math.sin(th)
+        return min((W - run + run * d / e - leg_in) - CARD[0] * (1 - (e - d) / lens) for d in (0, DEPTH * math.sin(th)))
+
+    edge_y = next(e / 10 for e in range(300, int(10 * min(panel, lens - LOOP - WALL - CAM_ROOM)) + 1)
+                  if W - math.sqrt(panel ** 2 - (e / 10) ** 2) > 0 and sight_room(e / 10) >= CLEAR)
+    run = math.sqrt(panel ** 2 - edge_y ** 2)              # each panel's horizontal run, floor edge to top edge
     gap = 2 * (W - run)                                    # how far apart the clips hold the edges
     theta = math.atan2(edge_y, run)                        # the panels' new angle from horizontal
-    floor = edge_y + LOOP
-    corner = gap / 2 + (sheet + GAP + LEG) / math.sin(theta)
-    height = corner / math.tan(math.radians(apex_angle / 2))
+    floor = edge_y + LOOP                                  # the floor's underside
+    # the inside: a triangle on the floor's top that fits the battery lying flat, then the walls outside it
+    base = math.radians(90 - apex_angle / 2)                # the walls' angle from horizontal
+    half_in = (battery[1] + 2 * ROOM) / 2 + (battery[2] + ROOM) / math.tan(base)
+    clips_out = gap / 2 + (sheet + GAP + LEG) / math.sin(theta)
+    corner = max(clips_out, half_in + WALL / math.tan(base / 2))   # outside corner, at the floor's underside
+    height = corner * math.tan(base)                        # outside, floor underside to apex
     apex = floor + height
-    # the sightline to the card's edge vs the clip's inner leg, from the edge down to the leg's end
-    leg_in = (GAP + LEG) / math.sin(theta)
-    room = min((gap / 2 + run * d / edge_y - leg_in) - CARD[0] * (1 - (edge_y - d) / lens)
-               for d in (0, DEPTH * math.sin(theta)))
-    hole = (max(HOLE_MIN, 2 * CARD[0] * (1 - floor / lens) + 2), max(HOLE_MIN, 2 * CARD[1] * (1 - floor / lens) + 2))
+    k = 1 - floor / lens                                    # the view's spread at the floor's underside
+    hole = (max(HOLE_MIN, 2 * CARD[0] * k + 2), max(HOLE_MIN, 2 * CARD[1] * k + 2))
+    batt_from = cam_z + hole[1] / 2 + ROOM                  # the battery starts past the hole, toward +z
+    batt_spare = (ROOF_LEN / 2 - WALL) - (batt_from + battery[0] + ROOM)
     seen = (lens * math.tan(HALF_ACROSS), lens * math.tan(HALF_ALONG))
-    return dict(lens=lens, edge=round(edge_y, 1), gap=round(gap, 1), panel_angle=round(math.degrees(theta), 1),
-                old_panel_angle=round(math.degrees(math.atan2(P0, W)), 1), floor=round(floor, 1), apex=round(apex, 1),
-                corner=round(corner, 1), apex_angle=apex_angle, height=round(height, 1), sheet=sheet,
-                hole_across=round(hole[0], 1), hole_along=round(hole[1], 1), sight_room=round(room, 1),
-                seen_across=round(2 * seen[0], 1), seen_along=round(2 * seen[1], 1), length=ROOF_LEN,
-                margin_across=round(seen[0] - CARD[0], 1), margin_along=round(seen[1] - CARD[1], 1),
-                taller_by=round(edge_y - P0, 1), panel=round(PANEL, 1))
+    return dict(lens=lens, cut=cut, cam_z=cam_z, edge=round(edge_y, 1), gap=round(gap, 1),
+                panel_angle=round(math.degrees(theta), 1), old_panel_angle=round(math.degrees(math.atan2(P0, W)), 1),
+                floor=round(floor, 1), apex=round(apex, 1), corner=round(corner, 1), apex_angle=apex_angle,
+                height=round(height, 1), sheet=sheet, hole_across=round(hole[0], 1), hole_along=round(hole[1], 1),
+                sight_room=round(sight_room(edge_y), 1), seen_across=round(2 * seen[0], 1), seen_along=round(2 * seen[1], 1),
+                length=ROOF_LEN, margin_across=round(seen[0] - CARD[0], 1),
+                margin_along=round(seen[1] - CARD[1] - abs(cam_z), 1), taller_by=round(edge_y - P0, 1),
+                panel=round(panel, 1), battery=list(battery), battery_z=[round(batt_from, 1), round(batt_from + battery[0], 1)],
+                battery_spare=round(batt_spare, 1), inside_width=round(2 * half_in, 1),
+                inside_height=round(half_in * math.tan(base), 1), overall=round(apex, 1))
 
 
 def clip_profile(sheet, L):
@@ -106,8 +130,8 @@ def build(p):
     inner_wire = cq.Wire.assembleEdges(wire.Edges()).offset2D(-WALL, "intersection")[0]
     inner = cq.Workplane("XY").add(cq.Face.makeFromWires(inner_wire)).wires().toPending().extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2))
     body = outer.cut(inner)
-    # the hole in the floor, centred
-    body = body.cut(cq.Workplane("XY").box(p["hole_across"], 3 * WALL, p["hole_along"]).translate((0, floor + WALL / 2, 0)))
+    # the hole in the floor, under the camera
+    body = body.cut(cq.Workplane("XY").box(p["hole_across"], 3 * WALL, p["hole_along"]).translate((0, floor + WALL / 2, p["cam_z"])))
     # the clips, one per side, the trap's full length, on the panels' top edges
     clip0 = clip_profile(sheet, L)
     for sx in (-1, 1):
@@ -122,12 +146,15 @@ def build(p):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lens", type=float, default=124.0)
+    ap.add_argument("--cut", type=float, default=20.0, help="mm trimmed off each panel's top")
+    ap.add_argument("--cam-z", type=float, default=-15.0, help="camera along the trap from the middle, mm")
     ap.add_argument("--apex-angle", type=float, default=round(2 * math.degrees(math.atan2(W, P0)), 1))
     ap.add_argument("--sheet", type=float, default=3.0)
+    ap.add_argument("--battery", default=",".join(map(str, BATTERY)), help="length,width,thickness in mm")
     ap.add_argument("out", nargs="?", default=str(Path(__file__).resolve().parent.parent))
     a = ap.parse_args()
     out = Path(a.out)
-    p = solve(a.lens, a.apex_angle, a.sheet)
+    p = solve(a.lens, a.apex_angle, a.sheet, tuple(float(x) for x in a.battery.split(",")), a.cut, a.cam_z)
     print(json.dumps(p, indent=1))
     body = build(p)
     cq.exporters.export(body, str(out / "housing.step"))
