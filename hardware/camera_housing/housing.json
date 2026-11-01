@@ -36,10 +36,21 @@
  "fit_spare": 66.8,
  "inside_width": 57.1,
  "inside_height": 51.1,
- "overall": 186.5,
+ "overall": 208.5,
+ "hanger": {
+  "base": 60.0,
+  "top": 24.0,
+  "height": 22.0,
+  "thick": 8.0,
+  "hole": 10.0,
+  "spine": 12.0,
+  "top_y": 208.5
+ },
+ "spine_room": 18.6,
  "checks": {
   "fits beside the hole": true,
   "sightline clears the clips": true,
+  "clear of the spine": true,
   "camera sees the whole card": true
  }
 }

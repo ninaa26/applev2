@@ -59,6 +59,9 @@ TOOTH = 0.5                    # how far each tooth bites past the sheet's face
 FLARE = 2.4                    # the lead-in at the inner leg's end, away from the sheet
 BOLT = 3.4                     # M3 clearance holes through both legs (and the sheet, drilled to match)
 BOLT_PITCH = 50.0              # along the trap
+# the hanger: the trap hangs from it, so a solid eye on the ridge and a solid spine under the ridge to spread the pull
+SPINE = 12.0                   # the apex filled solid this far down, the full length
+EYE = dict(base=60.0, top=24.0, height=22.0, thick=8.0, hole=10.0)   # fin along the ridge: base and top length, height above the apex, thickness, hole
 CLEAR = 2.0                    # the sightline past the clips' inner legs
 LOOP = 1.0                     # the floor's underside above the panels' edges
 HOLE_MIN = 14.0                # lens Ø3.6 + the 120° view through the 2 mm floor, with room to spare
@@ -99,7 +102,8 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
     fit_from = cam_z + hole[1] / 2 + room                   # the contents start past the hole, toward +z
     spare = (ROOF_LEN / 2 - WALL) - (fit_from + fit[0] + room)
     seen = (lens * math.tan(HALF_ACROSS), lens * math.tan(HALF_ALONG))
-    checks = {"fits beside the hole": spare >= 0, "sightline clears the clips": sight >= CLEAR,
+    spine_room = (half_in * math.tan(base) - SPINE) - (fit[2] + room)   # inside height under the spine, over the contents
+    checks = {"fits beside the hole": spare >= 0, "sightline clears the clips": sight >= CLEAR, "clear of the spine": spine_room >= 0,
               "camera sees the whole card": seen[0] >= CARD[0]}
     return dict(shape="one triangle" if apex_angle is None else "cap", lens=round(lens, 1), cam_z=cam_z,
                 edge=round(edge_y, 1), gap=round(gap, 1), panel_angle=round(math.degrees(theta), 1),
@@ -112,7 +116,8 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
                 taller_by=round(apex - P0, 1), panel=round(PANEL, 1), fit=list(fit), room=room,
                 fit_z=[round(fit_from, 1), round(fit_from + fit[0], 1)], fit_spare=round(spare, 1),
                 inside_width=round(2 * half_in, 1), inside_height=round(half_in * math.tan(base), 1),
-                overall=round(apex, 1), checks=checks)
+                overall=round(apex + EYE["height"], 1), hanger=dict(EYE, spine=SPINE, top_y=round(apex + EYE["height"], 1)),
+                spine_room=round(spine_room, 1), checks=checks)
 
 
 def clip_profile(sheet, L):
@@ -158,6 +163,19 @@ def build(p):
     body = outer.cut(inner)
     # the hole in the floor, under the camera
     body = body.cut(cq.Workplane("XY").box(p["hole_across"], 3 * WALL, p["hole_along"]).translate((0, floor + WALL / 2, p["cam_z"])))
+    # the hanger: the apex filled solid SPINE mm down the full length (a beam that spreads the pull into both walls),
+    # and a fin on the ridge in the middle with an eye across the trap
+    half = SPINE * (corner / (apex - floor))                # the outer triangle's half-width SPINE below the apex
+    body = body.union(cq.Workplane("XY").polyline([(-half, apex - SPINE), (half, apex - SPINE), (0, apex)]).close()
+                      .extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2)))
+    e = EYE
+    r_top = e["top"] / 2
+    fin = (cq.Workplane("YZ").polyline([(apex - 4, -e["base"] / 2), (apex - 4, e["base"] / 2),
+                                         (apex + e["height"] - r_top, r_top), (apex + e["height"] - r_top, -r_top)]).close()
+           .extrude(e["thick"] / 2, both=True)
+           .union(cq.Workplane("YZ").center(apex + e["height"] - r_top, 0).circle(r_top).extrude(e["thick"] / 2, both=True)))
+    fin = fin.cut(cq.Workplane("YZ").center(apex + e["height"] - r_top, 0).circle(e["hole"] / 2).extrude(e["thick"], both=True))
+    body = body.union(fin.intersect(cq.Workplane("XY").box(400, 400, 400).translate((0, apex - 4 + 200, 0))))
     # the clips, one per side, the trap's full length, on the panels' top edges
     clip0 = clip_profile(sheet, L)
     for sx in (-1, 1):

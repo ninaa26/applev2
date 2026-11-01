@@ -7,7 +7,10 @@ channel the full 278 mm of the roof. The clip's outer leg carries straight on fr
 up into the cap's floor, so the outline is one clean triangle. The whole trap hangs from the cap, so the clips are built to carry it: legs
 30 mm down the panel and 2.6 mm thick, three ratchet teeth on the inner leg that ramp so the panel slides in and drop
 square so the plastic's flutes (which run along the trap, like the teeth) catch if it is pulled out, and M3 holes
-through both legs every 50 mm (five a side): drill the panels through them and bolt or pin them. The cap's walls carry on at the panels' slope, so the trap becomes one taller triangle. The cap is closed
+through both legs every 50 mm (five a side): drill the panels through them and bolt or pin them.
+The trap hangs from a solid eye on the cap's ridge, in the middle of its length: a fin 8 mm thick and 60 mm long at
+the ridge, rising 22 mm, with a Ø10 mm hole across the trap for a hook, carabiner or wire. Under the ridge the apex is
+solid 12 mm down the full length, a beam that spreads the pull into both walls and on to the clips. The cap's walls carry on at the panels' slope, so the trap becomes one taller triangle. The cap is closed
 except for a hole in the middle of its floor; the camera sits on the floor, lens down through the hole, and the ESP32
 lies on the floor beside it.
 
@@ -20,7 +23,7 @@ are in git history: the small cap of its own 83° slope, commit a77e579; a gambr
   included), long side along the trap, with 3 mm all round: 57 × 51 mm inside at the floor.
 - That puts the panels' tops 51.6 mm apart. Each panel is 147 mm from the floor edge to the old peak, so they reach
   128 mm and stand at 60.8° (they were 48.4°); the cap's walls take the same slope (a 58.4° apex). The cap is
-  64 mm wide and 57 mm tall, and the trap's peak goes from 110 to 186.5 mm.
+  64 mm wide and 57 mm tall, and the trap's peak goes from 110 to 186.5 mm (208.5 to the top of the hanger).
 - The camera on the cap's floor has its lens at 131 mm. The 120° lens (estimated as an equidistant fisheye:
   f ≈ 2.17 mm on the OV5640's 1/4" sensor, 36° to the long edges) needs 119.7 mm to see the card's 174 mm across,
   so it sees 191 × 292 mm: 8 mm past the card's long edges. The sightline clears the clips' inner legs, flared end
@@ -44,8 +47,8 @@ calculator shows other values.
 
 ## To check before printing
 
-- Strength: print standing on one end, so every layer is a whole cross-section of the clip and no layer line runs
-  through the R's bend (lying on its side, the loop splits along a layer line); this also suits printing it in
+- Strength: print standing on one end, so every layer is a whole cross-section of the clip (and cuts straight across
+  the hanger's fin, so its pull runs along the layers) and no layer line runs through the clip's bend (lying on its side, the loop splits along a layer line); this also suits printing it in
   lengths that fit the bed; PETG or ASA rather than PLA, which creeps under a steady load
   and softens in the sun. Load-test a short printed length with the trap's weight before trusting the friction alone.
 
