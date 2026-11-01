@@ -18,8 +18,11 @@ What sets the shape (all heights from the card, mm):
   --room mm all round. That sets how wide the cap's floor is, so where the panels' tops are; the panels are 147 mm
   (floor edge to the 110 mm peak), so that also sets how high they reach and their slope, which the cap's walls take.
 - The camera sits on the floor, so the lens is at the floor's top. The 120° lens (estimated as an equidistant
-  fisheye, f = 2.17 mm on the OV5640's 1/4" sensor) has to be at least 119.7 mm up to see the card's 174 mm across:
-  checked, along with the sightline to the card's edge past the clips' inner legs.
+  fisheye, f = 2.17 mm on the OV5640's 1/4" sensor) has to be at least 119.7 mm up to see the card's 174 mm across;
+  --margin (default 20 mm) asks for that much view past the card's long edges, to crop in software, which puts the
+  lens at 147 mm. The floor is raised above the clips to get it there (a second floor: the first stays at the clips,
+  tying their inner legs in, with its own hole), and the cap widens so the raised floor still fits the contents.
+  Checked: the sightline to the card's edge past the clips' inner legs, and room above the camera.
 - --apex-angle instead gives the first version: a cap of its own slope, with the clips holding the panels' tops just
   far enough apart (--lens) for the camera on its floor.
 
@@ -70,24 +73,35 @@ DRIP = dict(up=2.0, root=4.0, length=16.0, droop=15.0, kick=2.0)   # mm above th
 CLEAR = 2.0                    # the sightline past the clips' inner legs
 LOOP = 1.0                     # the floor's underside above the panels' edges
 HOLE_MIN = 14.0                # lens Ø3.6 + the 120° view through the 2 mm floor, with room to spare
+MARGIN = 20.0                  # the view past the card's long edges, each side (crop it later in software)
+CAM = 4.0                      # the camera module's height, lens to back
 ROOM = 3.0                     # wiggle room around what goes inside
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
 
 
-def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
+def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0, margin=MARGIN):
     """apex_angle None: one triangle (the cap at the panels' slope). Otherwise the cap has its own slope, and the
     clips hold the panels' tops apart just enough to put the lens at `lens`."""
     clip_w = sheet + GAP + LEG                              # the clip's width, across the sheet
     if apex_angle is None:
-        theta = math.radians(55)
-        for _ in range(80):                                 # the panels' slope and the cap's corners settle together
-            half_in = (fit[1] + 2 * room) / 2 + (fit[2] + room) / math.tan(theta)
+        # the camera sits on the cap's floor, raised (if need be) above the clips until the lens is high enough for
+        # `margin` of view past the card's long edges; the floor has to fit the contents, so the cap widens with it
+        lens = (CARD[0] + margin) / math.tan(HALF_ACROSS)
+        theta = math.radians(60)
+        for _ in range(200):                                # the panels' slope, the cap's corners and the floor settle together
+            half_in = (fit[1] + 2 * room) / 2 + (fit[2] + room) / math.tan(theta)   # inside half-width at the floor's top
             corner = half_in + WALL / math.tan(theta / 2)
-            run = W - (corner - clip_w / math.sin(theta) + LOOP / math.tan(theta))   # the wall carries on the leg's outer face
-            theta = math.atan2(math.sqrt(PANEL ** 2 - run ** 2), run)
+            for _ in range(100):
+                run = W - (corner - clip_w / math.sin(theta) + LOOP / math.tan(theta))   # the wall carries on the leg's outer face
+                edge_y = math.sqrt(PANEL ** 2 - run ** 2)
+                rise = max(0.0, lens - WALL - (edge_y + LOOP))
+                corner = half_in + WALL / math.tan(theta / 2) + rise / math.tan(theta)
+            new = math.atan2(edge_y, run)
+            if abs(new - theta) < 1e-10:
+                break
+            theta = (theta + new) / 2
         base = theta
-        edge_y = math.sqrt(PANEL ** 2 - run ** 2)
-        lens = edge_y + LOOP + WALL                         # the camera on the floor
+        lens = max(lens, edge_y + LOOP + WALL)
     else:
         edge_y = lens - LOOP - WALL
         run = math.sqrt(PANEL ** 2 - edge_y ** 2)
@@ -96,18 +110,22 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
         half_in = (fit[1] + 2 * room) / 2 + (fit[2] + room) / math.tan(base)
         corner = max(W - run + clip_w / math.sin(theta) - LOOP / math.tan(theta), half_in + WALL / math.tan(base / 2))
     gap = 2 * (W - run)                                    # how far apart the clips hold the edges
-    floor = edge_y + LOOP                                  # the floor's underside
-    height = corner * math.tan(base)                        # outside, floor underside to apex
-    apex = floor + height
+    bottom = edge_y + LOOP                                 # the cap's bottom (and its first floor's underside), at the clips
+    floor = lens - WALL                                    # the floor the camera and the ESP32 sit on (its underside)
+    height = corner * math.tan(base)                        # outside, the cap's bottom to the apex
+    apex = bottom + height
     # the sightline past the clip's inner leg: at the edge, and at the leg's flared end down the panel
     sight = min((gap / 2 + run * d / edge_y - off / math.sin(theta)) - CARD[0] * (1 - (edge_y - d) / lens)
                 for d, off in ((0, GAP + LEG), (DEPTH * math.sin(theta), GAP + LEG + FLARE)))
     k = 1 - floor / lens                                    # the view's spread at the floor's underside
     hole = (max(HOLE_MIN, 2 * CARD[0] * k + 2), max(HOLE_MIN, 2 * CARD[1] * k + 2))
+    k0 = 1 - bottom / lens                                  # and at the bottom floor's underside, when the floor is raised
+    hole_low = (max(HOLE_MIN, 2 * CARD[0] * k0 + 2), max(HOLE_MIN, 2 * CARD[1] * k0 + 2))
     fit_from = cam_z + hole[1] / 2 + room                   # the contents start past the hole, toward +z
     spare = (ROOF_LEN / 2 - WALL) - (fit_from + fit[0] + room)
     seen = (lens * math.tan(HALF_ACROSS), lens * math.tan(HALF_ALONG))
     spine_room = (half_in * math.tan(base) - SPINE) - (fit[2] + room)   # inside height under the spine, over the contents
+    rise = floor - bottom
     # the drip edge: a drop falls straight from its tip and meets the wall again where the wall has moved out by the
     # tip's reach; measured down the slope from the panel's edge (the bolts are at 18)
     d = DRIP
@@ -115,12 +133,14 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
     root_y = edge_y + d["up"] * math.sin(theta)
     land_y = root_y - reach * math.tan(theta)
     drip_lands = (edge_y - land_y) / math.sin(theta)
-    checks = {"drips land below the bolts": drip_lands >= 18 + 6, "fits beside the hole": spare >= 0, "sightline clears the clips": sight >= CLEAR, "clear of the spine": spine_room >= 0,
+    cam_head = (apex - SPINE) - (lens + CAM)              # the camera's back to the solid ridge above it
+    checks = {"camera fits under the ridge": cam_head >= 2, "drips land below the bolts": drip_lands >= 18 + 6, "fits beside the hole": spare >= 0, "sightline clears the clips": sight >= CLEAR, "clear of the spine": spine_room >= 0,
               "camera sees the whole card": seen[0] >= CARD[0]}
     return dict(shape="one triangle" if apex_angle is None else "cap", lens=round(lens, 1), cam_z=cam_z,
                 edge=round(edge_y, 1), gap=round(gap, 1), panel_angle=round(math.degrees(theta), 1),
                 old_panel_angle=round(math.degrees(math.atan2(P0, W)), 1), pitch=round(math.degrees(base), 1),
-                apex_angle=round(180 - 2 * math.degrees(base), 1), floor=round(floor, 1), apex=round(apex, 1),
+                apex_angle=round(180 - 2 * math.degrees(base), 1), floor=round(floor, 1), bottom=round(bottom, 1),
+                floor_rise=round(rise, 1), hole_low_across=round(hole_low[0], 1), hole_low_along=round(hole_low[1], 1), apex=round(apex, 1),
                 corner=round(corner, 1), height=round(height, 1), sheet=sheet,
                 hole_across=round(hole[0], 1), hole_along=round(hole[1], 1), sight_room=round(sight, 1),
                 seen_across=round(2 * seen[0], 1), seen_along=round(2 * seen[1], 1), length=ROOF_LEN,
@@ -129,7 +149,7 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
                 fit_z=[round(fit_from, 1), round(fit_from + fit[0], 1)], fit_spare=round(spare, 1),
                 inside_width=round(2 * half_in, 1), inside_height=round(half_in * math.tan(base), 1),
                 overall=round(apex + EYE["height"], 1), hanger=dict(EYE, spine=SPINE, top_y=round(apex + EYE["height"], 1)),
-                spine_room=round(spine_room, 1), drip=dict(DRIP, lands_down_slope=round(drip_lands, 1)), checks=checks)
+                spine_room=round(spine_room, 1), camera_headroom=round(cam_head, 1), margin=margin, drip=dict(DRIP, lands_down_slope=round(drip_lands, 1)), checks=checks)
 
 
 def clip_profile(sheet, L):
@@ -164,27 +184,37 @@ def clip_profile(sheet, L):
 def build(p):
     L = p["length"]
     sheet = p["sheet"]
-    floor, apex, corner = p["floor"], p["apex"], p["corner"]
+    floor, apex, corner, bottom = p["floor"], p["apex"], p["corner"], p["bottom"]
     theta = math.radians(p["panel_angle"])
-    # the shell: outer triangle minus the inner one, closed at both ends
-    tri = [(-corner, floor), (corner, floor), (0, apex)]
+    base = math.radians(p["pitch"])
+    # the shell: outer triangle minus the inner one, closed at both ends; its bottom is the first floor, at the clips
+    tri = [(-corner, bottom), (corner, bottom), (0, apex)]
     outer = cq.Workplane("XY").polyline(tri).close().extrude(L).translate((0, 0, -L / 2))
     wire = cq.Workplane("XY").polyline(tri).close().val()
     inner_wire = cq.Wire.assembleEdges(wire.Edges()).offset2D(-WALL, "intersection")[0]
     inner = cq.Workplane("XY").add(cq.Face.makeFromWires(inner_wire)).wires().toPending().extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2))
     body = outer.cut(inner)
-    # the hole in the floor, under the camera
+    # the floor the camera and the ESP32 sit on, raised above the first floor when the lens needs the height (the
+    # first floor stays, tying the clips' inner legs in, with its own hole under the camera)
+    if p["floor_rise"] > 0.01:
+        x_in = lambda y: corner - WALL / math.sin(base) - (y - bottom) / math.tan(base)   # noqa: E731  the walls' inside
+        plate = (cq.Workplane("XY").polyline([(-x_in(floor), floor), (x_in(floor), floor), (x_in(floor + WALL), floor + WALL),
+                                               (-x_in(floor + WALL), floor + WALL)]).close()
+                 .extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2)))
+        body = body.union(plate)
+        body = body.cut(cq.Workplane("XY").box(p["hole_low_across"], 3 * WALL, p["hole_low_along"]).translate((0, bottom + WALL / 2, p["cam_z"])))
+    # the hole under the camera
     body = body.cut(cq.Workplane("XY").box(p["hole_across"], 3 * WALL, p["hole_along"]).translate((0, floor + WALL / 2, p["cam_z"])))
     # the hanger: the apex filled solid SPINE mm down the full length (a beam that spreads the pull into both walls),
     # and a fin on the ridge in the middle with an eye across the trap
-    half = SPINE * (corner / (apex - floor))                # the outer triangle's half-width SPINE below the apex
+    half = SPINE * (corner / (apex - bottom))               # the outer triangle's half-width SPINE below the apex
     body = body.union(cq.Workplane("XY").polyline([(-half, apex - SPINE), (half, apex - SPINE), (0, apex)]).close()
                       .extrude(L - 2 * WALL).translate((0, 0, -(L - 2 * WALL) / 2)))
     e = EYE
     r_top = e["top"] / 2
     # the fin's root goes down to where the roof is as wide as the fin, so its sides rise straight out of the walls
     # (rooted any higher, the fin would overhang the walls: a ledge that drips and needs supports to print)
-    root = apex - (e["thick"] / 2) * (apex - floor) / corner - 0.5
+    root = apex - (e["thick"] / 2) * (apex - bottom) / corner - 0.5
     fin = (cq.Workplane("YZ").polyline([(root, -e["base"] / 2), (root, e["base"] / 2),
                                          (apex + e["height"] - r_top, r_top), (apex + e["height"] - r_top, -r_top)]).close()
            .extrude(e["thick"] / 2, both=True)
@@ -210,7 +240,7 @@ def build(p):
         clip = clip0.rotate((0, 0, 0), (0, 0, 1), math.degrees(theta)).translate((-p["gap"] / 2, p["edge"], -L / 2))
         if sx > 0:
             clip = clip.mirror("YZ")
-        clip = clip.intersect(cq.Workplane("XY").box(400, floor + WALL, L + 2, centered=(True, False, True)))   # nothing above the floor's top
+        clip = clip.intersect(cq.Workplane("XY").box(400, bottom + WALL, L + 2, centered=(True, False, True)))   # nothing above the first floor's top
         body = body.union(clip)
     return body
 
@@ -218,6 +248,7 @@ def build(p):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lens", type=float, default=124.0, help="with --apex-angle: the lens height")
+    ap.add_argument("--margin", type=float, default=MARGIN, help="view past the card's long edges, each side, mm")
     ap.add_argument("--apex-angle", type=float, default=None, help="a cap of its own slope (first version); default: one triangle")
     ap.add_argument("--sheet", type=float, default=3.0)
     ap.add_argument("--fit", default=",".join(map(str, ESP32)), help="what goes inside: length,width,height in mm")
@@ -225,7 +256,7 @@ def main():
     ap.add_argument("out", nargs="?", default=str(Path(__file__).resolve().parent.parent))
     a = ap.parse_args()
     out = Path(a.out)
-    p = solve(a.lens, a.apex_angle, a.sheet, tuple(float(x) for x in a.fit.split(",")), a.room)
+    p = solve(a.lens, a.apex_angle, a.sheet, tuple(float(x) for x in a.fit.split(",")), a.room, margin=a.margin)
     print(json.dumps(p, indent=1))
     bad = [k for k, ok in p["checks"].items() if not ok]
     if bad:

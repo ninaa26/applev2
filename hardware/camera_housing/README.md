@@ -14,8 +14,8 @@ below the bolts (18 mm down), so the roof's run-off never runs over a bolt head.
 the ridge, rising 22 mm, with a Ø10 mm hole across the trap for a hook, carabiner or wire; its root goes down to where the roof
 is as wide as the fin, so its sides rise straight out of the walls with no ledge to drip from or print over. Under the ridge the apex is
 solid 12 mm down the full length, a beam that spreads the pull into both walls and on to the clips. The cap's walls carry on at the panels' slope, so the trap becomes one taller triangle. The cap is closed
-except for a hole in the middle of its floor; the camera sits on the floor, lens down through the hole, and the ESP32
-lies on the floor beside it.
+except for holes under the camera; the camera sits on the cap's floor, raised a little above the clips, lens down
+through the holes, and the ESP32 lies on the same floor beside it.
 
 The shape so far (2026-11-01): the cap's body, clips and hole, sized for the ESP32. No mounts yet. (Earlier versions
 are in git history: the small cap of its own 83° slope, commit a77e579; a gambrel that held the battery, 04930da.)
@@ -24,13 +24,16 @@ are in git history: the small cap of its own 83° slope, commit a77e579; a gambr
 
 - The cap's floor has to fit the Freenove ESP32-S3 WROOM CAM standing on its pins (57.2 × 28.2 × 17.5 mm, antenna
   included), long side along the trap, with 3 mm all round: 57 × 51 mm inside at the floor.
-- That puts the panels' tops 51.6 mm apart. Each panel is 147 mm from the floor edge to the old peak, so they reach
-  128 mm and stand at 60.8° (they were 48.4°); the cap's walls take the same slope (a 58.4° apex). The cap is
-  64 mm wide and 57 mm tall, and the trap's peak goes from 110 to 186.5 mm (208.5 to the top of the hanger).
-- The camera on the cap's floor has its lens at 131 mm. The 120° lens (estimated as an equidistant fisheye:
-  f ≈ 2.17 mm on the OV5640's 1/4" sensor, 36° to the long edges) needs 119.7 mm to see the card's 174 mm across,
-  so it sees 191 × 292 mm: 8 mm past the card's long edges. The sightline clears the clips' inner legs, flared end
-  included, by 15 mm.
+- The cap's walls take the panels' slope (one triangle). Each panel is 147 mm from the floor edge to the old peak; the
+  trap's peak goes from 110 to 206 mm (228 to the top of the hanger).
+- The camera sits on the cap's floor with its lens at 147 mm. The 120° lens (estimated as an equidistant fisheye:
+  f ≈ 2.17 mm on the OV5640's 1/4" sensor, 36° to the long edges) needs 119.7 mm to see the card's 174 mm across; at
+  147 mm it sees 214 × 327 mm, 20 mm past the card's long edges (`--margin`) and 65 mm past its ends, room for slop
+  in aiming and the lens, cropped in software. To get it there the floor is raised 13 mm above the clips: a second
+  floor, with a 14 × 14 mm hole under the lens; the first floor stays at the clips, tying their inner legs in, with a
+  20 × 22 mm hole. The raised floor still fits the ESP32 (67 mm to spare along the trap), so the cap is 75 mm wide and
+  the panels stand at 63.2°, their tops 62.5 mm apart at 131 mm; the apex is at 206 mm, 228 mm to the top of the eye.
+  The camera has 43 mm above it to the solid ridge, and the sightline clears the clips' inner legs by 13.6 mm.
 
 All of it follows from `--fit`, `--room` and `--sheet` (or `--apex-angle` and `--lens` for a separate cap); the page's
 calculator shows other values.
@@ -49,6 +52,10 @@ calculator shows other values.
   ```
 
 ## Strength and rain tests (simulated, 2026-11-01)
+
+Run on earlier versions (the 3D strength model before the drip edges and the raised floor, the rain test before the
+raised floor): rerun them for the current shape. The raised floor is inside the sealed cap, so it shouldn't change
+the rain result, but the wider cap and steeper panels might shift the numbers a little.
 
 Simulation tools: `uv venv .venv --python 3.12 && uv pip install --python .venv/bin/python -r tools/requirements-sim.txt`
 (gmsh, scikit-fem, trimesh and their helpers). Then:
@@ -108,5 +115,5 @@ for the real tests below.
 - The lens angle is an estimate. Take a full-resolution photo of the grid card first (as in
   [../CAMERAS.md](../CAMERAS.md)) and rebuild with the lens height that really covers it.
 - The corrugated sheet's thickness (3 mm here) is a guess: measure it, then rebuild with `--sheet`.
-- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 60.8°: they may not, so the lips may need new tabs or a different lock.
+- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 63.2°: they may not, so the lips may need new tabs or a different lock.
 - The cap is 278 mm long, longer than most print beds: it may need printing in two halves.
