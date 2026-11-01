@@ -118,7 +118,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <body>
 <header class="top">
   <div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="ttl"><h1>Camera housing · a cap added on top of the delta trap's apex</h1>
+  <div class="ttl"><h1>Camera housing · a cap that makes the delta trap one taller triangle</h1>
     <p id="sub"></p></div>
 </header>
 <div class="tools">
@@ -147,13 +147,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <div id="xsec"></div>
     <div class="side-h"><h2>Try another lens height</h2></div>
     <div class="calc">
-      <label>Lens <input type="range" id="c-lens" min="114" max="145" step="1"><output id="c-lens-v"></output></label>
+      <label>Lens <input type="range" id="c-lens" min="114" max="145" step="1"><output id="c-lens-v"></output></label>   <!-- separate cap only -->
+      <label><input type="checkbox" id="c-one" style="flex:none"> One triangle (the cap at the panels' slope)</label>
       <label>Apex angle <input type="range" id="c-apex" min="50" max="120" step="0.5"><output id="c-apex-v"></output></label>
       <label>Wiggle room <input type="range" id="c-room" min="0" max="10" step="0.5"><output id="c-room-v"></output></label>
       <div id="c-out"></div>
     </div>
-    <p class="foot">How it fits: cut the trap along its apex fold so the two roof panels come apart (they keep their full length). Push each panel's top edge up into its clip, between the straight outer leg and the sprung inner leg, whose bump pinches the plastic. The clips hold the edges apart, so the panels stand steeper and the trap gets a little taller; the floor, lips and card don't change. The cap runs the roof's full 278 mm and is closed except for the hole in its floor; the camera sits on the floor, lens down through the hole, and the ESP32 lies on the floor beside it.</p>
-    <p class="foot">Why this shape: the 120° lens needs to be about 120 mm or more above the card to see its 174 mm across, above the trap's 110 mm peak. Holding the panels' tops apart lifts them (each panel is 147 mm from the floor edge to the peak), so the gap sets the lens height; from there the sightline to the card's edge clears the panels easily. The cap is then sized for the ESP32 (57.2 × 28.2 × 17.5 mm on its pins, antenna included) with wiggle room all round. The lens angle is an estimate (equidistant fisheye, f ≈ 2.17 mm): measure it with a grid-card photo before printing. The sheet thickness (3 mm) is a guess, and the lips' locking tabs were cut for the old roof angle, so check they still reach their slits.</p>
+    <p class="foot">How it fits: cut the trap along its apex fold so the two roof panels come apart (they keep their full length). Push each panel's top edge up into the R-clip at one of the cap's bottom corners, between the straight outer leg and the sprung inner leg, whose bump pinches the plastic. The cap's walls carry on at the panels' slope, so the trap becomes one taller triangle; the floor, lips and card don't change. The cap runs the roof's full 278 mm and is closed except for the hole in its floor; the camera sits on the floor, lens down through the hole, and the ESP32 lies on the floor beside it.</p>
+    <p class="foot">Why this shape: the cap's floor has to be wide enough for the ESP32 (57.2 × 28.2 × 17.5 mm on its pins, antenna included) with wiggle room, which sets where the panels' tops are. Each panel is 147 mm from the floor edge to the old peak, so that also sets how high they reach and how steep they stand; the cap takes the same slope. The camera on the cap's floor then sits above the 120 mm the 120° lens needs to see the card's 174 mm across. The lens angle is an estimate (equidistant fisheye, f ≈ 2.17 mm): measure it with a grid-card photo before printing. The sheet thickness (3 mm) is a guess, and the lips' locking tabs were cut for the old roof angle, so check they still reach their slits.</p>
   </aside>
 </div>
 
@@ -301,21 +302,35 @@ scene.add(esp);
 
 // ---------------------------------------------------------------- the numbers, the cross-section, the calculator
 const PANEL = Math.hypot(TRAP.w, TRAP.peak), LOOP = 1, WALL = 2, CLEAR = 2, DEPTH = 14;
-function solve(lens, apexAngle, room, sheet = P.sheet, fit = P.fit) {   // build_housing.py's solve(), for the calculator
-  const edge = lens - LOOP - WALL, run = Math.sqrt(Math.max(0, PANEL ** 2 - edge ** 2)), gap = 2 * (TRAP.w - run);
-  const th = Math.atan2(edge, run), floor = edge + LOOP, base = (90 - apexAngle / 2) * Math.PI / 180;
-  const halfIn = (fit[1] + 2 * room) / 2 + (fit[2] + room) / Math.tan(base);
-  const corner = Math.max(gap / 2 + (sheet + GAP + LEG) / Math.sin(th), halfIn + WALL / Math.tan(base / 2)), height = corner * Math.tan(base);
-  const legIn = (GAP + LEG) / Math.sin(th);
+function solve(lens, apexAngle, room, one, sheet = P.sheet, fit = P.fit) {   // build_housing.py's solve(), for the calculator
+  const clipW = sheet + GAP + LEG;
+  let th, base, halfIn, corner, run, edge;
+  if (one) {
+    th = 55 * Math.PI / 180;
+    for (let i = 0; i < 80; i++) {
+      halfIn = (fit[1] + 2 * room) / 2 + (fit[2] + room) / Math.tan(th);
+      corner = halfIn + WALL / Math.tan(th / 2);
+      run = TRAP.w - (corner - clipW / Math.sin(th));
+      th = Math.atan2(Math.sqrt(PANEL ** 2 - run ** 2), run);
+    }
+    base = th; edge = Math.sqrt(PANEL ** 2 - run ** 2); lens = edge + LOOP + WALL;
+  } else {
+    edge = lens - LOOP - WALL; run = Math.sqrt(Math.max(0, PANEL ** 2 - edge ** 2)); th = Math.atan2(edge, run);
+    base = (90 - apexAngle / 2) * Math.PI / 180;
+    halfIn = (fit[1] + 2 * room) / 2 + (fit[2] + room) / Math.tan(base);
+    corner = Math.max(TRAP.w - run + clipW / Math.sin(th), halfIn + WALL / Math.tan(base / 2));
+  }
+  const gap = 2 * (TRAP.w - run), floor = edge + LOOP, height = corner * Math.tan(base), legIn = (GAP + LEG) / Math.sin(th);
   const sight = Math.min(...[0, DEPTH * Math.sin(th)].map((d) => (gap / 2 + run * d / edge - legIn) - CARD.x * (1 - (edge - d) / lens)));
-  return { lens, apexAngle, room, edge, gap, panelAngle: th * 180 / Math.PI, floor, corner, height, apex: floor + height,
-    margin: lens * Math.tan(HALF.across) - CARD.x, taller: edge - TRAP.peak, sight, inside: [2 * halfIn, halfIn * Math.tan(base)] };
+  return { lens, one, apexAngle: 180 - 2 * base * 180 / Math.PI, room, edge, gap, panelAngle: th * 180 / Math.PI, floor, corner, height,
+    apex: floor + height, margin: lens * Math.tan(HALF.across) - CARD.x, sight, inside: [2 * halfIn, halfIn * Math.tan(base)] };
 }
 const f1 = (x) => (Math.round(x * 10) / 10).toString();
-$('#sub').textContent = `Panels full length, tops held ${P.gap} mm apart (trap ${P.taller_by} mm taller) · cap ${(2 * P.corner).toFixed(0)} × ${P.height} mm, apex ${P.apex_angle}° · ${P.overall} mm overall · lens at ${P.lens} · holds the ESP32`;
+$('#sub').textContent = `${P.shape === 'one triangle' ? 'One triangle' : 'Cap'} at ${P.pitch}° (apex ${P.apex_angle}°) · panels full length, tops held ${P.gap} mm apart in R-clips at the cap's corners · ${P.overall} mm overall · lens at ${P.lens} · holds the ESP32`;
 $('#design tbody').innerHTML = [
-  ['Lens height', `${P.lens} mm above the card (the trap's peak was 110)`],
-  ['Panels', `full length (${P.panel} mm), tops held ${P.gap} mm apart at ${P.edge} mm: ${P.panel_angle}° instead of ${P.old_panel_angle}°`],
+  ['Shape', `${P.shape}: ${P.shape === 'one triangle' ? `panels and cap both at ${P.pitch}° (the trap was ${P.old_panel_angle}°)` : `cap at ${P.pitch}°, panels at ${P.panel_angle}°`}`],
+  ['Lens height', `${P.lens} mm above the card, the camera on the cap's floor (the trap's peak was 110)`],
+  ['Panels', `full length (${P.panel} mm), tops held ${P.gap} mm apart at ${P.edge} mm by the clips at the cap's corners`],
   ['Cap', `${(2 * P.corner).toFixed(1)} wide × ${P.height} tall × ${P.length} long; floor at ${P.floor}, apex at ${P.apex}`],
   ['Inside', `${P.inside_width} × ${P.inside_height} at the floor, apex ${P.apex_angle}°`],
   ['ESP32', `${P.fit.join(' × ')} mm on its pins, flat on the floor beside the hole, ${P.room} mm all round; ${P.fit_spare} mm to spare along`],
@@ -325,7 +340,7 @@ $('#design tbody').innerHTML = [
   ['Clips', `R-profile, the full length; ${P.sheet} mm sheet, bump pinches 0.45`],
 ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
 function xsec(s) {   // the cross-section, to scale: the trap as it comes (dashed), with the cap (red, grey), sightlines (blue)
-  const W = 220, H = 190, k = 1.0, X = (x) => W / 2 + x * k, Y = (y) => H - 6 - y * k, w = TRAP.w;
+  const W = 220, H = 200, k = 1.0, X = (x) => W / 2 + x * k, Y = (y) => H - 6 - y * k, w = TRAP.w;
   const n = P.sheet / Math.sin(s.panelAngle * Math.PI / 180), top = s.gap / 2;
   const pt = (pts) => pts.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cross-section of the cap on the trap">
@@ -338,29 +353,33 @@ function xsec(s) {   // the cross-section, to scale: the trap as it comes (dashe
     ${[-1, 1].map((sx) => `<line x1="${X(0)}" y1="${Y(s.lens)}" x2="${X(sx * 87)}" y2="${Y(0)}" stroke="#1a73d9" stroke-dasharray="3 2"/>`).join('')}
     <circle cx="${X(0)}" cy="${Y(s.lens)}" r="2" fill="#1a73d9"/>
     <text x="${X(s.corner * 0.3) + 4}" y="${Y(s.apex) + 6}" font-size="7" fill="currentColor">apex ${f1(s.apex)} · ${f1(s.apexAngle)}°</text>
+    <text x="${X(0) + 4}" y="${Y(s.lens) - 3}" font-size="7" fill="#1a73d9">lens ${f1(s.lens)}</text>
     <text x="${X(-W / 2 + 4)}" y="${Y(s.floor) + 4}" font-size="7" fill="currentColor">tops ${f1(s.edge)} · gap ${f1(s.gap)}</text>
     <text x="${X(0) + 4}" y="${Y(s.lens) - 3}" font-size="7" fill="#1a73d9">lens ${f1(s.lens)}</text>
     <text x="${X(w) - 4}" y="${Y(TRAP.peak) + 4}" font-size="7" fill="currentColor" text-anchor="end" opacity=".6">old peak 110</text>
   </svg>`;
 }
 function calc() {
-  const s = solve(+$('#c-lens').value, +$('#c-apex').value, +$('#c-room').value);
-  $('#c-lens-v').textContent = `${s.lens} mm`; $('#c-apex-v').textContent = `${s.apexAngle}°`; $('#c-room-v').textContent = `${s.room} mm`;
+  const one = $('#c-one').checked;
+  $('#c-apex').disabled = $('#c-lens').disabled = one;
+  const s = solve(+$('#c-lens').value, +$('#c-apex').value, +$('#c-room').value, one);
+  $('#c-lens-v').textContent = `${f1(s.lens)} mm`; $('#c-apex-v').textContent = `${f1(s.apexAngle)}°`; $('#c-room-v').textContent = `${s.room} mm`;
   const rows = [
     ['View past the card, across', `<b class="${s.margin >= 0 ? 'ok' : 'bad'}">${f1(s.margin)} mm each side</b>`],
     ['Panels\' tops held apart', `<b>${f1(s.gap)} mm, ${f1(s.panelAngle)}°</b>`],
-    ['Trap taller by', `<b>${f1(s.taller)} mm</b>`],
     ['Cap width × height', `<b>${f1(2 * s.corner)} × ${f1(s.height)}</b>`],
     ['Overall height', `<b>${f1(s.apex)} mm</b>`],
     ['Sightline past the clips', `<b class="${s.sight >= CLEAR ? 'ok' : 'bad'}">${f1(s.sight)} mm</b>`],
   ];
-  const built = s.lens === P.lens && s.apexAngle === P.apex_angle && s.room === P.room;
+  const built = one ? (P.shape === 'one triangle' && s.room === P.room) : (P.shape === 'cap' && s.lens === P.lens && f1(s.apexAngle) === f1(P.apex_angle) && s.room === P.room);
+  const cmd = `tools/build_housing.py ${one ? '' : `--lens ${s.lens} --apex-angle ${f1(s.apexAngle)} `}--room ${s.room}`;
   $('#c-out').innerHTML = rows.map(([k, v]) => `<div class="row"><span>${k}</span>${v}</div>`).join('')
-    + (built ? '' : `<p class="foot" style="padding:6px 0 0">Not built: run <code>tools/build_housing.py --lens ${s.lens} --apex-angle ${s.apexAngle} --room ${s.room}</code> for this one.</p>`);
+    + (built ? '' : `<p class="foot" style="padding:6px 0 0">Not built: run <code>${cmd}</code> for this one.</p>`);
   $('#xsec').innerHTML = xsec(s);
 }
-$('#c-lens').value = P.lens; $('#c-apex').value = P.apex_angle; $('#c-room').value = P.room;
-$('#c-lens').oninput = $('#c-apex').oninput = $('#c-room').oninput = calc;
+$('#c-one').checked = P.shape === 'one triangle';
+$('#c-lens').value = P.shape === 'one triangle' ? 124 : P.lens; $('#c-apex').value = P.shape === 'one triangle' ? 83.1 : P.apex_angle; $('#c-room').value = P.room;
+$('#c-lens').oninput = $('#c-apex').oninput = $('#c-room').oninput = $('#c-one').onchange = calc;
 calc();
 
 // ---------------------------------------------------------------- tools and views

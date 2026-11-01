@@ -1,35 +1,34 @@
-# Camera housing: a cap on the delta trap's apex
+# Camera housing: a cap that makes the delta trap one taller triangle
 
-A closed triangular cap that goes on top of the Alpha Scents delta trap ([../TRAP.md](../TRAP.md)) and holds the
-camera above the sticky card, with the ESP32 inside. Cut the trap along its apex fold so the two roof panels come
-apart (they keep their full length), and slide each panel's top edge up into one of the cap's two clips. The clips are
-R-clip-style channels the full 278 mm of the roof: a straight outer leg and a sprung inner leg whose bump pinches the
-corrugated plastic. The cap is closed except for a hole in the middle of its floor; the camera sits on the floor, lens
-down through the hole, and the ESP32 lies on the floor beside it.
+A closed cap that goes on the apex of the Alpha Scents delta trap ([../TRAP.md](../TRAP.md)) and holds the camera
+above the sticky card, with the ESP32 inside. Cut the trap along its apex fold so the two roof panels come apart (they
+keep their full length), and slide each panel's top edge up into the R-clip at one of the cap's bottom corners: a
+straight outer leg and a sprung inner leg whose bump pinches the corrugated plastic, as a channel the full 278 mm of
+the roof. The cap's walls carry on at the panels' slope, so the trap becomes one taller triangle. The cap is closed
+except for a hole in the middle of its floor; the camera sits on the floor, lens down through the hole, and the ESP32
+lies on the floor beside it.
 
-The shape so far (2026-11-01): the cap's body, clips and hole, sized for the ESP32. No mounts yet. (A gambrel version
-that held the battery, with the panels trimmed 60 mm, is in git history: commit 04930da.)
+The shape so far (2026-11-01): the cap's body, clips and hole, sized for the ESP32. No mounts yet. (Earlier versions
+are in git history: the small cap of its own 83° slope, commit a77e579; a gambrel that held the battery, 04930da.)
 
 ## Why it's this shape
 
-- The 120° lens has to be about 120 mm or more above the card to see its 174 mm across (estimated as an equidistant
-  fisheye: f ≈ 2.17 mm on the OV5640's 1/4" sensor, 36° to the long edges). That is above the trap's 110 mm peak.
-- The panels stay 147 mm long (floor edge to the old peak), so holding their tops apart lifts them. The clips hold
-  them 28.1 mm apart: the tops reach 121 mm, the panels stand at 55.4° instead of 48.4°, and the trap gets 11 mm
-  taller. The camera then sits on the cap's floor with its lens at 124 mm and sees 180 × 275 mm: 3 mm past the
-  card's long edges on each side. The sightline to the card's edge clears the clips' inner legs by 9 mm.
-- The cap is sized for the Freenove ESP32-S3 WROOM CAM standing on its pins (57.2 × 28.2 × 17.5 mm, antenna
-  included) lying on the floor, long side along the trap, with 3 mm all round. At the trap's own 83.1° apex angle
-  that makes it 79.4 mm wide and 44.8 mm tall outside, 70.5 × 39.8 inside; its floor runs a little past the clips.
-  The apex is at 167 mm. Along the trap the ESP32 has 67 mm to spare beside the hole.
+- The cap's floor has to fit the Freenove ESP32-S3 WROOM CAM standing on its pins (57.2 × 28.2 × 17.5 mm, antenna
+  included), long side along the trap, with 3 mm all round: 57 × 51 mm inside at the floor.
+- That puts the panels' tops 52.2 mm apart. Each panel is 147 mm from the floor edge to the old peak, so they reach
+  128.5 mm and stand at 60.9° (they were 48.4°); the cap's walls take the same slope (a 58.1° apex). The cap is
+  63.8 mm wide and 57.4 mm tall, and the trap's peak goes from 110 to 187 mm.
+- The camera on the cap's floor has its lens at 131.5 mm. The 120° lens (estimated as an equidistant fisheye:
+  f ≈ 2.17 mm on the OV5640's 1/4" sensor, 36° to the long edges) needs 119.7 mm to see the card's 174 mm across,
+  so it sees 191 × 292 mm: 8.5 mm past the card's long edges. The sightline clears the clips by 20 mm.
 
-All of it follows from `--lens`, `--apex-angle`, `--fit`, `--room` and `--sheet`; the page's calculator shows other
-values.
+All of it follows from `--fit`, `--room` and `--sheet` (or `--apex-angle` and `--lens` for a separate cap); the page's
+calculator shows other values.
 
 ## Files
 
-- `tools/build_housing.py` (run with `~/boat-sim/cad/.venv/bin/python -I`, options `--lens`, `--apex-angle`,
-  `--fit`, `--room`, `--sheet`; it stops if the contents or the sightline don't fit) writes `housing.step`, `housing.stl` (to print), `housing.glb` and `housing.json` (the numbers).
+- `tools/build_housing.py` (run with `~/boat-sim/cad/.venv/bin/python -I`, options `--fit`, `--room`, `--sheet`,
+  or `--apex-angle` and `--lens` for a separate cap; it stops if the contents, sightline or view don't fit) writes `housing.step`, `housing.stl` (to print), `housing.glb` and `housing.json` (the numbers).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator. Serve the
   folder: `python3 -m http.server 8778 --directory .`, or the `camera-housing` preview in `.claude/launch.json`.
@@ -44,5 +43,5 @@ values.
 - The lens angle is an estimate. Take a full-resolution photo of the grid card first (as in
   [../CAMERAS.md](../CAMERAS.md)) and rebuild with the lens height that really covers it.
 - The corrugated sheet's thickness (3 mm here) is a guess: measure it, then rebuild with `--sheet`.
-- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 55.4°.
+- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 60.9°: they may not, so the lips may need new tabs or a different lock.
 - The cap is 278 mm long, longer than most print beds: it may need printing in two halves.

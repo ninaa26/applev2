@@ -1,26 +1,27 @@
-"""Camera housing for the Alpha Scents delta trap: a closed triangular cap added on top of the trap's apex.
+"""Camera housing for the Alpha Scents delta trap: a closed cap on the trap's apex that makes the trap one taller
+triangle (or, with --apex-angle, a smaller cap of its own slope).
 
-    ~/boat-sim/cad/.venv/bin/python -I tools/build_housing.py [--lens 124] [--apex-angle 83.1] [--sheet 3]
+    ~/boat-sim/cad/.venv/bin/python -I tools/build_housing.py [--apex-angle 83.1] [--lens 124] [--sheet 3]
         [--fit 57.2,28.2,17.5] [--room 3] [out_dir]
 
 Cut the trap along its apex fold, so the two roof panels come apart but keep their full length. The cap's two bottom
 corners are R-clips (an R-clip's straight leg and sprung, bumped leg, here as a channel the full length of the trap)
-that the panels' top edges slide up into. The clips hold the two edges a gap apart, so the panels stand a little
-steeper than before and the trap gets a little taller; the floor and everything below stay as they were. The cap is
-closed (two walls, two end walls, a floor) except for a hole in the middle of its floor; the camera sits on the
-floor, lens down through the hole, and the ESP32 lies on the floor beside it.
+that the panels' top edges slide up into. By default the cap's walls carry on at the panels' slope, so the panels and
+the cap make one triangle; the clips hold the panels' tops apart at the cap's corners, so the panels stand steeper
+than before and the trap gets taller. The floor and everything below stay as they were. The cap is closed (two walls,
+two end walls, a floor) except for a hole in the middle of its floor; the camera sits on the floor, lens down through
+the hole, and the ESP32 lies on the floor beside it.
 
 What sets the shape (all heights from the card, mm):
-- h, the lens: the 120° lens (estimated as an equidistant fisheye, f = 2.17 mm on the OV5640's 1/4" sensor) has to
-  see the card's 174 mm across, so atan(87 / h) <= 36°: h >= 119.7. --lens sets it (124: ~3 mm to spare per side).
-- The camera sits on the cap's floor, so the lens is at the floor's top: 1 mm (the clips' loops) + 2 mm (floor)
-  above the panels' top edges, which are at h - 3. The panels are 147 mm (floor edge to the 110 mm peak), so that
-  height fixes how far apart the clips hold them.
 - The cap is sized for what goes inside (--fit: length, width, height; default the Freenove ESP32-S3 WROOM CAM
   standing on its pins, antenna included) lying on its floor, long side along the trap, beside the hole, with
-  --room mm all round. --apex-angle sets the cap's slope (default: the trap's own, 83.1°); width and height follow.
-  The floor runs out past the clips as eaves over the panels when the cap is wider than the gap between them.
-- The sightline to the card's edge must clear the clips' inner legs: checked.
+  --room mm all round. That sets how wide the cap's floor is, so where the panels' tops are; the panels are 147 mm
+  (floor edge to the 110 mm peak), so that also sets how high they reach and their slope, which the cap's walls take.
+- The camera sits on the floor, so the lens is at the floor's top. The 120° lens (estimated as an equidistant
+  fisheye, f = 2.17 mm on the OV5640's 1/4" sensor) has to be at least 119.7 mm up to see the card's 174 mm across:
+  checked, along with the sightline to the card's edge past the clips' inner legs.
+- --apex-angle instead gives the first version: a cap of its own slope, with the clips holding the panels' tops just
+  far enough apart (--lens) for the camera on its floor.
 
 Writes housing.step (mm), housing.stl (to print), housing.glb (for the page) and housing.json with the numbers.
 Frame: x across the trap, y up from the card, z along the trap; centred on the trap.
@@ -61,16 +62,28 @@ ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, ac
 
 
 def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
-    edge_y = lens - LOOP - WALL                            # the panels' top edges (inner surface)
-    run = math.sqrt(PANEL ** 2 - edge_y ** 2)              # each panel's horizontal run, floor edge to top edge
+    """apex_angle None: one triangle (the cap at the panels' slope). Otherwise the cap has its own slope, and the
+    clips hold the panels' tops apart just enough to put the lens at `lens`."""
+    clip_w = sheet + GAP + LEG                              # the clip's width, across the sheet
+    if apex_angle is None:
+        theta = math.radians(55)
+        for _ in range(80):                                 # the panels' slope and the cap's corners settle together
+            half_in = (fit[1] + 2 * room) / 2 + (fit[2] + room) / math.tan(theta)
+            corner = half_in + WALL / math.tan(theta / 2)
+            run = W - (corner - clip_w / math.sin(theta))
+            theta = math.atan2(math.sqrt(PANEL ** 2 - run ** 2), run)
+        base = theta
+        edge_y = math.sqrt(PANEL ** 2 - run ** 2)
+        lens = edge_y + LOOP + WALL                         # the camera on the floor
+    else:
+        edge_y = lens - LOOP - WALL
+        run = math.sqrt(PANEL ** 2 - edge_y ** 2)
+        theta = math.atan2(edge_y, run)
+        base = math.radians(90 - apex_angle / 2)
+        half_in = (fit[1] + 2 * room) / 2 + (fit[2] + room) / math.tan(base)
+        corner = max(W - run + clip_w / math.sin(theta), half_in + WALL / math.tan(base / 2))
     gap = 2 * (W - run)                                    # how far apart the clips hold the edges
-    theta = math.atan2(edge_y, run)                        # the panels' new angle from horizontal
     floor = edge_y + LOOP                                  # the floor's underside
-    # the inside: a triangle on the floor's top that fits the contents lying flat, then the walls outside it
-    base = math.radians(90 - apex_angle / 2)                # the walls' angle from horizontal
-    half_in = (fit[1] + 2 * room) / 2 + (fit[2] + room) / math.tan(base)
-    clips_out = gap / 2 + (sheet + GAP + LEG) / math.sin(theta)
-    corner = max(clips_out, half_in + WALL / math.tan(base / 2))   # outside corner, at the floor's underside
     height = corner * math.tan(base)                        # outside, floor underside to apex
     apex = floor + height
     leg_in = (GAP + LEG) / math.sin(theta)
@@ -80,15 +93,17 @@ def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0):
     fit_from = cam_z + hole[1] / 2 + room                   # the contents start past the hole, toward +z
     spare = (ROOF_LEN / 2 - WALL) - (fit_from + fit[0] + room)
     seen = (lens * math.tan(HALF_ACROSS), lens * math.tan(HALF_ALONG))
-    checks = {"fits beside the hole": spare >= 0, "sightline clears the clips": sight >= CLEAR}
-    return dict(shape="cap", lens=lens, cam_z=cam_z, edge=round(edge_y, 1), gap=round(gap, 1),
-                panel_angle=round(math.degrees(theta), 1), old_panel_angle=round(math.degrees(math.atan2(P0, W)), 1),
-                pitch=round(math.degrees(base), 1), apex_angle=apex_angle, floor=round(floor, 1), apex=round(apex, 1),
+    checks = {"fits beside the hole": spare >= 0, "sightline clears the clips": sight >= CLEAR,
+              "camera sees the whole card": seen[0] >= CARD[0]}
+    return dict(shape="one triangle" if apex_angle is None else "cap", lens=round(lens, 1), cam_z=cam_z,
+                edge=round(edge_y, 1), gap=round(gap, 1), panel_angle=round(math.degrees(theta), 1),
+                old_panel_angle=round(math.degrees(math.atan2(P0, W)), 1), pitch=round(math.degrees(base), 1),
+                apex_angle=round(180 - 2 * math.degrees(base), 1), floor=round(floor, 1), apex=round(apex, 1),
                 corner=round(corner, 1), height=round(height, 1), sheet=sheet,
                 hole_across=round(hole[0], 1), hole_along=round(hole[1], 1), sight_room=round(sight, 1),
                 seen_across=round(2 * seen[0], 1), seen_along=round(2 * seen[1], 1), length=ROOF_LEN,
                 margin_across=round(seen[0] - CARD[0], 1), margin_along=round(seen[1] - CARD[1] - abs(cam_z), 1),
-                taller_by=round(edge_y - P0, 1), panel=round(PANEL, 1), fit=list(fit), room=room,
+                taller_by=round(apex - P0, 1), panel=round(PANEL, 1), fit=list(fit), room=room,
                 fit_z=[round(fit_from, 1), round(fit_from + fit[0], 1)], fit_spare=round(spare, 1),
                 inside_width=round(2 * half_in, 1), inside_height=round(half_in * math.tan(base), 1),
                 overall=round(apex, 1), checks=checks)
@@ -138,8 +153,8 @@ def build(p):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--lens", type=float, default=124.0)
-    ap.add_argument("--apex-angle", type=float, default=round(2 * math.degrees(math.atan2(W, P0)), 1))
+    ap.add_argument("--lens", type=float, default=124.0, help="with --apex-angle: the lens height")
+    ap.add_argument("--apex-angle", type=float, default=None, help="a cap of its own slope (first version); default: one triangle")
     ap.add_argument("--sheet", type=float, default=3.0)
     ap.add_argument("--fit", default=",".join(map(str, ESP32)), help="what goes inside: length,width,height in mm")
     ap.add_argument("--room", type=float, default=ROOM, help="wiggle room around it, mm")
