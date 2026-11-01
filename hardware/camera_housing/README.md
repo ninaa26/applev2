@@ -19,7 +19,10 @@ clips. The camera sits on the floor, lens down through the hole, and the ESP32 l
 
 The floor is a drawer: it slides out of the cap's +z end with the camera and the ESP32 on it. Its 3 mm end plate
 closes on a 3 mm frame 14 mm in from the end, pressing a soft gasket cord (TPU or foam, in a 2 × 1.2 mm U-shaped
-groove on the plate) against it, held by two M3 thumbscrews into heat-set inserts in bosses behind the frame. The
+groove on the plate) against it, held by three M3 thumbscrews into heat-set inserts in bosses behind the frame: one at
+the top of the triangle, under the ridge, and one in each lower corner. The opening is shaped round them (a slot just
+above the floor, a column for the ESP32, then the walls' slope up to an 11 mm bar under the ridge), so all three sit
+in solid frame outside the gasket's loop and their holes can't let water past it. The
 end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 8 mm past the
 plate as a hood, and the sill under the opening slopes down and out so water can't stand against the plate. The
 drawer rides on the solid rails beside the clips; the seam between them faces down, inside the trap, out of the

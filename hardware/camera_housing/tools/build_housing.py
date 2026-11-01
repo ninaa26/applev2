@@ -78,8 +78,12 @@ MARGIN = 20.0                  # the view past the card's long edges, each side 
 CAM = 4.0                      # the camera module's height, lens to back
 # the hatch: the raised floor is a drawer that slides out of the cap's +z end, through a frame 14 mm in from the end
 # (the walls and ridge carry on past it as a hood), its end plate pressing a gasket cord against the frame
-HATCH = dict(frame=3.0, hood=8.0, plate=3.0, slide=0.4, groove=(2.0, 1.2), sill_drop=3.0,
-             boss=4.5, insert=4.0, screw=3.4, boss_len=8.0, handle=(30.0, 6.0, 8.0))
+HATCH = dict(frame=3.0, top_bar=11.0, hood=8.0, plate=3.0, slide=0.4, groove=(2.0, 1.2), sill_drop=3.0,
+             boss=4.5, boss_low=3.5, insert=4.0, screw=3.4, boss_len=8.0, handle=(30.0, 6.0, 8.0), pass_room=1.4, seal_gap=5.2)
+# All three thumbscrews sit outside the gasket's loop, so their holes can't let water in. top_bar: the frame's top,
+# tall enough for the top screw. The opening is only as wide as the drawer needs: the floor's full width at floor
+# level, then a column the ESP32 passes through (pass_room either side), then the walls' slope; that leaves solid
+# frame in the two bottom corners for the lower screws, seal_gap clear of the opening (hole, wall, groove, wall)
 ROOM = 3.0                     # wiggle room around what goes inside
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
 
@@ -262,11 +266,21 @@ def hatch_geometry(p, x_in):
     trap = lambda inset, y0, y1: [(-(x_in(y0) - inset), y0), (x_in(y0) - inset, y0), (x_in(y1) - inset, y1), (-(x_in(y1) - inset), y1)]   # noqa: E731
     z_out = L / 2 - h["hood"]                                 # the plate's outer face
     z_frame = z_out - h["plate"] - h["frame"]                 # the frame's inner face
-    opening = trap(h["frame"], floor, top - h["frame"])       # through the frame (down to the rails, so the drawer's floor passes)
+    # the opening, right half from the bottom up, then mirrored: the floor's slot, the ESP32's column, the walls' slope
+    slot = floor + WALL + 0.6
+    col = p["fit"][1] / 2 + h["pass_room"]
+    side = lambda y: x_in(y) - h["frame"]                    # noqa: E731
+    meet = floor + (x_in(floor) - h["frame"] - col) * math.tan(math.radians(p["pitch"]))   # where the slope reaches the column
+    y_top = top - h["top_bar"]
+    right = [(side(floor), floor), (side(floor), slot), (col, slot), (col, meet), (side(y_top), y_top)]
+    opening = right + [(-x, y) for x, y in reversed(right)]
     plate = trap(h["slide"], floor, top - h["slide"])         # the end plate, inside the hood with a slide gap
-    y_boss = floor + WALL + 6.0
-    x_boss = x_in(y_boss) - h["boss"]
-    return dict(top=top, z_out=z_out, z_frame=z_frame, opening=opening, plate=plate, bosses=[(-x_boss, y_boss), (x_boss, y_boss)])
+    # the lower screws: in the frame's bottom corners, seal_gap clear of the opening (above the slot, outside the column)
+    y_low = slot + h["seal_gap"]
+    x_low = (col + h["seal_gap"] + x_in(y_low) - (h["insert"] / 2 + 0.8)) / 2
+    top_boss = (0.0, top - h["top_bar"] / 2)                  # the third screw, in the frame's top bar
+    return dict(top=top, z_out=z_out, z_frame=z_frame, opening=opening, plate=plate, column=col,
+                bosses=[(-x_low, y_low), (x_low, y_low), top_boss], boss_r=[h["boss_low"], h["boss_low"], h["boss"]])
 
 
 def hatch_frame(p, body, x_in):
@@ -281,8 +295,8 @@ def hatch_frame(p, body, x_in):
     # the frame: the cavity's outline less the opening, 3 mm thick
     frame = poly(cavity).extrude(h["frame"]).cut(poly(g["opening"]).extrude(h["frame"])).translate((0, 0, g["z_frame"]))
     body = body.union(frame)
-    for bx, by in g["bosses"]:                               # bosses behind the frame, with holes for the inserts
-        boss = cq.Workplane("XY").center(bx, by).circle(h["boss"]).extrude(h["boss_len"] + h["frame"]).translate((0, 0, g["z_frame"] - h["boss_len"]))
+    for (bx, by), br in zip(g["bosses"], g["boss_r"]):        # bosses behind the frame, with holes for the inserts
+        boss = cq.Workplane("XY").center(bx, by).circle(br).extrude(h["boss_len"] + h["frame"]).translate((0, 0, g["z_frame"] - h["boss_len"]))
         body = body.union(boss.intersect(poly(cavity).extrude(L).translate((0, 0, -L / 2))))
         body = body.cut(cq.Workplane("XY").center(bx, by).circle(h["insert"] / 2).extrude(h["boss_len"]).translate((0, 0, g["z_frame"] + h["frame"] - h["boss_len"])))
     # the sill: the end of the open space under the floor, closed from the frame out, its top under the plate and then
@@ -352,8 +366,11 @@ def main():
         base = math.radians(p["pitch"])
         x_in = lambda y: p["corner"] - WALL / math.sin(base) - (y - p["bottom"]) / math.tan(base)   # noqa: E731
         y_top = p["floor"] + WALL + p["fit"][2]
-        p["hatch"] = dict(HATCH, opening_half_at_esp32_top=round(x_in(y_top) - HATCH["frame"], 1), esp32_half=p["fit"][1] / 2)
-        p["checks"]["ESP32 passes through the hatch"] = x_in(y_top) - HATCH["frame"] >= p["fit"][1] / 2 + 0.5
+        g = hatch_geometry(p, x_in)
+        half = min(g["column"], x_in(y_top) - HATCH["frame"])      # the opening at the ESP32's top
+        p["hatch"] = dict(HATCH, opening_half_at_esp32_top=round(half, 1), esp32_half=p["fit"][1] / 2,
+                          screws=[[round(x, 1), round(y, 1)] for x, y in g["bosses"]])
+        p["checks"]["ESP32 passes through the hatch"] = half >= p["fit"][1] / 2 + 0.5
     cq.exporters.export(body, str(out / "housing.step"))
     cq.exporters.export(body, str(out / "housing.stl"), tolerance=0.05, angularTolerance=0.2)
     scene = trimesh.Scene()

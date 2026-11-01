@@ -72,6 +72,7 @@
  "drawer_overlap_mm3": 0.0,
  "hatch": {
   "frame": 3.0,
+  "top_bar": 11.0,
   "hood": 8.0,
   "plate": 3.0,
   "slide": 0.4,
@@ -81,6 +82,7 @@
   ],
   "sill_drop": 3.0,
   "boss": 4.5,
+  "boss_low": 3.5,
   "insert": 4.0,
   "screw": 3.4,
   "boss_len": 8.0,
@@ -89,7 +91,23 @@
    6.0,
    8.0
   ],
-  "opening_half_at_esp32_top": 15.6,
-  "esp32_half": 14.1
+  "pass_room": 1.4,
+  "seal_gap": 5.2,
+  "opening_half_at_esp32_top": 15.5,
+  "esp32_half": 14.1,
+  "screws": [
+   [
+    -21.2,
+    153.1
+   ],
+   [
+    21.2,
+    153.1
+   ],
+   [
+    0.0,
+    188.6
+   ]
+  ]
  }
 }
