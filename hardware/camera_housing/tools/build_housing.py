@@ -78,7 +78,7 @@ MARGIN = 20.0                  # the view past the card's long edges, each side 
 CAM = 4.0                      # the camera module's height, lens to back
 # the hatch: the raised floor is a drawer that slides out of the cap's +z end, through a frame 14 mm in from the end
 # (the walls and ridge carry on past it as a hood), its end plate pressing a gasket cord against the frame
-HATCH = dict(frame=3.0, top_bar=11.0, hood=8.0, plate=3.0, slide=0.4, groove=(2.0, 1.2), sill_drop=3.0,
+HATCH = dict(frame=3.0, top_bar=11.0, hood=12.0, plate=3.0, slide=0.4, groove=(2.0, 1.2), sill_drop=3.0,
              boss=4.5, insert=4.0, screw=3.4, boss_len=8.0, handle=(30.0, 6.0, 8.0), pass_room=1.4, band_room=0.6,
              block=10.0, skirt=8.0, corner=(26.4, 5.0), gusset=(0.75, 4.2))
 # Three screws, all outside the gasket's loop, so their holes can't let water in: one in the frame's top bar (top_bar:

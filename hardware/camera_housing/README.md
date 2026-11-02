@@ -18,7 +18,7 @@ raised a little above the clips and closed except for a hole under the camera; b
 clips. The camera sits on the floor, lens down through the hole, and the ESP32 lies on the same floor beside it.
 
 The floor is a drawer: it slides out of the cap's +z end with the camera and the ESP32 on it. Its 3 mm end plate
-closes on a 3 mm frame 14 mm in from the end, pressing a soft gasket cord (TPU or foam, in a 2 × 1.2 mm U-shaped
+closes on a 3 mm frame 18 mm in from the end, pressing a soft gasket cord (TPU or foam, in a 2 × 1.2 mm U-shaped
 groove on the plate) against it, held by three M3 screws into heat-set inserts, all outside the gasket's loop so
 their holes can't let water past it: one in an 11 mm bar of frame under the ridge, and one in each bottom corner of
 the triangle. Below the floor the end plate carries on down 8 mm as a skirt, wall to wall, filling the end of the
@@ -30,7 +30,7 @@ opening is full width (the walls less the frame) from the floor up past the LED 
 clamps, to 158.4 mm, then a column for the
 ESP32, then the walls' slope up to the top bar. (Until 2026-11-01 there were two more screws in the frame's bottom
 corners, with ribs running the cap's length; the LED ends need that room.) The
-end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 8 mm past the
+end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 12 mm past the
 plate as a hood, and the sill under the opening slopes down and out so water can't stand against the plate. The
 drawer rides on the solid rails beside the clips; the seam between them faces down, inside the trap, out of the
 rain. Along each side, from the frame to the far end wall, it runs in a channel: the rail below, a face 0.3 mm
