@@ -86,11 +86,15 @@ HATCH = dict(frame=3.0, top_bar=11.0, hood=8.0, plate=3.0, slide=0.4, groove=(2.
 # frame in the two bottom corners for the lower screws, seal_gap clear of the opening (hole, wall, groove, wall)
 ROOM = 3.0                     # wiggle room around what goes inside
 # The mounts on the drawer. The camera (OV5640 module, 8 x 8 x 4, its ribbon leaving one side in the plane of its
-# back) sits lens down in a pocket, its face on the floor's top so the lens is at the floor's top, looking down
-# through a countersunk hole whose sides (62 deg off vertical) stay outside the 120 deg view; a clamp plate screwed
-# down on its back with two M2 screws holds it. The pocket is 0.2 mm shallower than the module, so the clamp squeezes it.
-CAM_MOUNT = dict(module=8.0, height=4.0, fit=0.2, squeeze=0.2, glass=1.8, aperture=0.5, cone=62.0,
-                 half_x=11.0, half_z=7.0, screw_x=8.6, pilot=1.6, screw=2.4, clamp=2.0, clamp_z=3.6, ribbon=(4.2, 0.9))
+# back) sits lens down with its face on the floor's top, so the lens is at the floor's top, looking down through a
+# countersunk hole whose sides (62 deg off vertical) stay outside the 120 deg view. Over it goes a cover, after the
+# OV5640 FPC module cover (a sleeve round the module, a plate, round lobes at the sides): the sleeve hugs the module
+# (crush ribs on three walls bite `rib` into it) and keys into a groove in the floor, the plate presses on the module's
+# back (`squeeze` past it), the ribbon leaves through a slot in the +z wall, and the lobes take M2 screws into two
+# bosses on the floor. So the camera can't slide, turn or lift.
+CAM_MOUNT = dict(module=8.0, height=4.0, fit=0.15, wall=1.6, plate=1.5, squeeze=0.2, rib=0.15, rib_w=1.0,
+                 key=0.6, key_gap=0.2, key_room=0.1, slot=(7.6, 0.8), glass=1.8, aperture=0.5, cone=62.0,
+                 screw_x=9.6, lobe=3.0, ear=2.0, boss=2.8, pilot=1.6, screw=2.4, skin=0.6)
 # The ESP32 (Freenove ESP32-S3 WROOM CAM, its pin headers down) stands on two rails: each takes a row of header
 # pins in a slot (the slot's ends stop it sliding) and the header's plastic spacer rests on its top. A post past each
 # corner of the board, beside the rail, takes an M2 screw through a clamp tab that presses on the board's corner, so
@@ -345,7 +349,8 @@ def drawer(p):
     half = x_in(floor + WALL) - h["frame"] - h["slide"]       # fits through the opening, rests on the rails
     z0, z1 = -L / 2 + WALL + h["slide"], g["z_frame"] + h["frame"]
     tray = cq.Workplane("XY").box(2 * half, WALL, z1 - z0).translate((0, floor + WALL / 2, (z0 + z1) / 2))
-    tray = tray.cut(camera_hole(p)).union(camera_mount(p)).union(esp32_mount(p))
+    groove, bosses = camera_mount(p)
+    tray = tray.cut(camera_hole(p)).cut(groove).union(bosses).union(esp32_mount(p))
     plate = poly(g["plate"]).extrude(h["plate"]).translate((0, 0, z1))
     # the gasket groove: a band around the opening, on the plate's inner face, where it presses on the frame
     ow = cq.Wire.assembleEdges(poly(g["opening"]).val().Edges())
@@ -368,17 +373,46 @@ def hole_down(x, y, z, d, depth):
 
 
 def camera_mount(p):
-    """The camera's pocket on the drawer's floor, with a notch in its +z wall for the ribbon and two M2 pilot holes."""
+    """The drawer's side of the camera's mount: the groove the cover's sleeve keys into (cut) and the two screw bosses
+    (added). Returns (groove, bosses)."""
     c, top, z = CAM_MOUNT, p["floor"] + WALL, p["cam_z"]
-    inner = c["module"] + 2 * c["fit"]
-    depth = c["height"] - c["squeeze"]
-    block = cq.Workplane("XY").box(2 * c["half_x"], depth, 2 * c["half_z"]).translate((0, top + depth / 2, z))
-    block = block.cut(cq.Workplane("XY").box(inner, depth + 1, inner).translate((0, top + depth / 2 + 0.5, z)))
-    rw, rdrop = c["ribbon"]                                   # the ribbon leaves the module's back through the +z wall
-    block = block.cut(cq.Workplane("XY").box(2 * rw, rdrop + 1, c["half_z"]).translate((0, top + depth - rdrop / 2 + 0.5, z + c["half_z"] / 2 + inner / 2 - 0.5)))
+    inner = c["module"] / 2 + c["fit"]                        # the sleeve's inside, half
+    outer = inner + c["wall"]
+    lo, hi = inner - c["key_room"], outer + c["key_room"]
+    groove = (cq.Workplane("XY").box(2 * hi, c["key"] + 0.01, 2 * hi).cut(cq.Workplane("XY").box(2 * lo, 1, 2 * lo))
+              .translate((0, top - c["key"] / 2 + 0.005, z)))
+    y_ear = top + c["height"] - c["squeeze"] + c["plate"] - c["ear"]   # the lobes' underside: the bosses' top
+    bosses = None
     for sx in (-1, 1):
-        block = block.cut(hole_down(sx * c["screw_x"], top + depth, z, c["pilot"], depth + WALL - 0.6))
-    return block
+        b = hole_down(sx * c["screw_x"], y_ear, z, 2 * c["boss"], y_ear - top + 0.01)
+        b = b.cut(hole_down(sx * c["screw_x"], y_ear, z, c["pilot"], y_ear - top + WALL - c["skin"]))
+        bosses = b if bosses is None else bosses.union(b)
+    return groove, bosses
+
+
+def camera_cover(p, ribs=True):
+    """The cover over the camera: sleeve, plate, ribbon slot, crush ribs and two screw lobes."""
+    c, top, z = CAM_MOUNT, p["floor"] + WALL, p["cam_z"]
+    inner = c["module"] / 2 + c["fit"]
+    outer = inner + c["wall"]
+    y_plate = top + c["height"] - c["squeeze"]              # the plate's underside, squeeze into the module's back
+    y0 = top - c["key"] + c["key_gap"]                       # the sleeve's bottom, in the floor's groove
+    y1 = y_plate + c["plate"]
+    box = lambda dx, dy, dz, x, y, zz: cq.Workplane("XY").box(dx, dy, dz).translate((x, y, zz))   # noqa: E731
+    cover = box(2 * outer, y1 - y0, 2 * outer, 0, (y0 + y1) / 2, z).cut(box(2 * inner, y_plate - y0 + 0.01, 2 * inner, 0, (y0 + y_plate) / 2 - 0.005, z))
+    sw, sh = c["slot"]                                        # the ribbon's way out, under the plate
+    cover = cover.cut(box(sw, sh + 0.01, c["wall"] + 2, 0, y_plate - sh / 2 + 0.005, z + inner + c["wall"] / 2))
+    y_ear = y1 - c["ear"]
+    for sx in (-1, 1):
+        lobe = (box(c["screw_x"] - outer + 0.5, c["ear"], 2 * c["lobe"], sx * (outer - 0.5 + c["screw_x"]) / 2, y_ear + c["ear"] / 2, z)
+                .union(hole_down(sx * c["screw_x"], y1, z, 2 * c["lobe"], c["ear"])))
+        cover = cover.union(lobe).cut(hole_down(sx * c["screw_x"], y1 + 1, z, c["screw"], c["ear"] + 2))
+    if ribs:                                                  # crush ribs on the -x, +x and -z walls (not the slot's)
+        h = y_plate - top - 0.5
+        for x, zz, wx, wz in ((-inner + c["rib"], 0, 2 * c["rib"], c["rib_w"]), (inner - c["rib"], 0, 2 * c["rib"], c["rib_w"]),
+                              (0, -inner + c["rib"], c["rib_w"], 2 * c["rib"])):
+            cover = cover.union(box(wx, h, wz, x, top + 0.5 + h / 2, z + zz))
+    return cover
 
 
 def camera_hole(p):
@@ -387,16 +421,6 @@ def camera_hole(p):
     r0 = c["glass"] + c["aperture"]
     r1 = r0 + (WALL + 1) * math.tan(math.radians(c["cone"]))
     return cq.Workplane("XY").add(cq.Solid.makeCone(r1, r0, WALL + 1.01, cq.Vector(0, top - WALL - 1, p["cam_z"]), cq.Vector(0, 1, 0)))
-
-
-def camera_clamp(p):
-    c, z = CAM_MOUNT, p["cam_z"]
-    y0 = p["floor"] + WALL + c["height"] - c["squeeze"]
-    z0, z1 = z - c["half_z"], z + c["clamp_z"]
-    plate = cq.Workplane("XY").box(2 * c["half_x"], c["clamp"], z1 - z0).translate((0, y0 + c["clamp"] / 2, (z0 + z1) / 2))
-    for sx in (-1, 1):
-        plate = plate.cut(hole_down(sx * c["screw_x"], y0 + c["clamp"] + 1, z, c["screw"], c["clamp"] + 2))
-    return plate
 
 
 def esp32_frame(p):
@@ -526,17 +550,17 @@ def main():
                           screws=[[round(x, 1), round(y, 1)] for x, y in g["bosses"]])
         p["checks"]["ESP32 passes through the hatch"] = half >= p["fit"][1] / 2 + 0.5
         # the mounts' loose parts, and the camera, ribbon and ESP32 themselves
-        parts["drawer_camera_clamp"] = camera_clamp(p)
+        parts["drawer_camera_cover"] = camera_cover(p)
         tabs = esp32_clamps(p)
         parts["drawer_esp32_clamps"] = tabs[0].union(tabs[1]).union(tabs[2]).union(tabs[3])
         inside = contents(p)
         solid = lambda w: w.val() if len(w.vals()) == 1 else cq.Compound.makeCompound(w.vals())   # noqa: E731
         held = [inside[k][0] for k in inside if k != "ribbon"]
-        # (the camera clamp lifted by the squeeze it's meant to put on the camera)
-        mounts = parts["drawer"].union(parts["drawer_camera_clamp"].translate((0, CAM_MOUNT["squeeze"], 0))).union(parts["drawer_esp32_clamps"])
+        # (the camera's cover without its crush ribs, lifted by the squeeze it's meant to put on the camera)
+        mounts = parts["drawer"].union(camera_cover(p, ribs=False).translate((0, CAM_MOUNT["squeeze"], 0))).union(parts["drawer_esp32_clamps"])
         clash = sum(solid(mounts).intersect(solid(h)).Volume() for h in held)
         p["checks"]["camera and ESP32 sit in their mounts without overlapping them"] = clash < 0.5
-        moving = [parts["drawer"].union(parts["drawer_camera_clamp"]).union(parts["drawer_esp32_clamps"])] + [v[0] for v in inside.values()]
+        moving = [parts["drawer"].union(parts["drawer_camera_cover"]).union(parts["drawer_esp32_clamps"])] + [v[0] for v in inside.values()]
         worst = 0.0
         for dz in (0, 20, 60, 100, 150, 200, 300):
             worst = max(worst, sum(solid(body).intersect(solid(m.translate((0, 0, dz)))).Volume() for m in moving))
@@ -554,7 +578,7 @@ def main():
     cq.exporters.export(body, str(out / "housing.stl"), tolerance=0.05, angularTolerance=0.2)
     scene = trimesh.Scene()
     for name, shape in parts.items():
-        if name in ("drawer", "drawer_camera_clamp"):
+        if name in ("drawer", "drawer_camera_cover"):
             stem = name.replace("drawer_", "")
             cq.exporters.export(shape, str(out / f"{stem}.step"))
             cq.exporters.export(shape, str(out / f"{stem}.stl"), tolerance=0.05, angularTolerance=0.2)

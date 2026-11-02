@@ -32,11 +32,13 @@ rain. Checked by sliding it out 300 mm: nothing catches, and the ESP32 clears th
 
 The camera and the ESP32 are mounted on the drawer:
 
-- Camera: the OV5640 module sits lens down in a pocket on the floor, its face on the floor's top so the lens is at
-  147.3 mm. It looks down through a countersunk hole, Ø4.6 at the top and widening at 62° off vertical, so its sides
-  stay outside the 120° view. A clamp plate (`camera_clamp.stl`) goes on the module's back with two M2 self-tapping
-  screws into pilot holes in the pocket's walls. The pocket is 0.2 mm shallower than the module, so the clamp squeezes
-  it. The ribbon leaves through a notch in the pocket's wall toward the ESP32.
+- Camera: the OV5640 module sits lens down with its face on the floor, so the lens is at 147.3 mm. It looks down
+  through a countersunk hole, Ø4.6 at the top and widening at 62° off vertical, so its sides stay outside the 120°
+  view. Over it goes a cover (`camera_cover.stl`), after the "OV5640 FPC camera module cover" (a sleeve round the
+  module, a plate and round lobes at the sides). Its sleeve hugs the module, with crush ribs on three walls that
+  bite 0.15 mm, and keys 0.6 mm into a groove in the floor. Its plate presses 0.2 mm on the module's back. The ribbon
+  leaves under the plate through a slot in the +z wall. Two lobes take M2 × 6 self-tapping screws into bosses on the
+  floor. So the camera can't slide, turn or lift. Print the cover plate-down.
 - ESP32 (the Freenove ESP32-S3 WROOM CAM, its dimensions from Freenove's STEP on the trap-camera branch): it stands pins
   down on two rails. Each row of header pins drops into a 1.2 mm slot whose closed ends stop the board sliding, and
   the header's plastic spacer rests on the rail's top. A post stands past each corner of the board, and four clamp
@@ -76,7 +78,7 @@ calculator shows other values.
 - `tools/build_housing.py` (run with `~/boat-sim/cad/.venv/bin/python -I`, options `--fit`, `--room`, `--sheet`,
   `--margin`, or `--apex-angle` and `--lens` for a separate cap; it stops if the contents, sightline, view or drawer
   don't fit) writes the cap (`housing.step`, `housing.stl`), the drawer (`drawer.step`, `drawer.stl`), `housing.glb`
-  (both, with stand-ins for the camera, ribbon and ESP32), the mounts' clamps (`camera_clamp.step/.stl`,
+  (both, with stand-ins for the camera, ribbon and ESP32), the camera's cover and the ESP32's clamps (`camera_cover.step/.stl`,
   `esp32_clamp.step/.stl`) and `housing.json` (the numbers).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator; its

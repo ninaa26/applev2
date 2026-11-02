@@ -117,22 +117,29 @@
   "camera": {
    "module": 8.0,
    "height": 4.0,
-   "fit": 0.2,
+   "fit": 0.15,
+   "wall": 1.6,
+   "plate": 1.5,
    "squeeze": 0.2,
+   "rib": 0.15,
+   "rib_w": 1.0,
+   "key": 0.6,
+   "key_gap": 0.2,
+   "key_room": 0.1,
+   "slot": [
+    7.6,
+    0.8
+   ],
    "glass": 1.8,
    "aperture": 0.5,
    "cone": 62.0,
-   "half_x": 11.0,
-   "half_z": 7.0,
-   "screw_x": 8.6,
+   "screw_x": 9.6,
+   "lobe": 3.0,
+   "ear": 2.0,
+   "boss": 2.8,
    "pilot": 1.6,
    "screw": 2.4,
-   "clamp": 2.0,
-   "clamp_z": 3.6,
-   "ribbon": [
-    4.2,
-    0.9
-   ]
+   "skin": 0.6
   },
   "esp32": {
    "at": 56.0,
