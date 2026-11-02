@@ -95,20 +95,20 @@ ROOM = 3.0                     # wiggle room around what goes inside
 CAM_MOUNT = dict(module=8.0, height=4.0, fit=0.15, wall=1.6, plate=1.5, squeeze=0.2, rib=0.15, rib_w=1.0,
                  key=0.6, key_gap=0.2, key_room=0.1, slot=(7.6, 0.8), glass=1.8, aperture=0.5, cone=62.0,
                  screw_x=9.6, lobe=3.0, ear=2.0, boss=2.8, pilot=1.6, screw=2.4, skin=0.6)
-# The ESP32 (Freenove ESP32-S3 WROOM CAM, its pin headers down) is held by its corners only, so every header pin
-# stays free for Dupont jumper plugs (the LED strips' wires): under each corner, past the last pin, a tongue it rests
-# on; beside it a post and a side stop, so it can't slide either way; on top a clamp tab with an M2 screw into the
-# post, so it can't lift. Under each pin row a slot through the drawer's floor lets the plugs (14 mm long) and their
-# wires drop through into the trap; unplug them before sliding the drawer out. USB-C toward the hatch, so it can be
-# plugged in with the drawer out; the camera socket faces the camera. Board numbers from Freenove's STEP
-# (hardware/trap_camera, on the trap-camera branch).
+# The ESP32 (Freenove ESP32-S3 WROOM CAM) lies upside down: components down, its header pins pointing up into the cap,
+# so every pin is free for a Dupont plug (the LED strips' wires) and nothing goes through the drawer's floor. It rests
+# on two ledges under its long edges (notched for the pins' stubs), with its components in a shallow pocket in the
+# floor; side stops along its edges and four posts past its corners keep it from sliding, and a clamp tab on each
+# post, M2-screwed, holds a corner down. With a plug on every pin the drawer still slides out (the outer rows clear the
+# hatch's frame). The camera socket now faces down, toward the camera: the ribbon runs low, in a groove under the
+# board's module. The USB-C ports face the hatch but sit below the floor's top, so update it over the air (or unscrew
+# the four tabs and lift it out). Board numbers from Freenove's STEP (hardware/trap_camera, on the trap-camera branch).
 BOARD = dict(pcb=(51.26, 1.54, 28.2), pins_down=14.21, spacer=(4.05, 1.51), row=12.7, pin=0.64, last_pin=24.13,
              module=(-31.51, -5.99, 18.04, 3.12), usb=(18.39, 25.71, 3.26), usb_z=(-10.1, -1.16, 1.2, 10.14),
-             socket=(-0.75, 5.75, 16.1, 2.25))
-ESP_MOUNT = dict(at=56.0, tip_gap=0.4, post=(11.0, 14.4), post_len=5.0, post_gap=0.4, usb_room=2.6,
-                 tongue=(9.6, 11.2), tongue_under=1.2, stop=(14.3, 15.2), stop_gap=0.2,
-                 plug=(2.54, 14.0), wire=6.0, plug_slot=(11.25, 14.3), plug_room=0.5,
-                 tab_over=0.83, tab=2.0, pilot=1.6, screw=2.4, pilot_depth=6.0)
+             socket=(-0.75, 5.75, 16.1, 2.25), stub=0.52, lowest=3.26)
+ESP_MOUNT = dict(at=64.0, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14.3), notch=(12.2, 13.2), stop=(14.3, 15.2),
+                 post=(11.6, 15.2), post_len=5.0, post_gap=0.4, finger=(9.6, 11.3), finger_over=1.0,
+                 groove=(3.9, 0.5), plug=(2.54, 14.0), wire=2.0, tab=2.0, pilot=1.6, screw=2.4, pilot_depth=6.0)
 # The LED strips (hardware/led_strip: WS2812B, 5 V, waterproof, 60/m, 11.96 mm wide, 2.7 mm with its silicone): two
 # lines under the drawer's floor, one either side of the camera, as close in as the clips' inner legs allow, facing
 # down. Light from beside the camera keeps the moths' shadows short and under them (the bench test of 2026-10-06), and
@@ -367,9 +367,9 @@ def drawer(p):
     z0, z1 = -L / 2 + WALL + h["slide"], g["z_frame"] + h["frame"]
     tray = cq.Workplane("XY").box(2 * half, WALL, z1 - z0).translate((0, floor + WALL / 2, (z0 + z1) / 2))
     groove, bosses = camera_mount(p)
-    corners, plug_slots = esp32_mount(p)
+    esp_add, esp_cut = esp32_mount(p)
     channels, wire_holes = led_channels(p)
-    tray = tray.cut(camera_hole(p)).cut(groove).cut(plug_slots).union(bosses).union(corners).union(channels).cut(wire_holes)
+    tray = tray.cut(camera_hole(p)).cut(groove).cut(esp_cut).union(bosses).union(esp_add).union(channels).cut(wire_holes)
     plate = poly(g["plate"]).extrude(h["plate"]).translate((0, 0, z1))
     # the gasket groove: a band around the opening, on the plate's inner face, where it presses on the frame
     ow = cq.Wire.assembleEdges(poly(g["opening"]).val().Edges())
@@ -443,67 +443,103 @@ def camera_hole(p):
 
 
 def esp32_frame(p):
-    """Where the ESP32 sits: the PCB's top, and where along the trap its middle is."""
-    b, m = BOARD, ESP_MOUNT
-    return p["floor"] + WALL + m["tip_gap"] + b["pins_down"], m["at"]
+    """Where the ESP32 lies: y of its own origin (its CAD frame turned over, so a point at board height h is at
+    y0 - h) and where along the trap its middle is. Its x runs along the trap, its z across (as x here)."""
+    return p["floor"] + WALL + ESP_MOUNT["lift"], ESP_MOUNT["at"]
 
 
 def esp32_mount(p):
-    """The ESP32's four corner mounts on the drawer's floor (each a post, a tongue under the board and a side stop) and
-    the slots under its pin rows (returned to cut). Returns (mounts, slots)."""
+    """The drawer's side of the ESP32 mount: (added: ledges, side stops, posts; cut: the pocket under the board and the
+    ribbon's groove)."""
     b, m = BOARD, ESP_MOUNT
     top = p["floor"] + WALL
-    y_pcb, zc = esp32_frame(p)
-    y_under = y_pcb - b["pcb"][1]                             # the board's underside
-    box = lambda x0, x1, y0, y1, z0, z1: cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0).translate(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))   # noqa: E731
-    end = b["pcb"][0] / 2                                     # the board's ends, from its middle
+    y0, zc = esp32_frame(p)
+    face = y0 - 0.03                                          # the board's component side, facing down
+    back = y0 + b["spacer"][1]                                # its other side, facing up
+    box = lambda x0, x1, y_0, y_1, z0, z1: cq.Workplane("XY").box(x1 - x0, y_1 - y_0, z1 - z0).translate(((x0 + x1) / 2, (y_0 + y_1) / 2, (z0 + z1) / 2))   # noqa: E731
+    end = b["pcb"][0] / 2
     p0, p1 = end + m["post_gap"], end + m["post_gap"] + m["post_len"]
-    out, slots = None, None
+    add = None
     for sx in (-1, 1):
-        X = lambda x0, x1: (min(sx * x0, sx * x1), max(sx * x0, sx * x1))   # noqa: E731
+        X = lambda x0, x1, sx=sx: (min(sx * x0, sx * x1), max(sx * x0, sx * x1))   # noqa: E731
+        ledge = box(*X(*m["ledge"]), top, face, zc - end, zc + end)
+        ledge = ledge.cut(box(*X(*m["notch"]), face - b["stub"] - 0.1, face + 0.1, zc - end - 1, zc + end + 1))
+        part = ledge.union(box(*X(*m["stop"]), top, back + 0.5, zc - end, zc + end))
         for sz in (-1, 1):
-            Z = lambda z0, z1: (min(zc + sz * z0, zc + sz * z1), max(zc + sz * z0, zc + sz * z1))   # noqa: E731
-            # the post past the corner, full height to the board's top; inside it, kept below a USB-C plug's body
-            part = box(*X(*m["post"]), top, y_pcb, *Z(p0, p1))
-            part = part.union(box(*X(m["tongue"][0], m["post"][0] + 0.01), top, y_pcb - m["usb_room"], *Z(p0, p1)))
-            # the tongue under the board's corner, past the last pin's plug
-            part = part.union(box(*X(*m["tongue"]), top, y_under, *Z(end - m["tongue_under"], p0 + 0.01)))
-            # the side stop beside the board's long edge
-            part = part.union(box(*X(*m["stop"]), top, y_pcb, *Z(end - m["tongue_under"], p1)))
-            part = part.cut(hole_down(sx * sum(m["post"]) / 2, y_pcb, zc + sz * (p0 + p1) / 2, m["pilot"], m["pilot_depth"]))
-            out = part if out is None else out.union(part)
-        half = b["last_pin"] + m["plug"][0] / 2 + m["plug_room"]
-        slot = box(*X(*m["plug_slot"]), top - WALL - 1, top + 0.01, zc - half, zc + half)
-        slots = slot if slots is None else slots.union(slot)
-    return out, slots
+            Z = lambda z0, z1, sz=sz: (min(zc + sz * z0, zc + sz * z1), max(zc + sz * z0, zc + sz * z1))   # noqa: E731
+            post = box(*X(*m["post"]), top, back, *Z(p0, p1))
+            post = post.cut(hole_down(sx * sum(m["post"]) / 2, back, zc + sz * (p0 + p1) / 2, m["pilot"], m["pilot_depth"]))
+            part = part.union(post)
+        add = part if add is None else add.union(part)
+    # the pocket for the components (their lowest, the USB-C shells, `lift` below... less the floor's top), and the groove
+    # the ribbon runs in under the module, from where it dips below the floor's top to the socket
+    pw, pclear = m["pocket"]
+    p_bottom = y0 - b["lowest"] - pclear
+    cut = box(-pw, pw, p_bottom, top + 0.01, zc + b["module"][0] - 0.5, zc + b["usb"][1] + 0.5)
+    gw, gclear = m["groove"]
+    g_bottom = ribbon_dip_floor(p)
+    cut = cut.union(box(-gw, gw, g_bottom, top + 0.01, ribbon_dip_z(p), zc + b["socket"][1]))
+    return add, cut
+
+
+def ribbon_path(p):
+    """The ribbon's centre line (z, y): out of the camera cover's slot, down into its groove, under the board's module
+    and up into the socket, which faces the camera."""
+    b, c, m = BOARD, CAM_MOUNT, ESP_MOUNT
+    top, z = p["floor"] + WALL, p["cam_z"]
+    y0, zc = esp32_frame(p)
+    yr = top + c["height"] - 0.3                              # leaving the module's back
+    y_low = y0 - b["module"][3] - m["groove"][1] - 0.08       # under the module
+    y_sock = y0 - b["socket"][3] / 2                          # the socket's mouth
+    z_mod, z_sock = zc + b["module"][0], zc + b["socket"][0]
+    return [(z + 4, yr), (z + 8, yr), (z_mod - 1, y_low), (z_sock - 3.5, y_low), (z_sock - 0.5, y_sock), (z_sock + 2.0, y_sock)]
+
+
+def ribbon_dip_z(p):
+    """Where the ribbon goes below the floor's top, less a little: the groove starts there."""
+    (za, ya), (zb, yb) = ribbon_path(p)[1:3]
+    top = p["floor"] + WALL
+    return za + (zb - za) * (ya - top) / (ya - yb) - 2.0
+
+
+def ribbon_dip_floor(p):
+    """The groove's bottom, as a height: what's left of the floor under the ribbon is that less the floor's underside."""
+    y0, _ = esp32_frame(p)
+    return y0 - BOARD["module"][3] - ESP_MOUNT["groove"][1] - 0.15
 
 
 def dupont_plugs(p):
-    """A Dupont plug on every header pin, pushed up to the spacer, with a stub of wire below: the room they need."""
+    """A Dupont plug on every header pin, pushed down to the spacer, pointing up, with a stub of wire: the room they need."""
     b, m = BOARD, ESP_MOUNT
-    y_pcb, zc = esp32_frame(p)
-    y0 = y_pcb - b["spacer"][0]
+    y0, zc = esp32_frame(p)
+    ys = y0 + b["spacer"][0]                                  # the spacer's top
     w, length = m["plug"]
     out = None
     for sx in (-1, 1):
-        row = cq.Workplane("XY").box(w, length + m["wire"], 2 * b["last_pin"] + w).translate((sx * b["row"], y0 - (length + m["wire"]) / 2, zc))
+        row = cq.Workplane("XY").box(w, length, 2 * b["last_pin"] + w).translate((sx * b["row"], ys + length / 2, zc))
+        # the wires leave the plugs' tops at their middles, ~1.3 mm thick
+        row = row.union(cq.Workplane("XY").box(1.3, m["wire"], 2 * b["last_pin"] + 1.3).translate((sx * b["row"], ys + length + m["wire"] / 2, zc)))
         out = row if out is None else out.union(row)
     return out
 
 
 def esp32_clamps(p):
-    """Four tabs, one per corner: on its post, reaching tab_over onto the board's corner, past the last header pin."""
+    """Four tabs, one per corner: on its post, with a finger reaching back over the board's corner, inside the pin
+    row's spacer (which runs nearly to the board's end)."""
     b, m = BOARD, ESP_MOUNT
-    y_pcb, zc = esp32_frame(p)
-    x0, x1 = m["post"]
-    post_z0 = b["pcb"][0] / 2 + m["post_gap"]
+    y0, zc = esp32_frame(p)
+    back = y0 + b["spacer"][1]
+    end = b["pcb"][0] / 2
+    p0, p1 = end + m["post_gap"], end + m["post_gap"] + m["post_len"]
+    box = lambda x0, x1, y_0, y_1, z0, z1: cq.Workplane("XY").box(x1 - x0, y_1 - y_0, z1 - z0).translate(((x0 + x1) / 2, (y_0 + y_1) / 2, (z0 + z1) / 2))   # noqa: E731
     tabs = []
     for sx in (-1, 1):
+        X = lambda x0, x1, sx=sx: (min(sx * x0, sx * x1), max(sx * x0, sx * x1))   # noqa: E731
         for sz in (-1, 1):
-            za, zb = zc + sz * (b["pcb"][0] / 2 - m["tab_over"]), zc + sz * (post_z0 + m["post_len"])
-            pz = zc + sz * (post_z0 + m["post_len"] / 2)
-            t = cq.Workplane("XY").box(x1 - x0, m["tab"], abs(zb - za)).translate((sx * (x0 + x1) / 2, y_pcb + 0.05 + m["tab"] / 2, (za + zb) / 2))
-            t = t.cut(hole_down(sx * (x0 + x1) / 2, y_pcb + m["tab"] + 1, pz, m["screw"], m["tab"] + 2))
+            Z = lambda z0, z1, sz=sz: (min(zc + sz * z0, zc + sz * z1), max(zc + sz * z0, zc + sz * z1))   # noqa: E731
+            arm = box(*X(m["finger"][0], m["post"][1]), back, back + m["tab"], *Z(end + 0.1, p1))
+            finger = box(*X(*m["finger"]), back, back + m["tab"], *Z(end - m["finger_over"], end + 0.11))
+            t = arm.union(finger).cut(hole_down(sx * sum(m["post"]) / 2, back + m["tab"] + 1, zc + sz * (p0 + p1) / 2, m["screw"], m["tab"] + 2))
             tabs.append(t)
     return tabs
 
@@ -550,40 +586,37 @@ def contents(p):
     checks: name -> (solid, colour)."""
     b, c = BOARD, CAM_MOUNT
     top, z = p["floor"] + WALL, p["cam_z"]
-    y_pcb, zc = esp32_frame(p)
+    y0, zc = esp32_frame(p)
     box = lambda dx, dy, dz, x, y, zz: cq.Workplane("XY").box(dx, dy, dz).translate((x, y, zz))   # noqa: E731
     out = {}
     out["camera"] = (box(8, 3.2, 8, 0, top + 0.8 + 1.6, z).union(box(8, 0.8, 8, 0, top + 4 - 0.4, z)), (205, 208, 212))
     out["lens"] = (hole_down(0, top + 0.6, z, 2 * c["glass"], 0.6), (58, 42, 106))
-    board = box(b["pcb"][2], b["pcb"][1], b["pcb"][0], 0, y_pcb - b["pcb"][1] / 2, zc)   # board x runs along the trap
+    # the board turned over: a point at board height h is at y0 - h
+    hb = lambda dx, h0, h1, dz, x, zz: box(dx, abs(h1 - h0), dz, x, y0 - (h0 + h1) / 2, zz)   # noqa: E731
+    board = hb(b["pcb"][2], -b["spacer"][1], 0.03, b["pcb"][0], 0, zc)
     m0, m1, mw, mh = b["module"]
     board_parts = dict(
         esp32_pcb=(board, (24, 74, 52)),
-        esp32_module=(box(mw, mh, m1 - m0, 0, y_pcb + mh / 2, zc + (m0 + m1) / 2), (190, 192, 196)),
-        esp32_socket=(box(b["socket"][2], b["socket"][3], b["socket"][1] - b["socket"][0], 0, y_pcb + b["socket"][3] / 2, zc + (b["socket"][0] + b["socket"][1]) / 2), (30, 30, 30)),
+        esp32_module=(hb(mw, 0.03, mh, m1 - m0, 0, zc + (m0 + m1) / 2), (190, 192, 196)),
+        esp32_socket=(hb(b["socket"][2], 0.03, b["socket"][3], b["socket"][1] - b["socket"][0], 0, zc + (b["socket"][0] + b["socket"][1]) / 2), (30, 30, 30)),
     )
     u0, u1, uh = b["usb"]
     za, zb2, zc2, zd = b["usb_z"]
-    board_parts["esp32_usb"] = (box(zb2 - za, uh + 1, u1 - u0, (za + zb2) / 2, y_pcb + uh / 2 - 0.5, zc + (u0 + u1) / 2)
-                                .union(box(zd - zc2, uh + 1, u1 - u0, (zc2 + zd) / 2, y_pcb + uh / 2 - 0.5, zc + (u0 + u1) / 2)), (225, 225, 228))
-    sp_lo, sp_hi = b["spacer"]
-    spacers = None
-    pins = None
+    board_parts["esp32_usb"] = (hb(zb2 - za, -1.0, uh, u1 - u0, (za + zb2) / 2, zc + (u0 + u1) / 2)
+                                .union(hb(zd - zc2, -1.0, uh, u1 - u0, (zc2 + zd) / 2, zc + (u0 + u1) / 2)), (225, 225, 228))
+    sp_far, sp_near = b["spacer"]                             # 1.51 to 4.05 mm below the board in its frame: above it here
+    spacers, pins = None, None
     for sx in (-1, 1):
-        sp = box(2.54, sp_lo - sp_hi, 2 * b["last_pin"] + 2.54, sx * b["row"], y_pcb - (sp_lo + sp_hi) / 2, zc)
+        sp = hb(2.54, -sp_near, -sp_far, 2 * b["last_pin"] + 2.54, sx * b["row"], zc)
         spacers = sp if spacers is None else spacers.union(sp)
         for i in range(20):
             pz = zc - b["last_pin"] + i * 2.54
-            pin = box(b["pin"], b["pins_down"] + 0.5, b["pin"], sx * b["row"], y_pcb - b["pins_down"] / 2 + 0.25, pz)
+            pin = hb(b["pin"], b["stub"], -b["pins_down"], b["pin"], sx * b["row"], pz)
             pins = pin if pins is None else pins.union(pin)
     board_parts["esp32_headers"] = (spacers, (20, 20, 20))
     board_parts["esp32_pins"] = (pins, (231, 200, 99))
     out.update(board_parts)
-    # the ribbon: out of the camera's back toward +z, up and over the board's antenna end, down into the socket
-    yr = top + c["height"] - 0.3
-    y_over = y_pcb + b["module"][3] + 1.2
-    z_sock = zc + b["socket"][0] + 2.0
-    path = [(z + 4, yr), (z + 9, yr), (z + 15, y_over), (z_sock - 6, y_over), (z_sock - 1.5, y_pcb + b["socket"][3] - 0.6), (z_sock + 1.5, y_pcb + b["socket"][3] - 0.6)]
+    path = ribbon_path(p)
     length = sum(math.dist(a, q) for a, q in zip(path, path[1:]))
     rib = None
     for (za_, ya), (zb_, yb) in zip(path, path[1:]):
@@ -645,22 +678,28 @@ def main():
         mounts = parts["drawer"].union(camera_cover(p, ribs=False).translate((0, CAM_MOUNT["squeeze"], 0))).union(parts["drawer_esp32_clamps"])
         clash = sum(solid(mounts).intersect(solid(h)).Volume() for h in held)
         p["checks"]["camera and ESP32 sit in their mounts without overlapping them"] = clash < 0.5
-        moving = [parts["drawer"].union(parts["drawer_camera_cover"]).union(parts["drawer_esp32_clamps"])] + [v[0] for v in inside.values()]
-        worst = 0.0
-        for dz in (0, 20, 60, 100, 150, 200, 300):
-            worst = max(worst, sum(solid(body).intersect(solid(m.translate((0, 0, dz)))).Volume() for m in moving))
-        p["checks"]["drawer slides out with everything on it"] = worst < 1.0
-        # the LED strips' Dupont plugs, one on every header pin: clear of the drawer, its mounts and the cap
+        # the LED strips' Dupont plugs, one on every header pin, pointing up: clear of the drawer, its mounts and the cap
         plugs = dupont_plugs(p)
         plug_clash = sum(solid(plugs).intersect(solid(w)).Volume() for w in (mounts, body))
         p["checks"]["a Dupont plug fits on every pin"] = plug_clash < 0.5
         inside["dupont_plugs"] = (plugs, (60, 60, 66))
-        y_pcb, zc = esp32_frame(p)
-        p["mounts"] = dict(camera=CAM_MOUNT, esp32=ESP_MOUNT, pcb_top=round(y_pcb, 2), esp32_middle_z=zc,
+        # and the drawer slides out with all of it on, plugs included
+        moving = [parts["drawer"].union(parts["drawer_camera_cover"]).union(parts["drawer_esp32_clamps"])] + [v[0] for v in inside.values()]
+        worst = 0.0
+        for dz in (0, 20, 60, 100, 150, 200, 300):
+            worst = max(worst, sum(solid(body).intersect(solid(m.translate((0, 0, dz)))).Volume() for m in moving))
+        p["checks"]["drawer slides out with everything on it, a plug on every pin"] = worst < 1.0
+        y0, zc = esp32_frame(p)
+        plug_top = y0 + BOARD["spacer"][0] + ESP_MOUNT["plug"][1]   # the plug's body; its wire leaves from the middle
+        plug_x = BOARD["row"] + ESP_MOUNT["plug"][0] / 2
+        p["mounts"] = dict(camera=CAM_MOUNT, esp32=ESP_MOUNT, board_y0=round(y0, 2), esp32_middle_z=zc, flipped=True,
                            esp32_z=[round(zc + BOARD["module"][0], 1), round(zc + BOARD["usb"][1], 1)],
                            leds=dict(LED, x_mid=round(led_geometry(p)["mid"], 2), z=[round(v, 1) for v in led_geometry(p)["z"]], face_y=round(p["floor"] - LED["thick"], 2)),
                            ribbon_path=p.pop("ribbon_path_mm"), ribbon_flex=67.0, clash_mm3=round(clash, 2), slide_overlap_mm3=round(worst, 2),
-                           plug_clash_mm3=round(plug_clash, 2), plugs_below_floor=round(p["floor"] - (y_pcb - BOARD["spacer"][0] - ESP_MOUNT["plug"][1]), 1))
+                           plug_clash_mm3=round(plug_clash, 2), plug_top=round(plug_top, 2),
+                           plug_clear_of_frame=round(x_in(plug_top) - HATCH["frame"] - plug_x, 2),
+                           floor_left_under_board=round(y0 - BOARD["lowest"] - ESP_MOUNT["pocket"][1] - p["floor"], 2),
+                           floor_left_under_ribbon=round(ribbon_dip_floor(p) - p["floor"], 2))
         p["checks"]["ribbon reaches the socket"] = p["mounts"]["ribbon_path"] <= 67.0
     if "drawer_esp32_clamps" in parts:
         one = esp32_clamps(p)[0]

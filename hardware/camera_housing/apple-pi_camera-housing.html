@@ -403,7 +403,7 @@ if (window.API_LEDSTRIP?.seg && P.mounts?.leds) await swapIn(window.API_LEDSTRIP
 });
 if (window.API_TRAPCAM?.board && P.mounts) await swapIn(window.API_TRAPCAM.board, 'esp32', (group, s) => {
   // Freenove's frame: x along the board (USB-C toward +x), y up with the board's top at 0.03, z across; here x runs
-  // along the trap (+z, USB-C toward the hatch), turned a quarter turn about the vertical
+  // along the trap (+z, USB-C toward the hatch) and the board lies upside down, pins up: (x, y, z) -> (z, y0 - y, zc + x)
   s.traverse((o) => {
     if (!o.isMesh) return;
     const [part, hex] = o.name.split('|');
@@ -411,8 +411,8 @@ if (window.API_TRAPCAM?.board && P.mounts) await swapIn(window.API_TRAPCAM.board
     m.applyMatrix4(o.matrixWorld); m.castShadow = m.receiveShadow = true;
     group.add(m);
   });
-  group.rotation.y = -Math.PI / 2;
-  group.position.set(0, P.mounts.pcb_top - 0.03, P.mounts.esp32_middle_z);
+  group.matrixAutoUpdate = false;
+  group.matrix.set(0, 0, 1, 0, 0, -1, 0, P.mounts.board_y0, 1, 0, 0, P.mounts.esp32_middle_z, 0, 0, 0, 1);
   return group.children.length > 0;
 });
 const cone = new THREE.Group();
@@ -475,9 +475,9 @@ $('#design tbody').innerHTML = [
   ['Hanger', `a solid eye on the ridge, mid-length: ${P.hanger.thick} mm thick, ${P.hanger.base} mm long at the ridge, Ø${P.hanger.hole} hole across the trap, top at ${P.hanger.top_y}; the apex is solid ${P.hanger.spine} mm down the full length to spread the pull into both walls`],
   ['Inside', `${P.inside_width} × ${P.inside_height} at the floor, apex ${P.apex_angle}°`],
   ['Camera mount', P.mounts ? `lens down, its face on the drawer's floor so the lens is at ${P.lens}, looking through a countersunk hole (Ø${(2 * (P.mounts.camera.glass + P.mounts.camera.aperture)).toFixed(1)} at the top, sides ${P.mounts.camera.cone}° off vertical, outside the 120° view). Over it a cover, after the OV5640 FPC module cover: a sleeve that hugs the module (crush ribs on three walls), keyed ${P.mounts.camera.key} mm into a groove in the floor; a plate that presses ${P.mounts.camera.squeeze} mm on its back; a slot for the ribbon; and round lobes with two M2 screws into bosses on the floor` : 'none'],
-  ['ESP32 mount', P.mounts ? `held by its corners only, so every header pin is free for the LED strips' Dupont plugs: under each corner, past the last pin, a tongue it rests on; beside it a post and a side stop; on top a clamp tab, M2-screwed into the post. Under each pin row a slot through the floor lets the plugs (${P.mounts.esp32.plug[1]} mm) drop through, ${P.mounts.plugs_below_floor} mm below it, their wires on down into the trap (unplug them before sliding the drawer out). USB-C toward the hatch, the camera socket toward the camera; board from ${P.mounts.esp32_z[0]} to ${P.mounts.esp32_z[1]} along, its top at ${P.mounts.pcb_top}` : `${P.fit.join(' × ')} mm on its pins`],
+  ['ESP32 mount', P.mounts ? `upside down, components down and header pins up into the cap, so every pin is free for a Dupont plug and nothing goes through the floor: on two ledges under its long edges (notched for the pins' stubs), components in a ${P.mounts.esp32.pocket[0] * 2} mm-wide pocket in the floor (${P.mounts.floor_left_under_board} mm of floor left), side stops along its edges, a post past each corner and a clamp tab on it, M2-screwed, over the corner. With a plug on every pin the drawer still slides out: the plugs' bodies clear the hatch's frame by ${P.mounts.plug_clear_of_frame} mm (bend the wires toward the hatch end). USB-C faces the hatch but sits below the floor's top: update over the air, or unscrew the tabs` : 'none'],
   ['LED strips', P.mounts?.leds ? `two WS2812B strips (${P.mounts.leds.count} LEDs, ${(P.mounts.leds.count * P.mounts.leds.pitch).toFixed(0)} mm each) under the drawer's floor, ${P.mounts.leds.x_mid} mm either side of the lens, facing the card from ${P.mounts.leds.face_y} mm; in channels with lips under their edges; the wires go up through a Ø${P.mounts.leds.wire_hole} hole by the hatch (seal it); notches in the sill let them slide out with the drawer` : ''],
-  ['Ribbon', P.mounts ? `out of the camera's back, up over the board's antenna end and down into the socket: ${P.mounts.ribbon_path} mm of the ${P.mounts.ribbon_flex} mm flex` : ''],
+  ['Ribbon', P.mounts ? `out of the camera cover's slot, down into a groove under the board's module (${P.mounts.floor_left_under_ribbon} mm of floor left under it) and up into the socket, which faces the camera: ${P.mounts.ribbon_path} mm of the ${P.mounts.ribbon_flex} mm flex` : ''],
   ['Camera sees', `${P.seen_across} × ${P.seen_along}: ${P.margin_across} mm past the card's long edges, ${P.margin_along} past its ends`],
   ['Sightline', `clears the clips' inner legs by ${P.sight_room} mm`],
   ['Drip edges', `a lip along each side just above the clips, ${P.drip.length} mm long, ${P.drip.droop}° down, with a ${P.drip.kick} mm downturn: drops land ${P.drip.lands_down_slope} mm down the slope, below the bolts (18)`],

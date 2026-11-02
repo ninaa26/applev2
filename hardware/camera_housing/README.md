@@ -39,18 +39,21 @@ The camera and the ESP32 are mounted on the drawer:
   bite 0.15 mm, and keys 0.6 mm into a groove in the floor. Its plate presses 0.2 mm on the module's back. The ribbon
   leaves under the plate through a slot in the +z wall. Two lobes take M2 × 6 self-tapping screws into bosses on the
   floor. So the camera can't slide, turn or lift. Print the cover plate-down.
-- ESP32 (the Freenove ESP32-S3 WROOM CAM, its dimensions from Freenove's STEP on the trap-camera branch): it is held
-  by its corners only, so every header pin is free for the two LED strips' Dupont jumper plugs. Under each corner,
-  past the last pin, it rests on a tongue; beside the corner a post and a side stop keep it from sliding either way;
-  on top a clamp tab (`esp32_clamp.stl`, print 4) with an M2 screw into the post keeps it from lifting. Under each
-  pin row a slot through the drawer's floor lets the plugs (14 mm long, so they reach 1.4 mm below the floor) and
-  their wires drop through into the trap, where the LED strips go. Unplug them before sliding the drawer out: the
-  hatch's sill is in the way. The build checks that a plug fits on every one of the 40 pins. USB-C faces the hatch,
-  so the board can be plugged in with the drawer out; the posts leave 10.6 mm for a USB-C plug's body. The camera
-  socket faces the camera. Hold the board's edge when pushing plugs on, as it's held at the corners.
-- Ribbon: from the camera's back, it runs up over the board's antenna end and down into the socket, a 66 mm path for
-  the 67 mm flex. It is tight, and the flex length is from the listing, so check it on the real parts before printing;
-  `ESP_MOUNT["at"]` moves the board along the trap.
+- ESP32 (the Freenove ESP32-S3 WROOM CAM, its dimensions from Freenove's STEP on the trap-camera branch): it lies
+  upside down, components down and header pins up into the cap, so every pin is free for the LED strips' Dupont
+  jumper plugs and nothing goes through the drawer's floor (the space above it stays sealed). It rests on two ledges
+  under its long edges, notched for the pins' stubs, with its components in a shallow pocket in the floor (0.9 mm of
+  floor left under them). Side stops along its edges and a post past each corner keep it from sliding; a clamp tab
+  (`esp32_clamp.stl`, print 4) on each post, with an M2 screw, reaches back over the board's corner, inside the pin
+  row's spacer, so it can't lift. With a plug on every one of the 40 pins the drawer still slides out: the build
+  checks it. It is tight, though: the plugs' bodies clear the hatch's frame by 0.18 mm. Bend their wires toward the
+  hatch end (they go down to the strips through the floor holes by the hatch), and use only the pins you need. The USB-C
+  ports face the hatch but sit below the floor's top, so a cable can't go in: update the firmware over the air, or
+  unscrew the four tabs and lift the board out. Hold the board when pushing plugs on.
+- Ribbon: the camera socket now faces down, toward the camera, so the ribbon runs low: out of the camera cover's slot,
+  down into a groove in the floor under the board's module (0.5 mm of floor left under it) and up into the socket. A
+  63 mm path for the 67 mm flex (from the listing; check it on the real parts). `ESP_MOUNT["at"]` moves the board
+  along the trap.
 
 - LED strips: two lines of the WS2812B strip from [../led_strip](../led_strip) (5 V, waterproof, 60/m, 11.96 mm wide,
   2.7 mm with its silicone), 14 LEDs (233 mm) each, under the drawer's floor, 13.3 mm either side of the lens, LEDs
