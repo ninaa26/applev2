@@ -92,7 +92,7 @@ HATCH = dict(frame=3.0, top_bar=11.0, hood=8.0, plate=3.0, slide=0.4, groove=(2.
 # The drawer runs in a channel along each side, from the frame to the far end wall: below, the rail it rests on; at the
 # side a face `clear` outside its edge, so it can't shift across; above, a lip `clear` over it reaching `lip` in, so
 # it can't lift. The lip's front end is chamfered over `lead` so the drawer finds its way in.
-RAIL = dict(clear=0.3, lip=1.5, lip_t=1.2, lead=4.0)
+RAIL = dict(clear=0.3, lip=1.5, lip_t=2.0, lead=4.0)
 ROOM = 3.0                     # wiggle room around what goes inside
 # The mounts on the drawer. The camera (OV5640 module, 8 x 8 x 4, its ribbon leaving one side in the plane of its
 # back) sits lens down with its face on the floor's top, so the lens is at the floor's top, looking down through a
