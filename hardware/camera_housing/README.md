@@ -21,8 +21,8 @@ The floor is a drawer: it slides out of the cap's +z end with the camera and the
 closes on a 3 mm frame 18 mm in from the end, pressing a soft gasket cord (TPU or foam, in a 2 × 1.2 mm U-shaped
 groove on the plate) against it, held by three M3 screws into heat-set inserts, all outside the gasket's loop so
 their holes can't let water past it: one in an 11 mm bar of frame under the ridge, and one in each bottom corner of
-the triangle. Below the floor the end plate carries on down 8 mm as a skirt, wall to wall, filling the end of the
-space under the drawer (the sill's gaps for the LED channels included); each corner screw goes through it, 5 mm below
+the triangle. Below the floor the end plate carries on down 8 mm as a skirt, wall to wall, closing the end of the
+space under the drawer (the cap leaves that end open between its rails); each corner screw goes through it, 5 mm below
 the floor, into an insert in a triangular gusset on the rail's inner face (one straight slope from the floor's
 underside, clear of the LED channel, down to the clip's inner leg), with at least 1.6 mm of plastic all round the
 insert along its 8 mm. The
@@ -31,9 +31,10 @@ clamps, to 158.4 mm, then a column for the
 ESP32, then the walls' slope up to the top bar. (Until 2026-11-01 there were two more screws in the frame's bottom
 corners, with ribs running the cap's length; the LED ends need that room.) The
 end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 12 mm past the
-plate as a hood, and the sill under the opening slopes down and out so water can't stand against the plate. To pull
-the drawer out there is a tab on the plate to pinch, 32 mm wide and 8 thick, rounded all over, standing 10 mm out
-(inside the hood), with a shallow dimple top and bottom for the thumb and a finger. The
+plate as a hood; water running down the plate drips off the skirt's bottom edge. To pull the drawer out there is a
+tab on the plate to pinch, 32 mm wide and 8 thick, rounded all over, standing 10 mm out (inside the hood), with a
+shallow dimple top and bottom for the thumb and a finger. It is printed on its own and glued on (two Ø2.5 mm pegs
+into blind holes in the plate), so the drawer can stand flat on its plate to print. The
 drawer rides on the solid rails beside the clips; the seam between them faces down, inside the trap, out of the
 rain. Along each side, from the frame to the far end wall, it runs in a channel: the rail below, a face 0.3 mm
 outside its edge so it can't shift across, and a lip 2 mm thick, 0.3 mm over it, reaching 1.5 mm in, so it can't lift; the lip's
@@ -87,7 +88,7 @@ The camera and the ESP32 are mounted on the drawer:
   tightening the screw flexes the bar down onto both. That LED faces up into the cap: keep it off (LED 0 of each
   strip). To fit the strips: thread each input end up through its cutout from underneath and lay it on its pedestal,
   put the bar on and tighten the screw, then press the rest of each strip into its channel toward the hatch. Seal round the strip in the cutout with silicone, as it opens the sealed
-  space above the floor. They ride out with the drawer: the sill has notches to let the channels through. The wires
+  space above the floor. They ride out with the drawer, under the open end of the cap below the floor. The wires
   run along the floor to the ESP32's pins. A ray trace of the camera's whole frame (2026-11-01) hits none of it.
   The glossy glue will show each strip as a bright stripe about 4–10 mm either side of the middle; any position high
   enough for short shadows does that. Diffuse the strips (a frosted cover), set the exposure so the stripe doesn't
@@ -150,7 +151,7 @@ calculator shows other values.
   `--margin`, or `--apex-angle` and `--lens` for a separate cap; it stops if the contents, sightline, view or drawer
   don't fit) writes the cap (`housing.step`, `housing.stl`), the drawer (`drawer.step`, `drawer.stl`), `housing.glb`
   (both, with stand-ins for the camera, ribbon, ESP32 and LED strips), the camera's cover and the ESP32's and LED strips' clamps (`camera_cover.step/.stl`, `led_clamp.step/.stl`,
-  `esp32_clamp.step/.stl`), the radio's bar (`radio_clamp.step/.stl`) and `housing.json` (the numbers). The radio,
+  `esp32_clamp.step/.stl`), the radio's bar (`radio_clamp.step/.stl`), the pull tab (`pull_tab.step/.stl`) and `housing.json` (the numbers); `tools/print_check.py` checks the STLs for printing (`print_check.json`). The radio,
   antenna, bulkhead and pigtail go in `housing.glb` too (`content_radio_*` ride on the drawer; `fixed_*` are the cap's).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator; its
@@ -178,7 +179,8 @@ calculator shows other values.
 Rerun on 2026-11-02 with the radio and antenna added: the 3D strength model on a fresh test slice (the middle 60 mm of
 today's cap: the eye, the spine, both clips with one bolt hole each, and the drawer's channels), the hand checks with
 the radio (3 g) and the antenna and bulkhead (16 g) in the steady load (9.4 N) and a new check of the antenna's boss,
-and the rain test with the whip, bulkhead and boss on the ridge. Its trap is still the simple one (flat panels, floor
+and the rain test with the whip, bulkhead and boss on the ridge. Rerun again the same day after the print fixes (teardrop eye and antenna boss, the
+under-floor sill removed): the margins barely moved. Its trap is still the simple one (flat panels, floor
 and card, no lips), not the trap camera's model the page now shows.
 
 The first rain run with the antenna found a leak: 19 of 500 drops ran down the SMA thread inside the washer, through
@@ -214,8 +216,8 @@ Results:
 | Antenna boss, bending (whip in a 30 m/s gust: 0.65 N) | steady | 0.18 MPa | 5 MPa for no creep | 28× |
 | Antenna boss, bending (10 N on the whip's tip) | peak | 5.8 MPa | PETG ~45 MPa | 7.8× |
 | Antenna boss's plate, shear from the washer prying (10 N on the tip) | peak | 8.8 MPa | ~22.5 MPa | 2.6×: the weakest link |
-| Rain into the sealed space | 311,919 rays | none | | |
-| Run-off from the cap and the whip | 500 drops | all 500 drip off outside the trap, none on the card or camera; 119 reach the bulkhead, 72 of them stopped by the O-ring | | |
+| Rain into the sealed space | 311,860 rays | none | | |
+| Run-off from the cap and the whip | 469 drops | all 469 drip off outside the trap, none on the card or camera; 124 reach the bulkhead, 101 of them stopped by the O-ring | | |
 | Roof run-off over a bolt head | 500 drops | none: the drip edges shed it below the bolts | | |
 | Rain blown straight onto the clips, below the drip edges | 500 drops | 12 run over a bolt head | | sealing washers |
 
@@ -226,20 +228,29 @@ out, and its run-off goes down the outside of the panels. Before the drip edges,
 run-off crossed a bolt head; with them, none do. Only rain blown straight onto the clips below the drip edges still
 reaches the bolts (12 of 248 drops), and water there can get into the gap between a clip and its panel: use sealing
 (rubber-backed) washers under the bolt heads, or a dab of silicone. Rain still reaches the card through the trap's
-open ends (18,631 rays in the model), as on any delta trap. The material values are datasheet figures and the masses estimates, so these are not a substitute
+open ends (19,295 rays in the model), as on any delta trap. The material values are datasheet figures and the masses estimates, so these are not a substitute
 for the real tests below.
 
-## Printing (checked 2026-11-01)
+## Printing (checked 2026-11-02)
 
-Every part is one closed solid, and no wall or floor that matters is thinner than 0.8 mm. The only thin readings left
-are edges that come to a point (the clip legs' tips, the ridge, the LED sleeves' tips, the camera hole's rim), which
-print fine. Every screw and insert hole is there and open, with this much plastic round it:
+`.venv/bin/python tools/print_check.py` (writes `print_check.json`) checks every printed part's STL in the orientation
+the table below gives it. It checks three things:
+- that the part is one closed solid;
+- wall thickness, by casting a ray straight in from points all over the surface;
+- overhangs: anything facing down more than 45° that reaches more than 2.5 mm from where it's held up, or bridges
+  more than 10 mm, needs supports.
+
+As of 2026-11-02 no part needs supports. Every part is one closed solid, and no wall or floor that matters is thinner
+than 0.8 mm. The only thin readings left are edges that come to a point (the clip legs' tips, the ridge, the steps'
+edges, the LED sleeves' tips), the camera hole's countersink running down to its 0.4 mm land, and the LED pedestals'
+0.5 mm curbs, all of which print fine. Every screw and insert hole is there and open, with this much plastic round it:
 
 | Hole | Size | Plastic round it |
 |---|---|---|
-| Cap: top hatch insert | M3 heat-set, Ø4.0 × 8 deep | 2.4 mm |
+| Cap: top hatch insert | M3 heat-set, Ø4.0 × 7 deep, in the frame's steps, 3.6 mm under the ridge's solid | 1.4 mm (to the steps' slope at its bottom) |
 | Cap: the two corner hatch inserts | M3 heat-set, Ø4.0 × 8 deep, in triangular gussets | 1.6 mm |
 | Drawer's end plate: the three hatch screws | Ø3.4 clearance | 1.2 mm |
+| Drawer's end plate: the pull tab's two pegs | Ø2.7 × 1.6 deep, blind (outside face) | 1.4 mm of plate left |
 | Drawer: LED clamp insert | M3 heat-set, Ø4.0 × 6 deep | 2.1 mm |
 | Drawer: camera cover's two bosses | M2 pilot, Ø1.6 × 3 deep | 1.9 mm |
 | Drawer: the ESP32's four posts | M2 pilot, Ø1.6 × 5 deep (0.8 mm of floor left under) | 1.3 mm |
@@ -247,7 +258,7 @@ print fine. Every screw and insert hole is there and open, with this much plasti
 | LED clamp bar | Ø3.4 clearance | 2.4 mm |
 | Drawer: the radio bar's two bosses | M2 pilot, Ø1.6 (0.8 mm of floor left under) | 2.0 mm |
 | Radio bar | Ø2.4 clearance | 1.6 mm |
-| Cap: the antenna's boss | Ø6.6 through a 2 mm plate, Ø10.5 bore below, 45° countersink to Ø9.2 on top for the O-ring | 2.75 mm round the bore |
+| Cap: the antenna's boss | Ø6.6 through a 2 mm plate, Ø10.5 bore below (pointed toward +z to print), 45° countersink to Ø9.2 on top for the O-ring | 2.75 mm round the bore, 2.0 at its point |
 | Clips: bolt holes, 5 a side | Ø3.4, through both legs and the drilled panel | |
 
 To make that so, on 2026-11-01: the drawer's floor is thickened by 1 mm underneath where the ribbon's groove runs (it
@@ -258,10 +269,33 @@ curbs are 0.8 mm; the ESP32's column through the hatch is 0.4 mm narrower; and t
 slivers where it nears the plate's edge (along the sloped sides it runs out to the edge as a step, and the cap's wall,
 0.4 mm off the plate, keeps the cord in).
 
+On 2026-11-02, so that nothing needs supports:
+- **Cap's hatch end.** The cap prints standing on its closed end, which put the hatch end's inside faces 260 mm up as
+  ceilings: the frame's back (550 mm² under the sill, 310 mm² round the top bar) and the top screw's boss hanging off
+  it.
+  - The frame is now backed by 0.4 mm steps, each 0.4 mm further from the opening than the one above, out to the walls
+    (45°). The top insert sits in them, 1.9 mm higher than before and 7 mm deep instead of 8.
+  - The sill under the floor is gone, along with its notches for the LED channels and the keel. It couldn't be
+    stepped: between the LED channels it hangs over open space. The end wall's strip between the clips' inner legs is
+    gone too. The plate's skirt closes that end, and its corner screws tie the plate to both rails.
+- **Antenna boss.** It sticks out sideways as the cap prints, so its round side toward the closed end now comes to a
+  45° point, and its bore has 45° sides up to a flat 2 mm short of the boss's outside.
+- **Eye.** The round top comes to a 45° point toward the closed end. The hole is pointed toward the open end; the
+  hook bears on the hole's top, which stays round.
+- **Pull tab.** The rounded tab left the 264 mm drawer standing on a 2 mm strip of the tab, with 1,743 mm² of plate
+  overhanging 10 mm up. It is now a separate print, glued on with two pegs.
+- **Drawer mounts.** The drawer prints standing on its plate (+z down), so every post, boss, stop and pedestal stood
+  out sideways from the floor. Under each one's +z face there is now a ramp of 0.4 mm steps down to the floor.
+  The ramps are kept off everything that sits in or on the mounts (the boards, plugs, cover, tabs and bars).
+  - The ramps cover the radio's bosses and end stops (they reached 4–6 mm), the ESP32's posts (3.8), the camera's
+    bosses (3.3), and the LED pedestals and block (7.7).
+  - Under the ESP32's and the radio's ends they stop at the board's underside, leaving a step under 2.5 mm.
+
 | Part | File | Print it | Supports | Size on the bed × height |
 |---|---|---|---|---|
-| Cap | `housing.stl` | standing on its closed far end | tree supports, ~1,400 mm² (drip edges, the eye's hole, the clips' lead-ins), plus a little under the antenna boss's lower side (not re-measured since it was added) | 104 × 126, 278 mm tall |
-| Drawer | `drawer.stl` | standing on its end plate's outer face | tree supports under the plate round the pull tab (10 mm high) | 64 × 56, 272 mm tall |
+| Cap | `housing.stl` | standing on its closed far end | none | 104 × 126, 278 mm tall |
+| Drawer | `drawer.stl` | standing on its end plate's outer face (use a brim: the floor is a 2 mm wall that tall) | none | 64 × 56, 264 mm tall |
+| Pull tab | `pull_tab.stl` | on its side, one dimple down | none (the dimple bridges) | 32 × 11 × 8 |
 | Camera cover | `camera_cover.stl` | plate side down | none (the ribbon slot bridges 7.6 mm) | 25 × 12 × 6 |
 | ESP32 clamp tab | `esp32_clamp.stl`, print 4 (they are flat, so a tab turned over fits the other side) | flat | none | 6 × 6 × 2 |
 | LED clamp bar | `led_clamp.stl` | flat | none | 37 × 8 × 2.5 |
@@ -283,10 +317,11 @@ Hardware:
   with its u.FL-to-SMA pigtail, and a 6 mm ID × 1.5 mm nitrile O-ring for the bulkhead.
 - 10 M3 bolts (about M3 × 12) with nuts and sealing washers for the clips.
 - A 2 mm gasket cord (TPU or closed-cell foam) for the hatch's groove; silicone for the LED cutouts.
+- Glue for the pull tab's pegs (epoxy, or cyanoacrylate with a PETG primer).
 
 ## Real tests before it goes on a trap
 
-1. Pull test: print `housing_test_slice.stl` (60 mm, 81 g) standing on one end, in the real material. Push two
+1. Pull test: print `housing_test_slice.stl` (60 mm, 82 g) standing on one end, in the real material. Push two
    60 mm strips of the trap's plastic into the clips, drill and bolt one M3 each side, hang the slice by the eye and
    hang a bucket from the strips. Add water to 5 kg for a minute (the 50 N peak), then leave 1 kg on it for a week
    and measure whether the strips have slipped or the eye stretched (creep). Then the same without the bolts, to see

@@ -9,10 +9,10 @@
   "screws": 5.0,
   "radio": 3.0,
   "antenna": 16.0,
-  "cap": 366,
-  "drawer_and_clamps": 52
+  "cap": 359,
+  "drawer_and_clamps": 51
  },
- "steady_N": 9.4,
+ "steady_N": 9.3,
  "peak_N": 50.0,
  "checks": {
   "eye, steady": {
@@ -26,8 +26,8 @@
    "top_moves_mm": 0.0069
   },
   "cap bending along the trap (across layers), steady": {
-   "moment_Nmm": 327,
-   "max_MPa": 0.03,
+   "moment_Nmm": 324,
+   "max_MPa": 0.029,
    "allowed_MPa": 5.0
   },
   "cap bending along the trap (across layers), peak": {
@@ -36,9 +36,9 @@
    "allowed_MPa": 20.0
   },
   "clips and sheet, steady": {
-   "per_side_N": 5.3,
+   "per_side_N": 5.2,
    "wall_MPa": 0.009,
-   "per_bolt_N": 1.1,
+   "per_bolt_N": 1.0,
    "leg_bearing_MPa": 0.07,
    "sheet_bearing_MPa": 0.7,
    "sheet_tear_out_MPa": 0.06,

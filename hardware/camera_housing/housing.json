@@ -89,7 +89,6 @@
    2.0,
    1.2
   ],
-  "sill_drop": 3.0,
   "boss": 4.5,
   "insert": 4.0,
   "screw": 3.4,
@@ -114,12 +113,21 @@
    0.75,
    4.2
   ],
+  "top_screw": 3.6,
+  "top_insert": 7.0,
+  "step": 0.4,
+  "peg": [
+   2.5,
+   1.4,
+   0.2,
+   10.0
+  ],
   "opening_half_at_esp32_top": 15.1,
   "esp32_half": 14.1,
   "screws": [
    [
     0.0,
-    188.6
+    190.5
    ],
    [
     -26.4,
@@ -328,7 +336,7 @@
   ],
   "bar_y": 153.07,
   "plug_top": 167.9,
-  "model": "boxes (vendor/SX1262LoRaNode.STEP missing)"
+  "model": "vendor/SX1262LoRaNode.STEP"
  },
  "antenna": {
   "at": 93.0,
