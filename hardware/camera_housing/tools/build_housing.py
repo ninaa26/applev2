@@ -111,21 +111,22 @@ BOARD = dict(pcb=(51.26, 1.54, 28.2), pins_down=14.21, spacer=(4.05, 1.51), row=
 ESP_MOUNT = dict(at=64.0, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14.3), notch=(12.2, 13.2), stop=(14.3, 15.2),
                  post=(11.6, 15.2), post_len=5.0, post_gap=0.4, finger=(9.6, 11.3), finger_over=1.0,
                  groove=(3.9, 0.5), plug=(2.54, 14.0), wire=2.0, tab=2.0, pilot=1.6, screw=2.4, pilot_depth=6.0)
-# The LED strips (hardware/led_strip: WS2812B, 5 V, waterproof, 60/m, 11.96 mm wide; its silicone a dome 3/8 in wide
-# down the middle, 1/8 in (3.18 mm) at its apex from the strip's back, measured 2026-11-01, with a thin flat margin
-# either side, `edge` thick with the PCB): two
-# lines under the drawer's floor, one either side of the camera, as close in as the clips' inner legs allow, facing
-# down. Light from beside the camera keeps the moths' shadows short and under them (the bench test of 2026-10-06), and
+# The LED strips (hardware/led_strip: WS2812B, 5 V, waterproof, 60/m; its size, from ../led_strip/led_strip.json, is
+# measured: 9.5 mm wide, the silicone one dome from edge to edge, 1/8 in at its apex from the strip's back): two
+# lines under the drawer's floor, one either side of the camera, their inner edge as close to it as the camera's view
+# allows (`inner`), facing down. Light from beside the camera keeps the moths' shadows short and under them (the bench test of 2026-10-06), and
 # from both sides they fill each other's. Each lies in a channel: an outer wall and, away from the camera, an inner
-# one, each with a lip under the strip's flat margin, beside the dome, as well as the strip's own adhesive. At the drawer's
+# one, each with a lip under the dome's side near the strip's edge, as well as the strip's own adhesive. At the drawer's
 # far end each strip goes up through a cutout in the floor, wrapping round a rounded nose (`nose`, the radius of its
 # back: the bend falls between two LEDs), and its input end lies on a pedestal on top, its pads facing up to solder
 # the wires to. One bar across both ends clamps them, with a single M3 screw (M3 x 6 to 8) in the middle into a heat-set
 # insert in the block between the pedestals; the block's top is `preload` below the strips' tops, so tightening the
 # screw flexes the bar down onto both. That end's LED faces up into the cap: keep it off. The sill has notches to let
 # the channels through when the drawer slides out.
-LED = dict(width=11.96, thick=3.18, dome=9.53, edge=0.7, clear=0.15, wall=1.0, lip=0.8, lip_t=0.8, leg_room=0.5, count=16, pitch=16.67,
-           open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.6, 0.6), top_len=12.5, clamp=2.5,
+STRIP = json.loads((Path(__file__).resolve().parents[2] / "led_strip" / "led_strip.json").read_text())
+LED = dict(width=STRIP["width"], thick=STRIP["apex"], dome=STRIP["dome"], edge=STRIP["edge"], pitch=STRIP["pitch"],
+           inner=7.2, clear=0.15, wall=1.0, lip=0.8, lip_t=0.8, leg_room=0.5, count=16,
+           open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.6, 0.4), top_len=12.5, clamp=2.5,
            clamp_out=18.6, preload=0.3, insert=4.0, insert_depth=6.0, screw=3.4, head=(12.0, 5.0))
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
 
@@ -566,15 +567,18 @@ def led_geometry(p):
     leg_in = p["gap"] / 2 - LOOP / math.tan(t) - (GAP + LEG) / math.sin(t)
     x_leg = lambda y: leg_in - (y - p["bottom"]) / math.tan(t)   # noqa: E731  the clip's inner leg, inside face
     e = LED
-    x_wall = x_leg(p["floor"]) - e["leg_room"]               # the outer wall's outer face, at the floor (the legs lean in)
-    slot_out = x_wall - e["wall"]
-    slot_in = slot_out - e["width"] - 2 * e["clear"]
+    slot_in = e["inner"]
+    slot_out = slot_in + e["width"] + 2 * e["clear"]
+    x_wall = slot_out + e["wall"]                             # the outer wall's outer face
+    assert x_wall <= x_leg(p["floor"]) - e["leg_room"], "the strip doesn't fit inside the clips' inner legs"
     tray_end = -p["length"] / 2 + WALL + HATCH["slide"]
     z_nose = tray_end + e["nose"] + e["thick"] + e["loop_room"]   # the loop's outside clears the drawer's end
     bend = math.pi * (e["nose"] + 0.2)                          # along the PCB's middle
     s_under = e["flat"] + bend                                  # where the strip reaches the floor's underside
     z_end = z_nose + e["count"] * e["pitch"] - s_under
-    lip_top = e["edge"] + 0.1                                   # the lips sit just under the strip's flat margins
+    hw, dw = e["width"] / 2, e["dome"] / 2                     # the lips sit just under the silicone where they reach
+    u = min(hw - (e["lip"] - e["clear"]), dw)
+    lip_top = (e["edge"] if u >= dw else e["edge"] + (e["thick"] - e["edge"]) * math.sqrt(1 - (u / dw) ** 2)) + 0.1
     return dict(x_wall=x_wall, slot=(slot_in, slot_out), mid=(slot_in + slot_out) / 2, z=(z_nose, z_end),
                 lip_top=lip_top, depth=lip_top + e["lip_t"], notch=max(lip_top + e["lip_t"], e["thick"]) + 0.5,
                 z_nose=z_nose, s_under=s_under, tray_end=tray_end,
@@ -647,11 +651,13 @@ def led_thumbscrew(p):
 
 
 def led_profile(n=12):
-    """The strip's cross-section, from its back (height 0) outward: a flat margin `edge` thick either side, and the
-    silicone's dome (half an ellipse) down the middle. Points (across, height), across from the strip's middle."""
+    """The strip's cross-section, from its back (height 0) outward: the silicone's dome (half an ellipse) standing on
+    `edge` at its sides, with flat margins beside it if it's narrower than the strip. Points (across, height), across from the strip's middle."""
     e = LED
     hw, dw = e["width"] / 2, e["dome"] / 2
     dome = [(dw * math.cos(math.pi * i / n), e["edge"] + (e["thick"] - e["edge"]) * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    if dw >= hw - 1e-6:                                         # the dome runs edge to edge
+        return [(-hw, 0.0), (hw, 0.0)] + dome
     return [(-hw, 0.0), (hw, 0.0), (hw, e["edge"])] + dome + [(-hw, e["edge"])]
 
 

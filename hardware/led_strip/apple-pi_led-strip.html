@@ -108,7 +108,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <header class="top">
   <div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="ttl"><h1>LED strip · WS2812B 5050 RGB, 5 V, waterproof, 60 LEDs/m</h1>
-    <p>12 mm wide black PCB · 16.67 mm per LED, cut at each pad pair · clear silicone over the top · Din → DO</p></div>
+    <p>9.5 mm (3/8 in) wide black PCB · 16.67 mm per LED, cut at each pad pair · clear silicone over the top · Din → DO</p></div>
 </header>
 <div class="tools">
   <label class="seg-l" for="n-leds">LEDs</label>
@@ -150,7 +150,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     </tbody></table>
     <div class="side-h"><h2>Driving it</h2></div>
     <p class="foot">From an ESP32: data on a GPIO through a ~330 Ω resistor, grounds joined. The WS2812B wants a high above 0.7 × VDD (3.5 V at 5 V), so 3.3 V logic is marginal: run the first LED a little below 5 V or add a 5 V level shifter (74AHCT125) if it flickers. Put ~1000 µF across 5 V and GND at the strip, and feed 5 V into both ends of long runs.</p>
-    <p class="foot">Built from the "WS2812 144LED/M" STEP: its LED, capacitor and 12 mm width kept; the 7 mm segments re-laid at 60/m with the larger cut pads, the capacitor and the silkscreen from our photos, plus the silicone coating (tools/build_led_strip.py). Pad sizes, label positions and the coating's thickness are estimates.</p>
+    <p class="foot">Built from the "WS2812 144LED/M" STEP: its LED and capacitor kept, the width our strip's 9.5 mm; the 7 mm segments re-laid at 60/m with the larger cut pads, the capacitor and the silkscreen from our photos, plus the silicone's dome, measured on our strip: edge to edge, 1/8 in at its apex (tools/build_led_strip.py, which also writes the sizes to led_strip.json for other parts). Pad sizes and label positions are estimates.</p>
   </aside>
 </div>
 
@@ -252,7 +252,7 @@ function canvasTex(w, h, draw) {
 }
 
 // ---------------------------------------------------------------- one segment, repeated
-const PITCH = 1000 / 60, W = 11.96, LED_X = PITCH / 2, CAP = [LED_X + 4.1, 3.7], COAT_TOP = 2.3;
+const PITCH = 1000 / 60, W = 9.5, LED_X = PITCH / 2, CAP = [LED_X + 4.1, 3.0], COAT_TOP = 2.78;   // the dome's apex over the PCB (led_strip.json: 3.18 from the back)
 const gltf = await new Promise((res, rej) => new GLTFLoader().parse(Uint8Array.from(atob(window.API_LEDSTRIP.seg), (c) => c.charCodeAt(0)).buffer, '', res, rej));
 gltf.scene.updateMatrixWorld(true);
 const segParts = [];   // { role, geometry, matrix }
@@ -271,11 +271,11 @@ const silkTex = canvasTex(Math.round(PITCH * SPX), Math.round(W * SPX), (c, w, h
   for (const x of [0.09, PITCH - 0.09]) { c.beginPath(); c.moveTo(X(x), 0); c.lineTo(X(x), h); c.stroke(); }
   const col = (x, text) => {
     c.save(); c.translate(X(x), Y(0)); c.rotate(-Math.PI / 2);
-    c.font = `600 ${0.95 * SPX}px "IBM Plex Sans", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = `600 ${0.8 * SPX}px "IBM Plex Sans", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(text, 0, 0); c.restore();
   };
-  col(3.3, 'GND   Din   +5V');
-  col(PITCH - 3.2, 'GND   DO   +5V');
+  col(3.3, 'GND  Din  +5V');
+  col(PITCH - 3.2, 'GND  DO  +5V');
   c.beginPath(); c.moveTo(X(4.4), Y(-0.6)); c.lineTo(X(5.3), Y(0)); c.lineTo(X(4.4), Y(0.6)); c.closePath(); c.fill();   // data direction
   c.font = `600 ${1.0 * SPX}px "IBM Plex Sans", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillText('Ω', X(CAP[0] - 1.25), Y(CAP[1]));
@@ -323,9 +323,9 @@ function build(n) {
 const INFO = {
   led: { name: 'WS2812B LED', sub: '5050 RGB with a built-in driver, 4 leads', src: 'meas', specs: { Body: '4.9 × 4.9 × 1.7 (CAD)', Supply: '5 V, ~20 mA per colour', Data: 'Din → DO, 800 kHz' }, note: 'From the 144/m CAD. Each LED takes the first 24 bits it gets and passes the rest on.' },
   cap: { name: 'Decoupling capacitor', sub: '0805, one per LED (likely 100 nF)', src: 'est', specs: {}, note: 'Next to the LED on the DO side, near the +5V edge, marked Ω on the photos.' },
-  pad: { name: 'Cut pads', sub: '+5V, data, GND either side of each cut line', src: 'est', specs: { Each: '~2 × 1.8', Spacing: '3.6 across' }, note: 'Cut through the middle; solder wires or a connector to the halves that are left.' },
-  pcb: { name: 'Flexible PCB', sub: '12 mm wide, black', src: 'est', specs: { Width: '11.96 (CAD)', Pitch: '16.67 (60/m)', Thickness: '0.4 (CAD)' }, note: 'The width comes from the CAD and looks right on the photos; measure to confirm.' },
-  coat: { name: 'Silicone coating', sub: 'Clear, over the top (waterproof)', src: 'est', specs: { Top: `~${COAT_TOP} above the PCB` }, note: 'The glossy layer on the photos. Peel it back at a cut point before soldering.' },
+  pad: { name: 'Cut pads', sub: '+5V, data, GND either side of each cut line', src: 'est', specs: { Each: '~2 × 1.5', Spacing: '3 across' }, note: 'Cut through the middle; solder wires or a connector to the halves that are left.' },
+  pcb: { name: 'Flexible PCB', sub: '9.5 mm (3/8 in) wide, black', src: 'meas', specs: { Width: '9.5 (measured)', Pitch: '16.67 (60/m)', Thickness: '0.4 (CAD)' }, note: 'Measured on our strip, 2026-11-01 (the CAD this started from is 12 mm wide).' },
+  coat: { name: 'Silicone coating', sub: 'Clear, domed edge to edge (waterproof)', src: 'meas', specs: { Apex: `1/8 in (${(COAT_TOP + 0.4).toFixed(2)} mm) from the strip's back`, Shape: 'one dome across the full width, a thin skin at the edges' }, note: 'Measured on our strip, 2026-11-01. Peel it back at a cut point before soldering.' },
 };
 const LIST = ['led', 'cap', 'pad', 'pcb', 'coat'];
 const SW = { led: '#f2f2ee', cap: '#9b8468', pad: '#d9925f', pcb: '#141517', coat: '#cfe4f5' };
@@ -373,9 +373,9 @@ function buildDims() {
   strip.add(dims);
   const L = count * PITCH;
   dimLine(V(LED_X, W / 2, 0), V(LED_X + PITCH * Math.min(1, count - 1 || 1), W / 2, 0), '16.67 pitch', V(0, 4, 0));
-  dimLine(V(0, -W / 2, 0), V(0, W / 2, 0), '12', V(-4, 0, 0));
+  dimLine(V(0, -W / 2, 0), V(0, W / 2, 0), `${W}`, V(-4, 0, 0));
   if (count > 1) dimLine(V(0, -W / 2, 0), V(L, -W / 2, 0), `${L.toFixed(count === 60 ? 0 : 1)}`, V(0, -5, 0));
-  dimLine(V(L, -W / 2, -0.4), V(L, -W / 2, COAT_TOP), `${(COAT_TOP + 0.4).toFixed(1)} thick`, V(5, 0, 0));
+  dimLine(V(L, -W / 2, -0.4), V(L, -W / 2, COAT_TOP), `${(COAT_TOP + 0.4).toFixed(2)} thick`, V(5, 0, 0));
 }
 function place() {
   const r = vp.getBoundingClientRect();

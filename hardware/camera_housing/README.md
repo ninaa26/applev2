@@ -55,17 +55,18 @@ The camera and the ESP32 are mounted on the drawer:
   63 mm path for the 67 mm flex (from the listing; check it on the real parts). `ESP_MOUNT["at"]` moves the board
   along the trap.
 
-- LED strips: two lines of the WS2812B strip from [../led_strip](../led_strip) (5 V, waterproof, 60/m, 11.96 mm wide;
-  its silicone a dome 3/8 in (9.5 mm) wide down the middle, 1/8 in (3.18 mm) at its apex from the strip's back,
-  measured 2026-11-01, with a thin flat margin either side), 16 LEDs (267 mm) each, under the drawer's floor, 13.3 mm
-  either side of the lens, LEDs facing the card from 142.1 mm. That is as close to the camera as the clips' inner legs allow. Light from beside the
+- LED strips: two lines of the WS2812B strip from [../led_strip](../led_strip) (5 V, waterproof, 60/m; 9.5 mm wide,
+  its silicone one dome from edge to edge, 1/8 in at its apex from the strip's back, measured 2026-11-01). The build
+  reads these sizes from `../led_strip/led_strip.json`, so the channels follow any change to the strip there. 16 LEDs
+  (267 mm) each, under the drawer's floor, the inner edge 7.2 mm from the lens's axis (as close as the camera's view
+  allows; the middle 12.1 mm out), LEDs facing the card from 142.1 mm. Light from beside the
   camera keeps each moth's shadow short and under it (the 2026-10-06 bench test, [../CAMERAS.md](../CAMERAS.md)),
-  and two sides fill each other's: a 3 mm moth's shadow is about 0.3 mm at the card's middle and 1.6 mm at its
-  edge before the other strip fills it. Across the card the light falls to about 63% at the long edges (the white-card
+  and two sides fill each other's: a 3 mm moth's shadow is a fraction of a millimetre at the card's middle and about
+  1.5 mm at its edge before the other strip fills it. Across the card the light falls off toward the long edges (the white-card
   calibration evens that out); along it 15 LEDs face the card, from −127 to +106 mm (the card is ±99). Each strip lies
   in a channel: an outer wall and, more than 20 mm from the camera, an inner one (nearer, it would show at the image's
-  corners), each with a 0.8 mm lip under the strip's flat margin beside the dome, besides the strip's own tape. (If
-  your strip measures differently, change `width`, `dome`, `thick` and `edge` in `LED` and rebuild.)
+  corners), each with a 0.8 mm lip just under the dome's side near the strip's edge, besides the strip's own tape. (If
+  your strip measures differently, change it in `../led_strip/tools/build_led_strip.py`, rebuild that, then this.)
   At the drawer's far end each strip goes up through a cutout in the floor, wrapping round a rounded nose (3.4 mm
   radius at the strip's back; the bend falls in the gap between two LEDs), and its input end (Din, +5 V, GND) lies on
   a pedestal on top, pads facing up, so the wires can be soldered on later, with the drawer out. One bar

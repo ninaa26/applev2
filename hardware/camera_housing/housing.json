@@ -196,24 +196,25 @@
    89.7
   ],
   "leds": {
-   "width": 11.96,
+   "width": 9.5,
    "thick": 3.18,
-   "dome": 9.53,
-   "edge": 0.7,
+   "dome": 9.5,
+   "edge": 0.6,
+   "pitch": 16.667,
+   "inner": 7.2,
    "clear": 0.15,
    "wall": 1.0,
    "lip": 0.8,
    "lip_t": 0.8,
    "leg_room": 0.5,
    "count": 16,
-   "pitch": 16.67,
    "open_cam": 20.0,
    "nose": 3.4,
    "loop_room": 0.6,
    "flat": 10.85,
    "curb": [
     0.6,
-    0.6
+    0.4
    ],
    "top_len": 12.5,
    "clamp": 2.5,
@@ -226,13 +227,13 @@
     12.0,
     5.0
    ],
-   "x_mid": 13.3,
+   "x_mid": 12.1,
    "z": [
     -129.42,
-    115.14
+    115.09
    ],
    "face_y": 142.12,
-   "lip_top": 0.8,
+   "lip_top": 2.0,
    "s_under": 22.16,
    "y_back_top": 152.1
   },

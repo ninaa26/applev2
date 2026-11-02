@@ -1,0 +1,10 @@
+{
+ "per_m": 60,
+ "pitch": 16.667,
+ "width": 9.5,
+ "pcb": 0.4,
+ "dome": 9.5,
+ "apex": 3.18,
+ "edge": 0.6,
+ "note": "mm; apex and edge are from the strip's back (the PCB's underside); measured 2026-11-01"
+}

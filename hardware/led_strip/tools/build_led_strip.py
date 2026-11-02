@@ -4,21 +4,28 @@
 
 Starts from the "WS2812 144LED/M" STEP (ws2812-144-led-m-1.snapshot.1.zip; ../source/ws2812-144.step by default):
 1 m of 7 mm segments, each a black 12 mm PCB with a WS2812 5050 LED, an 0805 capacitor and three tiny pads at each
-end. Kept from it: the LED (body, lens, 4 leads) and the capacitor, and the 12 mm width. Changed to match our strip:
+end. Kept from it: the LED (body, lens, 4 leads) and the capacitor. Changed to match our strip:
+
+- 9.5 mm (3/8 in) wide, measured 2026-11-01 (the CAD's PCB is 12 mm).
 
 - 60 LEDs/m: 16.67 mm segments, the LED in the middle of each one (photos: LEDs evenly between the cut points).
-- Cut points with three larger pads (+5V, data, GND) either side of the cut line (~2 x 1.8 mm, from the photos).
-- The capacitor between the LED and the next cut point, near the +5V edge.
-- Waterproof: a clear silicone coating over the top, 0.6 mm over the LEDs (estimate; the photos show a glossy layer).
+- Cut points with three larger pads (+5V, data, GND) either side of the cut line (~2 x 1.5 mm, 3 mm apart: estimates
+  scaled to the measured width).
+- The capacitor between the LED and the next cut point, toward the +5V edge, inside the dome.
+- Waterproof: clear silicone over the top, measured on our strip (2026-11-01): one dome from edge to edge, 1/8 in
+  (3.18 mm) at its apex from the strip's back, thinning to a skin at the edges.
 - The silkscreen ("+5V Din GND", the arrow, "+5V DO GND", the cut lines) is drawn by the page, not modelled.
 
-Writes led_segment.glb (one segment; the page repeats it), led_strip_<leds>.step (default 10 LEDs, 166.7 mm: a 1 m
+Writes led_strip.json (the strip's sizes, which other parts such as the camera housing read), led_segment.glb (one
+segment; the page repeats it), led_strip_<leds>.step (default 10 LEDs, 166.7 mm: a 1 m
 STEP is 1.45 MB, over the repo's 1 MB file limit; coloured, mm) and prints the layout. Frame: x along the strip in the data direction (Din at x = 0, the first cut), y across with +5V at +y,
 z up from the PCB's top face. Nodes are named "<role>|<n>": pcb, pad, led, lens, lead, cap, capend, coat.
 """
 
 from __future__ import annotations
 
+import json
+import math
 import sys
 from pathlib import Path
 
@@ -41,14 +48,16 @@ N_STEP = int(sys.argv[3]) if len(sys.argv) > 3 else 10
 
 PER_M = 60
 PITCH = 1000 / PER_M          # 16.67
-W = 11.96                     # strip width, kept from the CAD
+W = 9.5                       # strip width: 3/8 in (measured)
 T = 0.4                       # PCB thickness, kept from the CAD
 LED_X = PITCH / 2             # LED centred between cut points (photos)
-PAD = (2.0, 1.8)              # each pad, along x and across y (photos, estimate)
+PAD = (2.0, 1.5)              # each pad, along x and across y (estimate)
 PAD_GAP = 0.5                 # cut line between the two pads of a pair
-RAIL_Y = {"+5V": 3.6, "data": 0.0, "GND": -3.6}
-CAP_X, CAP_Y = LED_X + 4.1, 3.7
-COAT = 1.7 + 0.6              # silicone top: 0.6 over the LED (estimate)
+RAIL_Y = {"+5V": 3.0, "data": 0.0, "GND": -3.0}
+CAP_X, CAP_Y = LED_X + 4.1, 3.0
+DOME = W                      # the silicone's dome runs edge to edge (measured)
+APEX = 3.18                   # its apex, from the strip's back: 1/8 in (measured)
+EDGE = T + 0.2                # at the strip's edges, from its back: the PCB and a thin skin (estimate)
 
 COLORS = {
     "pcb": (0.05, 0.05, 0.06), "pad": (0.85, 0.52, 0.36), "led": (0.95, 0.95, 0.93), "lens": (0.86, 0.86, 0.84),
@@ -106,10 +115,19 @@ def segment(led, cap):
     for role, s in cap:   # the CAD's capacitor, recentred, turned across the strip
         c = s.moved(cq.Location(cq.Vector(-cb.center.x, -cb.center.y, 0)))
         parts.append((role, c.rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 90).moved(cq.Location(cq.Vector(CAP_X, CAP_Y, 0)))))
-    coat = (cq.Workplane("XY").center(PITCH / 2, 0).rect(PITCH, W).extrude(COAT)
-            .edges("|X").fillet(0.8).val())
+    coat = cq.Workplane("YZ").polyline(coat_profile()).close().extrude(PITCH).val()
     parts.append(("coat", coat))
     return parts
+
+
+def coat_profile(n=16):
+    """The silicone's cross-section (y across, z up from the PCB's top): half an ellipse from edge to edge, standing on
+    a skin at the edges (and flat margins beside it, if the dome were narrower than the strip)."""
+    m, a, d = EDGE - T, APEX - T, DOME / 2
+    dome = [(d * math.cos(math.pi * i / n), m + (a - m) * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    if d >= W / 2 - 1e-6:
+        return [(-W / 2, 0.0), (W / 2, 0.0)] + dome
+    return [(-W / 2, 0.0), (W / 2, 0.0), (W / 2, m)] + dome + [(-W / 2, m)]
 
 
 def tess(shape, tol=0.01, ang=0.2):
@@ -127,6 +145,9 @@ def main():
         m.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(baseColorFactor=rgb + [255]))
         scene.add_geometry(m, node_name=f"{role}|{i}", geom_name=f"{role}|{i}")
     scene.export(OUT / "led_segment.glb", include_normals=False)
+    sizes = dict(per_m=PER_M, pitch=round(PITCH, 3), width=W, pcb=T, dome=DOME, apex=APEX, edge=round(EDGE, 3),
+                 note="mm; apex and edge are from the strip's back (the PCB's underside); measured 2026-11-01")
+    (OUT / "led_strip.json").write_text(json.dumps(sizes, indent=1) + "\n")
     one = cq.Assembly(name="segment")
     for i, (role, s) in enumerate(parts):
         one.add(s, name=f"{role}_{i}", color=cq.Color(*COLORS[role]))
