@@ -67,11 +67,11 @@ The camera and the ESP32 are mounted on the drawer:
   At the drawer's far end each strip goes up through a cutout in the floor, wrapping round a rounded nose (3.4 mm
   radius at the strip's back; the bend falls in the gap between two LEDs), and its input end (Din, +5 V, GND) lies on
   a pedestal on top, pads facing up, so the wires can be soldered on later, with the drawer out. One bar
-  across both ends (`led_clamp.stl`) clamps them between their pads and their LEDs, with a single M3 thumbscrew in the
+  across both ends (`led_clamp.stl`) clamps them between their pads and their LEDs, with a single M3 screw (M3 × 6 to M3 × 8: the bar is 2.5 mm, the insert's hole 6 mm deep) in the
   middle into a heat-set insert in the block between the pedestals. The block's top is 0.3 mm below the strips', so
   tightening the screw flexes the bar down onto both. That LED faces up into the cap: keep it off (LED 0 of each
   strip). To fit the strips: thread each input end up through its cutout from underneath and lay it on its pedestal,
-  put the bar on and tighten the thumbscrew, then press the rest of each strip into its channel toward the hatch. Seal round the strip in the cutout with silicone, as it opens the sealed
+  put the bar on and tighten the screw, then press the rest of each strip into its channel toward the hatch. Seal round the strip in the cutout with silicone, as it opens the sealed
   space above the floor. They ride out with the drawer: the sill has notches to let the channels through. The wires
   run along the floor to the ESP32's pins. A ray trace of the camera's whole frame (2026-11-01) hits none of it.
   The glossy glue will show each strip as a bright stripe about 4–10 mm either side of the middle; any position high

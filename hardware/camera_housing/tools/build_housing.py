@@ -118,7 +118,7 @@ ESP_MOUNT = dict(at=64.0, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14.3), not
 # one, each with a lip under the strip's edge (clear of the LEDs), as well as the strip's own adhesive. At the drawer's
 # far end each strip goes up through a cutout in the floor, wrapping round a rounded nose (`nose`, the radius of its
 # back: the bend falls between two LEDs), and its input end lies on a pedestal on top, its pads facing up to solder
-# the wires to. One bar across both ends clamps them, with a single M3 thumbscrew in the middle into a heat-set
+# the wires to. One bar across both ends clamps them, with a single M3 screw (M3 x 6 to 8) in the middle into a heat-set
 # insert in the block between the pedestals; the block's top is `preload` below the strips' tops, so tightening the
 # screw flexes the bar down onto both. That end's LED faces up into the cap: keep it off. The sill has notches to let
 # the channels through when the drawer slides out.
@@ -613,7 +613,7 @@ def led_channels(p):
         add = part if add is None else add.union(part)
         hole = box(*X(x0, x1), floor - 1, top + 0.01, g["tray_end"] - 1, zn)   # the cutout, open to the drawer's end
         cutouts = hole if cutouts is None else cutouts.union(hole)
-    # the block between the pedestals, its top a little below the strips', with the thumbscrew's insert in the middle
+    # the block between the pedestals, its top a little below the strips', with the M3 screw's insert in the middle
     y_block = yb + e["thick"] - e["preload"]
     add = add.union(box(-(si - 0.2), si - 0.2, top - 0.01, y_block, zn, zn + e["top_len"]))
     pilots = hole_down(0, y_block + 0.01, zn + led_clamp_z(), e["insert"], e["insert_depth"])
@@ -626,7 +626,7 @@ def led_clamp_z():
 
 
 def led_clamps(p):
-    """The bar across both strips' ends, between their pads and their LEDs (which stay off), with the thumbscrew's hole."""
+    """The bar across both strips' ends, between their pads and their LEDs (which stay off), with the M3 screw's hole."""
     e, g = LED, led_geometry(p)
     zn, y0 = g["z_nose"], g["y_back_top"] + e["thick"]
     c = cq.Workplane("XY").box(2 * e["clamp_out"], e["clamp"], e["flat"] - 2.6).translate((0, y0 + e["clamp"] / 2, zn + led_clamp_z()))
@@ -634,7 +634,7 @@ def led_clamps(p):
 
 
 def led_thumbscrew(p):
-    """An M3 thumbscrew in the clamp: its head on the bar and its shank down into the insert."""
+    """The clamp's M3 screw: its head (room for a thumbscrew's) on the bar and its shank down into the insert."""
     e, g = LED, led_geometry(p)
     zn, y0 = g["z_nose"], g["y_back_top"] + e["thick"] + e["clamp"]
     d, hh = e["head"]
