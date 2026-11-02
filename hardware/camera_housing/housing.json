@@ -94,8 +94,9 @@
    6.0,
    8.0
   ],
-  "pass_room": 1.4,
+  "pass_room": 1.0,
   "band_room": 0.6,
+  "rim": 1.0,
   "block": 10.0,
   "skirt": 8.0,
   "corner": [
@@ -106,7 +107,7 @@
    0.75,
    4.2
   ],
-  "opening_half_at_esp32_top": 15.5,
+  "opening_half_at_esp32_top": 15.1,
   "esp32_half": 14.1,
   "screws": [
    [
@@ -143,6 +144,7 @@
    ],
    "glass": 1.8,
    "aperture": 0.5,
+   "land": 0.4,
    "cone": 62.0,
    "screw_x": 9.6,
    "lobe": 3.0,
@@ -169,11 +171,11 @@
    ],
    "stop": [
     14.3,
-    15.2
+    15.4
    ],
    "post": [
-    11.6,
-    15.2
+    11.0,
+    15.4
    ],
    "post_len": 5.0,
    "post_gap": 0.4,
@@ -186,6 +188,10 @@
     3.9,
     0.5
    ],
+   "keel": [
+    5.2,
+    1.0
+   ],
    "plug": [
     2.54,
     14.0
@@ -194,7 +200,7 @@
    "tab": 2.0,
    "pilot": 1.6,
    "screw": 2.4,
-   "pilot_depth": 6.0
+   "pilot_floor": 0.8
   },
   "board_y0": 149.6,
   "esp32_middle_z": 64.0,
@@ -221,8 +227,8 @@
    "loop_room": 0.6,
    "flat": 10.85,
    "curb": [
-    0.6,
-    0.4
+    0.8,
+    0.5
    ],
    "top_len": 12.5,
    "clamp": 2.5,

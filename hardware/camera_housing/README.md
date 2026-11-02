@@ -185,6 +185,55 @@ reaches the bolts (12 of 248 drops), and water there can get into the gap betwee
 open ends (18,561 rays in the model), as on any delta trap. The material values are datasheet figures and the masses estimates, so these are not a substitute
 for the real tests below.
 
+## Printing (checked 2026-11-01)
+
+Every part is one closed solid, and no wall or floor that matters is thinner than 0.8 mm. The only thin readings left
+are edges that come to a point (the clip legs' tips, the ridge, the LED sleeves' tips, the camera hole's rim), which
+print fine. Every screw and insert hole is there and open, with this much plastic round it:
+
+| Hole | Size | Plastic round it |
+|---|---|---|
+| Cap: top hatch insert | M3 heat-set, Ø4.0 × 8 deep | 2.4 mm |
+| Cap: the two corner hatch inserts | M3 heat-set, Ø4.0 × 8 deep, in triangular gussets | 1.6 mm |
+| Drawer's end plate: the three hatch screws | Ø3.4 clearance | 1.2 mm |
+| Drawer: LED clamp insert | M3 heat-set, Ø4.0 × 6 deep | 2.1 mm |
+| Drawer: camera cover's two bosses | M2 pilot, Ø1.6 × 3 deep | 1.9 mm |
+| Drawer: the ESP32's four posts | M2 pilot, Ø1.6 × 5 deep (0.8 mm of floor left under) | 1.3 mm |
+| Camera cover, ESP32 tabs | Ø2.4 clearance | 1.0 mm or more |
+| LED clamp bar | Ø3.4 clearance | 2.4 mm |
+| Clips: bolt holes, 5 a side | Ø3.4, through both legs and the drilled panel | |
+
+To make that so, on 2026-11-01: the drawer's floor is thickened by 1 mm underneath where the ribbon's groove runs (it
+was 0.53 mm, now 1.5); the ESP32's posts and tabs are 0.6 mm wider (1 mm round the tab's hole, from 0.6); the
+posts' pilots are drilled after the posts join the floor (the floor had filled their bottoms); the camera hole has a
+0.4 mm straight land at the top instead of a knife edge (2.6 mm across, still clear of the 120° view); the LED end
+curbs are 0.8 mm; the ESP32's column through the hatch is 0.4 mm narrower; and the gasket groove no longer leaves
+slivers where it nears the plate's edge (along the sloped sides it runs out to the edge as a step, and the cap's wall,
+0.4 mm off the plate, keeps the cord in).
+
+| Part | File | Print it | Supports | Size on the bed × height |
+|---|---|---|---|---|
+| Cap | `housing.stl` | standing on its closed far end | tree supports, ~1,400 mm² (drip edges, the eye's hole, the clips' lead-ins) | 104 × 126, 278 mm tall |
+| Drawer | `drawer.stl` | standing on its end plate's outer face | tree supports under the plate round the pull (7 mm high) | 64 × 56, 272 mm tall |
+| Camera cover | `camera_cover.stl` | plate side down | none (the ribbon slot bridges 7.6 mm) | 25 × 12 × 6 |
+| ESP32 clamp tab | `esp32_clamp.stl`, print 4 (they are flat, so a tab turned over fits the other side) | flat | none | 6 × 6 × 2 |
+| LED clamp bar | `led_clamp.stl` | flat | none | 37 × 8 × 2.5 |
+
+- The cap and the drawer need about 280 mm of build height (a Prusa XL, Bambu H2D, Creality K1 Max or similar). On a
+  256 mm printer, split them across the middle (dovetail or pins, and glue), or shorten the trap's run.
+- PETG or ASA, not PLA (it creeps under the steady load and softens in the sun). 0.4 mm nozzle, 0.2 mm layers, at
+  least 4 walls and 5 top and bottom layers so the cap and the end plate keep water out.
+- Holes print a little small: run a drill through the Ø1.6, Ø2.4 and Ø3.4 holes. Set the heat-set inserts with an
+  iron and its insert tip.
+- The drawer slides in 0.3 mm channels: if it binds, sand the rails' tops and the lips' undersides.
+
+Hardware:
+- 4 M3 heat-set inserts (M3 × 5.7, for a Ø4.0 hole): 3 in the cap for the hatch, 1 in the drawer for the LED clamp.
+- 3 M3 × 8 screws for the hatch; 1 M3 × 6–8 for the LED clamp.
+- 6 M2 × 6 self-tapping screws: 2 for the camera cover, 4 for the ESP32's tabs.
+- 10 M3 bolts (about M3 × 12) with nuts and sealing washers for the clips.
+- A 2 mm gasket cord (TPU or closed-cell foam) for the hatch's groove; silicone for the LED cutouts.
+
 ## Real tests before it goes on a trap
 
 1. Pull test: print `housing_test_slice.stl` (60 mm, 81 g) standing on one end, in the real material. Push two
@@ -207,4 +256,3 @@ for the real tests below.
   [../CAMERAS.md](../CAMERAS.md)) and rebuild with the lens height that really covers it.
 - The corrugated sheet's thickness (3 mm here) is a guess: measure it, then rebuild with `--sheet`.
 - The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 63.2°: they may not, so the lips may need new tabs or a different lock.
-- The cap is 278 mm long, longer than most print beds: it may need printing in two halves.

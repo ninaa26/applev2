@@ -79,7 +79,7 @@ CAM = 4.0                      # the camera module's height, lens to back
 # the hatch: the raised floor is a drawer that slides out of the cap's +z end, through a frame 14 mm in from the end
 # (the walls and ridge carry on past it as a hood), its end plate pressing a gasket cord against the frame
 HATCH = dict(frame=3.0, top_bar=11.0, hood=12.0, plate=3.0, slide=0.4, groove=(2.0, 1.2), sill_drop=3.0,
-             boss=4.5, insert=4.0, screw=3.4, boss_len=8.0, handle=(30.0, 6.0, 8.0), pass_room=1.4, band_room=0.6,
+             boss=4.5, insert=4.0, screw=3.4, boss_len=8.0, handle=(30.0, 6.0, 8.0), pass_room=1.0, band_room=0.6, rim=1.0,
              block=10.0, skirt=8.0, corner=(26.4, 5.0), gusset=(0.75, 4.2))
 # Three screws, all outside the gasket's loop, so their holes can't let water in: one in the frame's top bar (top_bar:
 # tall enough for it), and one in each bottom corner of the triangle. Below the floor the end plate carries on down as
@@ -102,7 +102,7 @@ ROOM = 3.0                     # wiggle room around what goes inside
 # back (`squeeze` past it), the ribbon leaves through a slot in the +z wall, and the lobes take M2 screws into two
 # bosses on the floor. So the camera can't slide, turn or lift.
 CAM_MOUNT = dict(module=8.0, height=4.0, fit=0.15, wall=1.6, plate=1.5, squeeze=0.2, rib=0.15, rib_w=1.0,
-                 key=0.6, key_gap=0.2, key_room=0.1, slot=(7.6, 0.8), glass=1.8, aperture=0.5, cone=62.0,
+                 key=0.6, key_gap=0.2, key_room=0.1, slot=(7.6, 0.8), glass=1.8, aperture=0.5, land=0.4, cone=62.0,
                  screw_x=9.6, lobe=3.0, ear=2.0, boss=2.8, pilot=1.6, screw=2.4, skin=0.6)
 # The ESP32 (Freenove ESP32-S3 WROOM CAM) lies upside down: components down, its header pins pointing up into the cap,
 # so every pin is free for a Dupont plug (the LED strips' wires) and nothing goes through the drawer's floor. It rests
@@ -115,9 +115,11 @@ CAM_MOUNT = dict(module=8.0, height=4.0, fit=0.15, wall=1.6, plate=1.5, squeeze=
 BOARD = dict(pcb=(51.26, 1.54, 28.2), pins_down=14.21, spacer=(4.05, 1.51), row=12.7, pin=0.64, last_pin=24.13,
              module=(-31.51, -5.99, 18.04, 3.12), usb=(18.39, 25.71, 3.26), usb_z=(-10.1, -1.16, 1.2, 10.14),
              socket=(-0.75, 5.75, 16.1, 2.25), stub=0.52, lowest=3.26)
-ESP_MOUNT = dict(at=64.0, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14.3), notch=(12.2, 13.2), stop=(14.3, 15.2),
-                 post=(11.6, 15.2), post_len=5.0, post_gap=0.4, finger=(9.6, 11.3), finger_over=1.0,
-                 groove=(3.9, 0.5), plug=(2.54, 14.0), wire=2.0, tab=2.0, pilot=1.6, screw=2.4, pilot_depth=6.0)
+ESP_MOUNT = dict(at=64.0, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14.3), notch=(12.2, 13.2), stop=(14.3, 15.4),
+                 post=(11.0, 15.4), post_len=5.0, post_gap=0.4, finger=(9.6, 11.3), finger_over=1.0,
+                 groove=(3.9, 0.5), keel=(5.2, 1.0), plug=(2.54, 14.0), wire=2.0, tab=2.0, pilot=1.6, screw=2.4, pilot_floor=0.8)
+# (keel: under the ribbon's groove the floor is thickened downward, half that wide and that deep, so it isn't too thin
+# to print; the hatch's sill has a notch for it to slide through)
 # The LED strips (hardware/led_strip: WS2812B, 5 V, waterproof, 60/m; its size, from ../led_strip/led_strip.json, is
 # measured: 9.5 mm wide, the silicone one dome from edge to edge, 1/8 in at its apex from the strip's back): two
 # lines under the drawer's floor, one either side of the camera, their inner edge as close to it as the camera's view
@@ -136,7 +138,7 @@ ESP_MOUNT = dict(at=64.0, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14.3), not
 STRIP = json.loads((Path(__file__).resolve().parents[2] / "led_strip" / "led_strip.json").read_text())
 LED = dict(width=STRIP["width"], thick=STRIP["apex"], dome=STRIP["dome"], edge=STRIP["edge"], pitch=STRIP["pitch"],
            inner=7.2, clear=0.2, wall=1.0, arm=2.0, lead=5.0, leg_room=0.5, count=16,
-           open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.6, 0.4), top_len=12.5, clamp=2.5,
+           open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.8, 0.5), top_len=12.5, clamp=2.5,
            clamp_out=18.6, preload=0.3, insert=4.0, insert_depth=6.0, screw=3.4, head=(12.0, 5.0))
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
 
@@ -396,6 +398,8 @@ def hatch_frame(p, body, x_in):
         x0n, x1n = lg["slot"][0] - LED["wall"] - 0.5, lg["x_wall"] + 0.4
         notch = cq.Workplane("XY").box(x1n - x0n, lg["notch"], L / 2 - z0 + 2).translate((sx * (x0n + x1n) / 2, floor - lg["notch"] / 2 + 0.01, (z0 + L / 2) / 2))
         body = body.cut(notch)
+    kw, kd = ESP_MOUNT["keel"]                                # and for the keel under the ribbon's groove
+    body = body.cut(cq.Workplane("XY").box(2 * kw + 0.8, kd + 0.4, L / 2 - z0 + 2).translate((0, floor - (kd + 0.4) / 2 + 0.01, (z0 + L / 2) / 2)))
     z_face = g["z_frame"] + h["frame"]                        # where the plate closes
     # the skirt's slot: from the floor down past the skirt, wall to wall, from where the plate closes out to the end
     y_cut = g["y_skirt"] - 0.3
@@ -419,6 +423,31 @@ def hatch_frame(p, body, x_in):
     return body
 
 
+def gasket_groove(g, floor):
+    """The gasket groove on the end plate's inner face, as a solid `groove[1]` deep from z = 0: a band round the opening
+    over the frame, open at the bottom (the drawer passes there). Along the sloped sides the frame is narrower than the
+    groove and its rims, so wherever the rim between the groove and the plate's edge would be under `rim` it isn't
+    left as a sliver to print: the groove runs out to the edge as a step, and the cap's wall, `slide` off the plate,
+    keeps the cord in."""
+    from shapely.geometry import Polygon, box as sbox
+    h = HATCH
+    op, pl = Polygon(g["opening"]), Polygon(g["plate"])
+    inner = op.buffer(h["frame"] / 2 - h["groove"][0] / 2)
+    rim = pl.difference(op.buffer(h["frame"] / 2 + h["groove"][0] / 2))
+    rim = rim.buffer(-h["rim"] / 2).buffer(h["rim"] / 2)       # without the parts thinner than `rim`
+    groove = pl.difference(inner).difference(rim).intersection(sbox(-400, floor + WALL + 0.5, 400, 400))
+    out = None
+    for poly_ in getattr(groove, "geoms", [groove]):
+        poly_ = poly_.simplify(0.01)
+        if poly_.area < 0.5:
+            continue
+        solid = cq.Workplane("XY").polyline(list(poly_.exterior.coords)[:-1]).close().extrude(h["groove"][1])
+        for hole in poly_.interiors:
+            solid = solid.cut(cq.Workplane("XY").polyline(list(hole.coords)[:-1]).close().extrude(h["groove"][1]))
+        out = solid if out is None else out.union(solid)
+    return out
+
+
 def drawer(p):
     """The drawer: the floor the camera and the ESP32 sit on (it rides on the rails, through the frame) and the end
     plate that closes the hatch, with a gasket groove on its inner face (around the opening, down to the floor), a tab
@@ -432,16 +461,11 @@ def drawer(p):
     z0, z1 = -L / 2 + WALL + h["slide"], g["z_frame"] + h["frame"]
     tray = cq.Workplane("XY").box(2 * half, WALL, z1 - z0).translate((0, floor + WALL / 2, (z0 + z1) / 2))
     groove, bosses = camera_mount(p)
-    esp_add, esp_cut = esp32_mount(p)
+    esp_add, esp_cut, esp_pilots = esp32_mount(p)
     led_add, led_cutouts, led_pilots = led_channels(p)
-    tray = tray.cut(camera_hole(p)).cut(groove).cut(esp_cut).cut(led_cutouts).union(bosses).union(esp_add).union(led_add).cut(led_pilots)
+    tray = tray.cut(camera_hole(p)).cut(groove).cut(esp_cut).cut(led_cutouts).union(bosses).union(esp_add).union(led_add).cut(led_pilots).cut(esp_pilots)
     plate = poly(g["plate"]).extrude(h["plate"]).translate((0, 0, z1))
-    # the gasket groove: a band around the opening, on the plate's inner face, where it presses on the frame
-    ow = cq.Wire.assembleEdges(poly(g["opening"]).val().Edges())
-    band = (cq.Workplane("XY").add(cq.Face.makeFromWires(ow.offset2D(h["frame"] / 2 + h["groove"][0] / 2)[0])).wires().toPending().extrude(h["groove"][1])
-            .cut(cq.Workplane("XY").add(cq.Face.makeFromWires(ow.offset2D(h["frame"] / 2 - h["groove"][0] / 2)[0])).wires().toPending().extrude(h["groove"][1])))
-    band = band.intersect(cq.Workplane("XY").box(400, 400, 400).translate((0, floor + WALL + 0.5 + 200, 0)))
-    plate = plate.cut(band.translate((0, 0, z1)))
+    plate = plate.cut(gasket_groove(g, floor).translate((0, 0, z1)))
     plate = plate.union(poly(g["skirt"]).extrude(h["plate"]).translate((0, 0, z1)))   # under the floor: the skirt
     for bx, by in g["bosses"] + g["corner_screws"]:
         plate = plate.cut(cq.Workplane("XY").center(bx, by).circle(h["screw"] / 2).extrude(h["plate"] + 1).translate((0, 0, z1 - 0.5)))
@@ -501,11 +525,14 @@ def camera_cover(p, ribs=True):
 
 
 def camera_hole(p):
-    """The countersink under the lens: the glass's radius plus a little at the floor's top, widening downward."""
+    """The hole under the lens: a straight land `land` deep at the floor's top (so its rim isn't a knife edge to print),
+    wide enough that the 120 deg view from the glass's edge clears it, then a countersink widening downward."""
     c, top = CAM_MOUNT, p["floor"] + WALL
-    r0 = c["glass"] + c["aperture"]
-    r1 = r0 + (WALL + 1) * math.tan(math.radians(c["cone"]))
-    return cq.Workplane("XY").add(cq.Solid.makeCone(r1, r0, WALL + 1.01, cq.Vector(0, top - WALL - 1, p["cam_z"]), cq.Vector(0, 1, 0)))
+    r0 = max(c["glass"] + c["aperture"], c["glass"] + c["land"] * math.tan(math.radians(60)) + 0.1)
+    r1 = r0 + (WALL + 1 - c["land"]) * math.tan(math.radians(c["cone"]))
+    land = cq.Solid.makeCylinder(r0, c["land"] + 0.01, cq.Vector(0, top - c["land"], p["cam_z"]), cq.Vector(0, 1, 0))
+    cone = cq.Solid.makeCone(r1, r0, WALL + 1 - c["land"] + 0.01, cq.Vector(0, top - WALL - 1, p["cam_z"]), cq.Vector(0, 1, 0))
+    return cq.Workplane("XY").add(land).union(cq.Workplane("XY").add(cone))
 
 
 def esp32_frame(p):
@@ -515,8 +542,8 @@ def esp32_frame(p):
 
 
 def esp32_mount(p):
-    """The drawer's side of the ESP32 mount: (added: ledges, side stops, posts; cut: the pocket under the board and the
-    ribbon's groove)."""
+    """The drawer's side of the ESP32 mount: (added: ledges, side stops, posts, the keel; cut: the pocket under the board
+    and the ribbon's groove; cut last: the posts' pilot holes)."""
     b, m = BOARD, ESP_MOUNT
     top = p["floor"] + WALL
     y0, zc = esp32_frame(p)
@@ -533,9 +560,7 @@ def esp32_mount(p):
         part = ledge.union(box(*X(*m["stop"]), top, back + 0.5, zc - end, zc + end))
         for sz in (-1, 1):
             Z = lambda z0, z1, sz=sz: (min(zc + sz * z0, zc + sz * z1), max(zc + sz * z0, zc + sz * z1))   # noqa: E731
-            post = box(*X(*m["post"]), top, back, *Z(p0, p1))
-            post = post.cut(hole_down(sx * sum(m["post"]) / 2, back, zc + sz * (p0 + p1) / 2, m["pilot"], m["pilot_depth"]))
-            part = part.union(post)
+            part = part.union(box(*X(*m["post"]), top, back, *Z(p0, p1)))
         add = part if add is None else add.union(part)
     # the pocket for the components (their lowest, the USB-C shells, `lift` below... less the floor's top), and the groove
     # the ribbon runs in under the module, from where it dips below the floor's top to the socket
@@ -545,7 +570,14 @@ def esp32_mount(p):
     gw, gclear = m["groove"]
     g_bottom = ribbon_dip_floor(p)
     cut = cut.union(box(-gw, gw, g_bottom, top + 0.01, ribbon_dip_z(p), zc + b["socket"][1]))
-    return add, cut
+    pilots = None                                             # the posts' M2 pilots, drilled after the posts join the floor
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            h_ = hole_down(sx * sum(m["post"]) / 2, back + 0.01, zc + sz * (p0 + p1) / 2, m["pilot"], back - p["floor"] - m["pilot_floor"])
+            pilots = h_ if pilots is None else pilots.union(h_)
+    kw, kd = m["keel"]
+    add = add.union(box(-kw, kw, p["floor"] - kd, p["floor"] + 0.01, ribbon_dip_z(p) - 1, zc + b["socket"][1] + 1))
+    return add, cut, pilots
 
 
 def ribbon_path(p):
