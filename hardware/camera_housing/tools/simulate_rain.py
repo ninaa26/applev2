@@ -2,13 +2,15 @@
 
     .venv/bin/python tools/simulate_rain.py
 
-(.venv from tools/requirements-sim.txt.) Reads housing.json and housing.stl; writes rain.json and rain.png.
+(.venv from tools/requirements-sim.txt.) Reads housing.json, housing.stl and housing.glb; writes rain.json and rain.png.
 
-The model: the cap (housing.stl), the two roof panels as 3 mm sheets from the floor's edges up into the clips, the
+The model: the cap (housing.stl), the drawer with its end plate and what it carries (housing.glb), the two roof panels as 3 mm sheets from the floor's edges up into the clips, the
 floor, and the sticky card. Two stages:
 1. Rain: parallel rays from straight down to 60° off vertical (wind-driven), from 12 directions around, on a 3 mm
-   grid. Each ray wets the first surface it hits. Checked: does any rain reach the inside of the cap (through the
-   camera hole), and how much reaches the card through the trap's open ends (as it would on the trap without a cap).
+   grid. Each ray wets the first surface it hits. Checked: does any rain reach the inside of the cap (the sealed space:
+   above the drawer's floor, behind the hatch's frame, where the gasket seals), how much lands on the end plate or in
+   the gap round it under the hood (outside the seal), and how much reaches the card through the trap's open ends (as
+   it would on the trap without a cap).
 2. Run-off: drops start on the wet outside of the cap and flow downhill over the surfaces (0.5 mm steps, kept on the
    surface), until they reach a surface facing down, where they drip; each drip falls straight down, and if it lands
    on the cap or a panel it runs on from there (up to six times). Checked: where the drips end up (outside the trap,
@@ -50,6 +52,9 @@ def main():
     cap = trimesh.load(HERE / "housing.stl")
     L, th, t = p["length"], math.radians(p["panel_angle"]), p["sheet"]
     parts = {"cap": cap}
+    glb = trimesh.load(HERE / "housing.glb")                  # the drawer, its plate, and what rides on it
+    parts["drawer"] = trimesh.util.concatenate([glb.geometry[n].copy().apply_transform(glb.graph.get(n)[0])
+                                                for n in glb.graph.nodes_geometry if not n.startswith("housing")])
     for sx, name in ((-1, "left panel"), (1, "right panel")):
         out = (sx * math.sin(th), math.cos(th))
         parts[name] = slab((sx * W, 0.0), (sx * p["gap"] / 2, p["edge"]), t, out, L)
@@ -63,10 +68,18 @@ def main():
 
     # regions: inside the cap (air within its outer triangle, above the floor's underside) and inside the trap
     floor = p["floor"]
+    hatch = p.get("hatch", {})
+    seal_z = L / 2 - hatch.get("hood", 0) - hatch.get("plate", 0) if hatch else L / 2   # the frame's face, where the gasket seals
+    base = math.radians(p["pitch"])
+    def in_outline(q):
+        """Inside the cap's walls (their inner faces, less 0.3 mm), above the drawer floor's top, below the solid spine."""
+        y, x = q[:, 1], q[:, 0]
+        x_in = p["corner"] - 2.0 / math.sin(base) - (y - p["bottom"]) / math.tan(base)
+        return (y > floor + 2.0) & (y < p["apex"] - p.get("hanger", {}).get("spine", 0)) & (np.abs(x) < x_in - 0.3)
     def inside_cap(q):
-        y, x, z = q[:, 1], q[:, 0], q[:, 2]
-        half = p["corner"] * (p["apex"] - y) / (p["apex"] - floor)
-        return (y > floor + 2.0) & (y < p["apex"]) & (np.abs(x) < half) & (np.abs(z) < L / 2)   # above the floor's top: the cap's own air
+        return in_outline(q) & (q[:, 2] > -L / 2) & (q[:, 2] < seal_z)   # the sealed space: behind the gasket
+    def at_plate(q):
+        return in_outline(q) & (q[:, 2] >= seal_z) & (q[:, 2] < L / 2)    # on the end plate or in the gap round it
     def inside_trap(q):
         y, x, z = q[:, 1], q[:, 0], q[:, 2]
         half = W - (W - p["gap"] / 2) * y / p["edge"]
@@ -74,7 +87,7 @@ def main():
 
     # 1. rain
     xs, zs = np.meshgrid(np.arange(-115, 115, 3.0), np.arange(-L / 2 - 20, L / 2 + 20, 3.0))
-    hits = {"inside the cap": 0, "card": 0, "rays": 0}
+    hits = {"inside the cap": 0, "card": 0, "rays": 0, "plate": 0}
     inside_at = []
     wet = np.zeros(len(scene.faces), bool)
     for zen in (0, 15, 30, 45, 60):
@@ -92,6 +105,7 @@ def main():
             back = scene.triangles_center[tri[got]] - d * 0.3   # just in front of the wet surface
             ins = inside_cap(back)
             hits["inside the cap"] += int(ins.sum())
+            hits["plate"] += int(at_plate(back).sum())
             inside_at += [dict(at=[round(float(v), 1) for v in c], facing=[round(float(v), 2) for v in nrm], rain=[zen, az])
                           for c, nrm in zip(scene.triangles_center[tri[got]][ins], scene.face_normals[tri[got]][ins])]
             hits["card"] += int((owner[tri[got]] == names.index("card")).sum())
@@ -121,12 +135,11 @@ def main():
     crossed_bolt = np.zeros(len(pts), bool)
     crossed_at = np.full((len(pts), 3), np.nan)
     g = np.array([0, -1.0, 0])
-    runs_on = {names.index(n) for n in ("cap", "left panel", "right panel")}   # a drip landing here keeps running
+    runs_on = {names.index(n) for n in ("cap", "drawer", "left panel", "right panel")}   # a drip landing here keeps running
 
     def flow(alive):
         """Run the alive drops downhill until each drips; returns where each dripped (nan if it never did)."""
         drip = np.full((len(pts), 3), np.nan)
-        below = np.zeros((len(pts), 3))
         for _ in range(1500):
             if not alive.any():
                 break
@@ -202,6 +215,7 @@ def main():
         landed["on the trap's floor or card, inside" if inside else "outside the trap"] += 1
     landed["stuck (no drip)"] = int(len(pts) - sum(landed.values()))
     out = dict(rain=dict(directions=49, rays_that_hit=hits["rays"], reached_inside_the_cap=hits["inside the cap"],
+                         on_the_end_plate_or_its_gap_under_the_hood=hits["plate"],
                          reached_the_card_through_the_open_ends=hits["card"]),
                runoff=dict(drops=len(pts), landed=landed, crossed_a_bolt_hole=int(crossed_bolt.sum()),
                            crossed_from_above_the_drip_edge=int((crossed_bolt & from_above).sum()),

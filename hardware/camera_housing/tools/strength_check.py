@@ -43,7 +43,7 @@ HERE = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().pare
 G = 9.81
 PETG = dict(E=2100.0, nu=0.38, rho=1.27e-3, along=45.0, across=20.0, creep=5.0)   # MPa, g/mm3
 SHEET = dict(skin=0.25, tensile=25.0, shear=15.0)                                  # coroplast, mm and MPa
-MASS_G = dict(trap=60.0, card=15.0, esp32=10.0, camera=3.0, battery=400.0)          # g, estimates (battery: planned)
+MASS_G = dict(trap=60.0, card=15.0, esp32=10.0, camera=3.0, battery=400.0, led_strips=30.0, screws=5.0)   # g, estimates (battery: planned)
 PEAK_N = 50.0
 
 
@@ -153,8 +153,11 @@ def main():
     p = json.loads((HERE / "housing.json").read_text())
     A, I, yc, ymin, ymax, vol = section_properties(p)
     cap_g = vol * PETG["rho"]
-    steady_n = (cap_g + sum(MASS_G.values())) * G / 1000
-    out = {"masses_g": dict(MASS_G, cap=round(cap_g)), "steady_N": round(steady_n, 1), "peak_N": PEAK_N, "checks": {}}
+    # the drawer and its printed clamps and cover, where they've been built
+    printed = [HERE / f for f in ("drawer.stl", "camera_cover.stl", "led_clamp.stl")] + [HERE / "esp32_clamp.stl"] * 4
+    drawer_g = sum(trimesh.load(f).volume for f in printed if f.exists()) * PETG["rho"]
+    steady_n = (cap_g + drawer_g + sum(MASS_G.values())) * G / 1000
+    out = {"masses_g": dict(MASS_G, cap=round(cap_g), drawer_and_clamps=round(drawer_g)), "steady_N": round(steady_n, 1), "peak_N": PEAK_N, "checks": {}}
 
     # 1. the eye
     res = {}

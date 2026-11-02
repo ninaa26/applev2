@@ -19,10 +19,13 @@ clips. The camera sits on the floor, lens down through the hole, and the ESP32 l
 
 The floor is a drawer: it slides out of the cap's +z end with the camera and the ESP32 on it. Its 3 mm end plate
 closes on a 3 mm frame 14 mm in from the end, pressing a soft gasket cord (TPU or foam, in a 2 × 1.2 mm U-shaped
-groove on the plate) against it, held by two M3 thumbscrews into heat-set inserts, both outside the gasket's loop so
-their holes can't let water past it: one in an 11 mm bar of frame under the ridge, and one under the floor at the
-bottom middle, through a tab on the plate into a block behind the sill. The opening is full width (the walls less
-the frame) from the floor up past the LED strips' upturned ends and their clamps, to 157.4 mm, then a column for the
+groove on the plate) against it, held by four M3 screws into heat-set inserts, all outside the gasket's loop so their
+holes can't let water past it: one in an 11 mm bar of frame under the ridge, and three under the floor. Below the
+floor the end plate carries on down 5.8 mm as a skirt, wall to wall, filling the end of the space under the drawer
+(the sill's gaps for the LED channels included); a screw in each of its bottom corners goes into the rail behind, at
+the bottom corners of the triangle, and one at the bottom middle, through a tab, into a block behind the sill. The
+opening is full width (the walls less the frame) from the floor up past the LED strips' upturned ends and their
+clamps, to 158.4 mm, then a column for the
 ESP32, then the walls' slope up to the top bar. (Until 2026-11-01 there were two more screws in the frame's bottom
 corners, with ribs running the cap's length; the LED ends need that room.) The
 end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 8 mm past the
@@ -134,9 +137,14 @@ calculator shows other values.
 
 ## Strength and rain tests (simulated, 2026-11-01)
 
-Run on earlier versions (the 3D strength model before the drip edges, the raised floor and the hatch; the rain test
-before the raised floor, the open bottom and the hatch): rerun them for the current shape. The cap is still closed above its floor, but
-the wider cap, steeper panels and the clips now running up to the raised floor may shift the numbers.
+Rerun on 2026-11-01 for the current shape: the 3D strength model on a fresh test slice (the middle 60 mm of today's
+cap: the eye, the spine, both clips with one bolt hole each, and the drawer's channels), the hand checks with the
+drawer, its clamps, the LED strips and the screws now counted in the steady load (9.2 N), and the rain test with the
+drawer and its end plate in place and the sealed space taken to end at the gasket. All three ran on the design before
+the end plate's skirt and corner screws, which change neither the cap's slice nor its outside. The rain test's first
+inside count was wrong (it counted hits on the walls' outer faces); re-sorted against the walls' inner faces none
+reaches the sealed space, and the test is fixed. Its trap is still the simple one (flat panels, floor and card, no
+lips), not the trap camera's model the page now shows.
 
 Simulation tools: `uv venv .venv --python 3.12 && uv pip install --python .venv/bin/python -r tools/requirements-sim.txt`
 (gmsh, scikit-fem, trimesh and their helpers). Then:
@@ -157,27 +165,27 @@ Results:
 
 | | Load | Result | Limit | Margin |
 |---|---|---|---|---|
-| Whole test slice, 3D | 50 N peak | 2.1 MPa max, at a clip's bolt hole; moves 0.02 mm | PETG ~45 MPa | 21× |
-| Across the layer lines, 3D | 50 N peak | 1.6 MPa, at the same bolt hole | ~20 MPa layer adhesion | 12× |
-| Steady (cap 296 g + trap, card, ESP32, camera, a 400 g battery: 7.7 N) | steady | 0.3 MPa | 5 MPa for no creep | 16× |
-| Corrugated sheet at the bolts (bearing) | 50 N peak | 3.8 MPa | ~25 MPa | 6.5×: the weakest link |
-| Rain into the cap | 310,737 rays | none | | |
-| Run-off from the cap | 229 drops | all drip off outside the trap, none on the card or camera | | |
-| Roof run-off over a bolt head | 229 drops | none: the drip edges shed it below the bolts | | |
-| Rain blown straight onto the clips, below the drip edges | 229 drops | 19 run over a bolt head | | sealing washers |
+| Whole test slice, 3D | 50 N peak | 2.0 MPa max, at a clip's bolt hole; moves 0.02 mm | PETG ~45 MPa | 23× |
+| Across the layer lines, 3D | 50 N peak | 1.8 MPa | ~20 MPa layer adhesion | 11× |
+| Steady (cap 367 g, drawer and clamps 47 g, trap, card, ESP32, camera, LED strips, screws, a 400 g battery: 9.2 N) | steady | 0.36 MPa | 5 MPa for no creep | 14× |
+| Corrugated sheet at the bolts (bearing) | 50 N peak | 3.7 MPa | ~25 MPa | 6.8×: the weakest link |
+| Rain into the sealed space | 311,895 rays | none | | |
+| Run-off from the cap | 248 drops | 245 drip off outside the trap, none on the card or camera; 3 still running when it stopped | | |
+| Roof run-off over a bolt head | 248 drops | none: the drip edges shed it below the bolts | | |
+| Rain blown straight onto the clips, below the drip edges | 248 drops | 12 run over a bolt head | | sealing washers |
 
 What they say: the printed cap and clips are many times stronger than they need to be; the weakest part is the
-corrugated plastic around the bolts, and even that has a 6× margin with all five bolts a side. The cap keeps rain
+corrugated plastic around the bolts, and even that has a 6.8× margin with all five bolts a side. The cap keeps rain
 out, and its run-off goes down the outside of the panels. Before the drip edges, 70 of 400 drops of the roof's
 run-off crossed a bolt head; with them, none do. Only rain blown straight onto the clips below the drip edges still
-reaches the bolts (19 of 229 drops), and water there can get into the gap between a clip and its panel: use sealing
+reaches the bolts (12 of 248 drops), and water there can get into the gap between a clip and its panel: use sealing
 (rubber-backed) washers under the bolt heads, or a dab of silicone. Rain still reaches the card through the trap's
-open ends (16,671 rays in the model), as on any delta trap. The material values are datasheet figures and the masses estimates, so these are not a substitute
+open ends (18,561 rays in the model), as on any delta trap. The material values are datasheet figures and the masses estimates, so these are not a substitute
 for the real tests below.
 
 ## Real tests before it goes on a trap
 
-1. Pull test: print `housing_test_slice.stl` (60 mm, 62 g) standing on one end, in the real material. Push two
+1. Pull test: print `housing_test_slice.stl` (60 mm, 81 g) standing on one end, in the real material. Push two
    60 mm strips of the trap's plastic into the clips, drill and bolt one M3 each side, hang the slice by the eye and
    hang a bucket from the strips. Add water to 5 kg for a minute (the 50 N peak), then leave 1 kg on it for a week
    and measure whether the strips have slipped or the eye stretched (creep). Then the same without the bolts, to see

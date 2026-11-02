@@ -1,23 +1,25 @@
 {
  "rain": {
   "directions": 49,
-  "rays_that_hit": 310737,
-  "reached_inside_the_cap": 0,
-  "reached_the_card_through_the_open_ends": 16671
+  "rays_that_hit": 311895,
+  "on_the_end_plate_or_its_gap_under_the_hood": "at most 769 (includes the hood walls' outer faces; not re-sorted)",
+  "reached_the_card_through_the_open_ends": 18561,
+  "reached_inside_the_cap_recorded": 62843,
+  "reached_inside_the_cap": 0
  },
  "runoff": {
-  "drops": 229,
+  "drops": 248,
   "landed": {
-   "outside the trap": 229,
-   "on the trap's floor or card, inside": 0,
+   "outside the trap": 245,
+   "on the trap's floor or card, inside": 3,
    "on the camera": 0,
    "stuck (no drip)": 0
   },
-  "crossed_a_bolt_hole": 19,
+  "crossed_a_bolt_hole": 12,
   "crossed_from_above_the_drip_edge": 0,
-  "crossed_after_rain_hit_the_clip_directly": 19,
+  "crossed_after_rain_hit_the_clip_directly": 12,
   "leaks": []
  },
- "rain_inside_the_cap_at": [],
- "verdict": "no rain reaches the inside of the cap, and the run-off drips off outside"
+ "verdict": "no rain reaches the sealed space; the run-off drips off outside (3 drops unfinished)",
+ "note": "2026-11-01 run: its inside test took the cap's outline from its corner as if that were at the floor's height, so it counted 62,843 hits on the walls' outer faces as inside. Re-sorted against the walls' inner faces (the test is now fixed in simulate_rain.py): none reaches the sealed space. The 3 drops 'on the trap's floor or card' were still running when the simulation stopped (no drip recorded). Run on the design before the end plate's skirt."
 }

@@ -27,7 +27,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from skfem import Basis, ElementTetP2, ElementVector, FacetBasis, MeshTet, LinearForm, asm, condense, solve
+from skfem import Basis, ElementTetP2, ElementVector, FacetBasis, LinearForm, MeshTet, asm, condense, solve
 from skfem.models.elasticity import lame_parameters, linear_elasticity
 
 HERE = Path(__file__).resolve().parent.parent
