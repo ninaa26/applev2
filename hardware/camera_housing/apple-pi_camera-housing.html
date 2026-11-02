@@ -54,6 +54,16 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .seg-l { font-size: 12px; color: var(--muted); margin-right: 2px; }
 #n-leds { width: 64px; height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: 500 13px var(--mono); padding: 0 6px; }
+.parts { position: absolute; top: 12px; right: 12px; z-index: 2; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); font-size: 12.5px; min-width: 150px; }
+.parts summary { cursor: pointer; padding: 7px 10px; font-weight: 600; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.parts summary::after { content: "▾"; color: var(--muted); }
+.parts:not([open]) summary::after { content: "▸"; }
+.parts ul { list-style: none; margin: 0; padding: 2px 10px 8px; border-top: 1px solid var(--line); }
+.parts li { padding: 3px 0; }
+.parts li.sub { padding-left: 18px; }
+.parts label { display: flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; }
+.parts input { accent-color: var(--accent); margin: 0; }
+.parts .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; border: 1px solid var(--line); }
 .hint { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; padding-left: 12px; }
 .work { flex: 1; display: flex; min-height: 0; }
 #viewport { flex: 1; position: relative; overflow: hidden; background: var(--scene); min-width: 0; touch-action: none; }
@@ -131,6 +141,16 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <div class="work">
   <div id="viewport">
     <div id="loading">Loading model…</div>
+    <details class="parts" id="parts" open><summary>Parts</summary><ul>
+      <li><label><input type="checkbox" data-all checked>Whole housing</label></li>
+      <li class="sub"><label><input type="checkbox" data-part="cap" checked><span class="sw" style="background:#ebebe6"></span>Cap</label></li>
+      <li class="sub"><label><input type="checkbox" data-part="drawer" checked><span class="sw" style="background:#8fb3d9"></span>Drawer and mounts</label></li>
+      <li class="sub"><label><input type="checkbox" data-part="camclamp" checked><span class="sw" style="background:#8fb3d9"></span>Camera clamp</label></li>
+      <li class="sub"><label><input type="checkbox" data-part="espclamps" checked><span class="sw" style="background:#8fb3d9"></span>ESP32 clamps</label></li>
+      <li class="sub"><label><input type="checkbox" data-part="camera" checked><span class="sw" style="background:#cdd0d4"></span>Camera</label></li>
+      <li class="sub"><label><input type="checkbox" data-part="ribbon" checked><span class="sw" style="background:#191919"></span>Ribbon</label></li>
+      <li class="sub"><label><input type="checkbox" data-part="esp32" checked><span class="sw" style="background:#184a34"></span>ESP32</label></li>
+    </ul></details>
     <div class="nav"><div class="navbtns">
       <button id="v-home" title="Home view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11l8-7 8 7v9H4z"/></svg></button>
       <button id="v-end" title="Along the trap: the cross-section">END</button>
@@ -275,6 +295,7 @@ const gltf = await new Promise((res, rej) => new GLTFLoader().parse(Uint8Array.f
 const cap = new THREE.Group();
 scene.add(cap);
 const capMeshes = [];
+const partMeshes = {};   // the Parts panel's groups: cap, drawer, camclamp, espclamps, camera, ribbon, esp32
 const drawerGroup = new THREE.Group();   // the hatch's drawer: the floor, its end plate, and what rides on it
 scene.add(drawerGroup);
 const drawerMat = new THREE.MeshPhysicalMaterial({ color: 0x8fb3d9, roughness: 0.45, clearcoat: 0.2, side: THREE.DoubleSide });
@@ -288,6 +309,9 @@ gltf.scene.traverse((o) => {
   const m = new THREE.Mesh(toCreasedNormals(o.geometry, THREE.MathUtils.degToRad(25)), mat);
   m.applyMatrix4(o.matrixWorld); m.castShadow = true; m.receiveShadow = true;
   if (isDrawer || content) drawerGroup.add(m); else { cap.add(m); capMeshes.push(m); }
+  const part = !isDrawer && !content ? 'cap' : name.startsWith('drawer_camera_clamp') ? 'camclamp' : name.startsWith('drawer_esp32_clamps') ? 'espclamps'
+    : isDrawer ? 'drawer' : /content_(camera|lens)/.test(name) ? 'camera' : name.startsWith('content_ribbon') ? 'ribbon' : 'esp32';
+  (partMeshes[part] ||= []).push(m);
 });
 // the camera, its ribbon and the ESP32 ride in the drawer: stand-ins from the boards' dimensions, in housing.glb
 const cone = new THREE.Group();
@@ -413,6 +437,15 @@ $('#b-ghost').onclick = (e) => { ghost = !ghost; press(e.currentTarget, ghost); 
 $('#b-cone').onclick = (e) => { cone.visible = !cone.visible; press(e.currentTarget, cone.visible); };
 let hatchOpen = 0, hatchTarget = 0;   // the drawer slides out of the +z end
 $('#b-hatch').onclick = (e) => { hatchTarget = hatchTarget ? 0 : 1; press(e.currentTarget, !!hatchTarget); cone.visible = !hatchTarget && $('#b-cone').getAttribute('aria-pressed') === 'true'; if (hatchTarget) flyTo(V(-150, 230, 560), V(0, 150, 230)); };
+{
+  const boxes = [...document.querySelectorAll('#parts [data-part]')], all = document.querySelector('#parts [data-all]');
+  const sync = () => {
+    const on = boxes.filter((b) => b.checked).length;
+    all.checked = on === boxes.length; all.indeterminate = on > 0 && on < boxes.length;
+  };
+  for (const b of boxes) b.onchange = () => { for (const m of partMeshes[b.dataset.part] || []) m.visible = b.checked; sync(); };
+  all.onchange = () => { for (const b of boxes) { b.checked = all.checked; b.onchange(); } };
+}
 $('#b-trap').onclick = (e) => { trap.visible = !trap.visible; press(e.currentTarget, trap.visible); };
 let anim = null;
 function flyTo(pos, target) { anim = { t0: performance.now(), p0: camera.position.clone(), t0v: controls.target.clone(), p1: pos, t1: target }; }

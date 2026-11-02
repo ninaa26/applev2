@@ -79,7 +79,8 @@ calculator shows other values.
   (both, with stand-ins for the camera, ribbon and ESP32), the mounts' clamps (`camera_clamp.step/.stl`,
   `esp32_clamp.step/.stl`) and `housing.json` (the numbers).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
-  shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator. Serve the
+  shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator; its
+  Parts panel shows or hides the whole housing or each part (cap, drawer, clamps, camera, ribbon, ESP32). Serve the
   folder: `python3 -m http.server 8778 --directory .`, or the `camera-housing` preview in `.claude/launch.json`.
   After rebuilding:
 
