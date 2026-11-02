@@ -80,7 +80,12 @@ calculator shows other values.
   `esp32_clamp.step/.stl`) and `housing.json` (the numbers).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator; its
-  Parts panel shows or hides the whole housing or each part (cap, drawer, clamps, camera, ribbon, ESP32). Serve the
+  Parts panel shows or hides the whole housing or each part (cap, drawer, clamps, camera, ribbon, ESP32).
+  The camera and the ESP32 on the page are the trap camera's own CAD ([../trap_camera](../trap_camera), on the
+  trap-camera branch): `apple-pi_trap-camera-models.js` is a copy of that page's camera file (the module is used; the
+  ribbon stays this page's, bent up over the board), and `apple-pi_trap-camera-board.js`, Freenove's board, is not in
+  git (third-party, 4.5 MB): copy it from `hardware/trap_camera` after building it there. Without it the ESP32 shows as
+  boxes. Checked against the mounts: the real board and camera only touch them where they rest (0.03 mm at most). Serve the
   folder: `python3 -m http.server 8778 --directory .`, or the `camera-housing` preview in `.claude/launch.json`.
   After rebuilding:
 

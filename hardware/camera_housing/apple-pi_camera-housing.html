@@ -189,6 +189,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </div>
 
 <script src="apple-pi_camera-housing-models.js"></script>
+<script src="apple-pi_trap-camera-models.js"></script>   <!-- the trap camera's CAD (hardware/trap_camera) -->
+<script src="apple-pi_trap-camera-board.js"></script>    <!-- the Freenove board, not in git: without it the ESP32 shows as boxes -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -313,7 +315,69 @@ gltf.scene.traverse((o) => {
     : isDrawer ? 'drawer' : /content_(camera|lens)/.test(name) ? 'camera' : name.startsWith('content_ribbon') ? 'ribbon' : 'esp32';
   (partMeshes[part] ||= []).push(m);
 });
-// the camera, its ribbon and the ESP32 ride in the drawer: stand-ins from the boards' dimensions, in housing.glb
+// the camera, its ribbon and the ESP32 ride in the drawer: stand-ins from the boards' dimensions, in housing.glb, swapped
+// for the real CAD from the trap-camera page where it's loaded (the camera's module always; the ESP32 if its file is here)
+const swapIn = async (b64, part, place) => {
+  const g = await new Promise((res, rej) => new GLTFLoader().parse(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer, '', res, rej));
+  g.scene.updateMatrixWorld(true);
+  const group = new THREE.Group();
+  if (!place(group, g.scene)) return;
+  for (const m of partMeshes[part] || []) drawerGroup.remove(m);
+  partMeshes[part] = [];
+  group.updateMatrixWorld(true);
+  group.traverse((o) => { if (o.isMesh) partMeshes[part].push(o); });
+  drawerGroup.add(group);
+};
+const CAMMAT = {
+  can: std({ color: 0xcfd2d5, metalness: 1, roughness: 0.3 }), base: std({ color: 0x141416, roughness: 0.55 }),
+  ring: std({ color: 0x7a5a36, metalness: 0.8, roughness: 0.4 }), barrel: std({ color: 0x111113, roughness: 0.6 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0x241a3a, metalness: 0.1, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03 }),
+};
+if (window.API_TRAPCAM?.cam) await swapIn(window.API_TRAPCAM.cam, 'camera', (group, s) => {
+  // its CAD frame: lens toward +z, ribbon along -y; here lens down with its face on the drawer's floor, ribbon toward +z
+  // (the module only: the ribbon stays the housing's own, bent up over the board)
+  s.traverse((o) => {
+    if (!o.isMesh) return;
+    const [role, grp] = (o.name || o.parent?.name || '').split('|');
+    if (grp !== 'module') return;
+    const m = new THREE.Mesh(toCreasedNormals(o.geometry, THREE.MathUtils.degToRad(30)), CAMMAT[role] || CAMMAT.base);
+    m.applyMatrix4(o.matrixWorld); m.castShadow = m.receiveShadow = true;
+    group.add(m);
+  });
+  group.matrixAutoUpdate = false;
+  group.matrix.set(-1, 0, 0, 0, 0, 0, -1, P.lens + 4, 0, -1, 0, P.cam_z, 0, 0, 0, 1);
+  return group.children.length > 0;
+});
+const BMAT = {
+  pcb: new THREE.MeshPhysicalMaterial({ color: 0x15191a, roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.35 }),
+  gold: std({ color: 0xd9ad57, metalness: 1, roughness: 0.28 }), enig: std({ color: 0xcfa760, metalness: 1, roughness: 0.32 }),
+  silk: std({ color: 0xecece6, roughness: 0.6 }), steel: std({ color: 0xc9cdd2, metalness: 1, roughness: 0.25 }),
+  tin: std({ color: 0xcdd1d6, metalness: 1, roughness: 0.32 }), black: std({ color: 0x1c1d20, roughness: 0.6 }),
+  ivory: std({ color: 0xe9e6dc, roughness: 0.55 }),
+};
+const boardMat = (part, hex) => {   // as on the trap-camera page
+  if (part === 'PCB') return hex === '0f2f22' ? BMAT.pcb : hex === 'a39a86' ? BMAT.enig : BMAT.silk;
+  if (hex === 'e7c863') return BMAT.gold;
+  if (hex === 'e9e9eb') return BMAT.steel;
+  if (hex === '727272') return BMAT.tin;
+  if (hex === 'bebebe') return BMAT.ivory;
+  if (['020202', '080808', '0d0d0d'].includes(hex)) return BMAT.black;
+  return std({ color: new THREE.Color(`#${hex}`), roughness: 0.5 });
+};
+if (window.API_TRAPCAM?.board && P.mounts) await swapIn(window.API_TRAPCAM.board, 'esp32', (group, s) => {
+  // Freenove's frame: x along the board (USB-C toward +x), y up with the board's top at 0.03, z across; here x runs
+  // along the trap (+z, USB-C toward the hatch), turned a quarter turn about the vertical
+  s.traverse((o) => {
+    if (!o.isMesh) return;
+    const [part, hex] = o.name.split('|');
+    const m = new THREE.Mesh(toCreasedNormals(o.geometry, THREE.MathUtils.degToRad(30)), boardMat(part, hex));
+    m.applyMatrix4(o.matrixWorld); m.castShadow = m.receiveShadow = true;
+    group.add(m);
+  });
+  group.rotation.y = -Math.PI / 2;
+  group.position.set(0, P.mounts.pcb_top - 0.03, P.mounts.esp32_middle_z);
+  return group.children.length > 0;
+});
 const cone = new THREE.Group();
 scene.add(cone);
 {
