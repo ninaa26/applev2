@@ -80,12 +80,13 @@ CAM = 4.0                      # the camera module's height, lens to back
 # (the walls and ridge carry on past it as a hood), its end plate pressing a gasket cord against the frame
 HATCH = dict(frame=3.0, top_bar=11.0, hood=8.0, plate=3.0, slide=0.4, groove=(2.0, 1.2), sill_drop=3.0,
              boss=4.5, insert=4.0, screw=3.4, boss_len=8.0, handle=(30.0, 6.0, 8.0), pass_room=1.4, band_room=0.6,
-             block=10.0, backing=2.0, skirt=7.4, corner=(25.6, 4.0))
+             block=10.0, skirt=8.0, corner=(26.4, 5.0), gusset=(0.75, 4.2))
 # Three screws, all outside the gasket's loop, so their holes can't let water in: one in the frame's top bar (top_bar:
 # tall enough for it), and one in each bottom corner of the triangle. Below the floor the end plate carries on down as
 # a skirt (`skirt` deep, wall to wall), which fills the end of the space under the drawer, the sill's gaps for the LED
 # channels included; each corner screw (`corner`: out from the middle, down from the floor) goes through it into an
-# insert in a solid block behind (`block` long), at least `backing` of plastic round the insert, joined to the rail. The opening is only as wide as the
+# insert in a triangular gusset behind (`block` long) on the rail's inner face: a straight slope from the floor's
+# underside, `gusset[0]` clear of the LED channel, down to the clip's inner leg `gusset[1]` below the clip's top. The opening is only as wide as the
 # drawer needs: full width (the walls less the frame) from the floor up past the LED strips' upturned ends and their
 # clamps (band_room above them), then a column the ESP32 passes through (pass_room either side), then the walls' slope.
 # The drawer runs in a channel along each side, from the frame to the far end wall: below, the rail it rests on; at the
@@ -400,13 +401,20 @@ def hatch_frame(p, body, x_in):
     y_cut = g["y_skirt"] - 0.3
     slot = [(-x_in(floor), floor + 0.01), (x_in(floor), floor + 0.01), (x_in(y_cut), y_cut), (-x_in(y_cut), y_cut)]
     body = body.cut(poly(slot).extrude(L / 2 + 1 - z_face).translate((0, 0, z_face)))
-    # behind each corner screw, a solid block round its insert (`backing` all round, `block` long), joined to the rail
-    # and kept inside the cap's walls and below the floor, then the insert's hole
-    r_b = h["insert"] / 2 + h["backing"]
-    inside = poly([(-x_in(floor), floor - 0.01), (x_in(floor), floor - 0.01), (x_in(p["bottom"]), p["bottom"]), (-x_in(p["bottom"]), p["bottom"])]).extrude(h["block"]).translate((0, 0, z_face - h["block"]))
+    # behind each corner screw, a triangular gusset on the rail's inner face (with the rail, one triangle in the corner
+    # under the floor), kept inside the cap's walls, then the insert's hole
+    t = math.radians(p["panel_angle"])
+    leg_in = p["gap"] / 2 - LOOP / math.tan(t) - (GAP + LEG) / math.sin(t)
+    x_leg = lambda y: leg_in - (y - p["bottom"]) / math.tan(t)   # noqa: E731  the clip's inner leg, inside face
+    lg = led_geometry(p)
+    x_top = lg["slot"][1] + LED["wall"] + LED["clear"] + h["gusset"][0]   # just clear of the LED channel's outer arm
+    y_low = p["bottom"] - h["gusset"][1]
+    inside = poly([(-x_in(floor), floor - 0.01), (x_in(floor), floor - 0.01), (x_in(y_low), y_low), (-x_in(y_low), y_low)]).extrude(h["block"]).translate((0, 0, z_face - h["block"]))
     for bx, by in g["corner_screws"]:
-        block = cq.Workplane("XY").box(2 * r_b, 2 * r_b, h["block"]).translate((bx, by, z_face - h["block"] / 2))
-        body = body.union(block.intersect(inside))
+        sx = 1 if bx > 0 else -1
+        tri = [(sx * x_top, floor - 0.01), (sx * (x_in(floor) + 1), floor - 0.01), (sx * (x_leg(y_low) + 0.01), y_low)]
+        gusset = poly(tri).extrude(h["block"]).translate((0, 0, z_face - h["block"]))
+        body = body.union(gusset.intersect(inside))
         body = body.cut(cq.Workplane("XY").center(bx, by).circle(h["insert"] / 2).extrude(h["boss_len"]).translate((0, 0, z_face - h["boss_len"])))
     return body
 
