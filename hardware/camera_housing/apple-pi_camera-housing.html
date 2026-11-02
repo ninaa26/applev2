@@ -136,6 +136,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   <button class="tb" id="b-cone" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4L4 20h16z" stroke-dasharray="3 2"/></svg>Camera's view</button>
   <button class="tb" id="b-hatch" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h10v12H4zM14 12h6M17 9l3 3-3 3"/></svg>Open hatch</button>
   <button class="tb" id="b-trap" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 19h18M5 19l6-12M19 19l-6-12"/></svg>Trap</button>
+  <button class="tb" id="b-liner" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16v10H4zM4 10h16M10 10v7M14 10v7"/></svg>Liner</button>
   <span class="hint">Drag to orbit · right-drag to pan · END looks along the trap</span>
 </div>
 <div class="work">
@@ -261,37 +262,152 @@ const std = (o) => new THREE.MeshStandardMaterial(o);
 // ---------------------------------------------------------------- the trap with the cap on: the floor, the full-length panels at their new angle, the lips, the card
 const trap = new THREE.Group();
 scene.add(trap);
-const red = std({ color: 0xd23a2e, roughness: 0.55, side: THREE.DoubleSide });
+// the trap and the liner are the trap camera page's (hardware/trap_camera: the Alpha Scents delta trap and its sticky insert
+// card, measured, TRAP.md), with the roof panels re-angled up into the cap's clips; the sheet is the housing's (P.sheet)
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const LINER = { long: 198, short: 174, header: 22, grid: 25 };
+const shell = new THREE.Group(), liner = new THREE.Group();   // the trap and the sticky liner are separate parts
+trap.add(shell, liner);
+const flutes = canvasTex(64, 256, (c, w, h) => {   // red corrugated plastic: fine flutes along the trap's length
+  c.fillStyle = '#d23a2e'; c.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 8) { c.fillStyle = 'rgba(255,255,255,.10)'; c.fillRect(0, y, w, 2); c.fillStyle = 'rgba(80,0,0,.12)'; c.fillRect(0, y + 4, w, 2); }
+});
+flutes.wrapS = flutes.wrapT = THREE.RepeatWrapping;
+const red = std({ map: flutes, roughness: 0.55, side: THREE.DoubleSide });
+const redNear = std({ map: flutes, roughness: 0.55, side: THREE.DoubleSide, transparent: true, opacity: 0.18, depthWrite: false });   // the panel facing you, see-through
+const redEdge = new THREE.LineBasicMaterial({ color: 0xb3261e });
 {
-  const w = TRAP.w, ZR = TRAP.sheet / 2, ZF = TRAP.between / 2, t = P.sheet, th = P.panel_angle * Math.PI / 180;
-  const n = t / Math.sin(th), top = P.gap / 2, e = P.edge;   // the sheet's thickness, horizontally; the panels' top edges
-  const roofX = (y) => w - (w - top) * y / e;                 // the panels' inner surface
-  const panel = (sx) => {     // a roof panel from the floor edge to its clip, as a solid of the sheet's thickness
-    const s2 = new THREE.Shape();
-    s2.moveTo(sx * w, 0); s2.lineTo(sx * (w + n), 0); s2.lineTo(sx * (top + n), e); s2.lineTo(sx * top, e); s2.closePath();
-    const g = new THREE.ExtrudeGeometry(s2, { depth: 2 * ZR, bevelEnabled: false });
-    g.translate(0, 0, -ZR);
-    const m = new THREE.Mesh(g, red); m.castShadow = m.receiveShadow = true; return m;
+  const w = TRAP.w, ZR = TRAP.sheet / 2, ZF = TRAP.between / 2, F = TRAP.lip, top = P.gap / 2, e = P.edge;
+  const quad = (pts, mat = red) => {   // a panel with UVs: u along the trap (1 repeat / 40 mm), v across (1 repeat / 30 mm)
+    const g = new THREE.BufferGeometry().setFromPoints([pts[0], pts[1], pts[2], pts[0], pts[2], pts[3]]);
+    const lu = pts[0].distanceTo(pts[3]) / 40, lv = pts[0].distanceTo(pts[1]) / 30;
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, lv, 0, lv, lu, 0, 0, lv, lu, 0, lu], 2));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = mat === red; m.castShadow = mat === red; return m;
   };
-  trap.add(panel(-1), panel(1));
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(2 * w, 0.8, 2 * ZF), red);
-  floor.position.y = -0.4; floor.receiveShadow = true; trap.add(floor);
-  for (const sz of [-1, 1]) {   // lips: folded up at the fold lines, leaning in ~25° (TRAP.md)
-    const s2 = new THREE.Shape(), F2 = TRAP.lip * Math.cos(0.436);
-    s2.moveTo(-w, 0); s2.lineTo(w, 0); s2.lineTo(roofX(F2), F2); s2.lineTo(-roofX(F2), F2); s2.closePath();
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(s2), red);
-    m.position.z = sz * ZF; m.rotation.x = -sz * 0.436; trap.add(m);
+  const T = P.sheet, flutedEdge = std({ color: 0xa3261d, roughness: 0.7, side: THREE.DoubleSide });
+  const slab = (pts, n, mat = red) => {   // inside face pts, outside face pts + n·T, and the four cut edges
+    const g = new THREE.Group(), o = pts.map((p) => p.clone().addScaledVector(n, T));
+    g.add(quad(pts, mat), quad([o[0], o[3], o[2], o[1]], mat));
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.add(quad([pts[i], o[i], o[j], pts[j]], mat === red ? flutedEdge : mat)); }
+    return g;
+  };
+  // the roof panels run from the floor's edges up into the clips, the full sheet length (on the trap they meet at a peak)
+  const outN = (sx) => V(sx * e, w - top, 0).normalize();
+  shell.add(slab([V(-w, 0, -ZF), V(w, 0, -ZF), V(w, 0, ZF), V(-w, 0, ZF)], V(0, -1, 0)));        // floor, fold line to fold line
+  shell.add(slab([V(-w, 0, -ZR), V(-top, e, -ZR), V(-top, e, ZR), V(-w, 0, ZR)], outN(-1), redNear));
+  shell.add(slab([V(w, 0, -ZR), V(top, e, -ZR), V(top, e, ZR), V(w, 0, ZR)], outN(1)));
+  // the lips, as on the trap: hinged at the fold lines, leaning in, their top corners carrying on past the roof line as
+  // leaf-shaped tabs. The tabs were cut for the trap's own roof angle, so on the steeper panels they may not reach their
+  // slits (see the README); the slits are drawn where each lip's plane now crosses its panel
+  const LEAN = THREE.MathUtils.degToRad(25), ca = Math.cos(LEAN);
+  const roofX = (v) => w - (w - top) * v * ca / e;               // half-width inside the roof at distance v up the lip
+  const TAB = { v0: 7, v1: F + 2, bulge: 9 + T, t: T };
+  const edgeN = V(1, w * ca / e, 0).normalize();
+  const side = (sx) => {
+    const pts = [V(sx * roofX(TAB.v0), TAB.v0, 0)];
+    for (let k = 1; k < 20; k++) {
+      const t = k / 20, v = TAB.v0 + t * (TAB.v1 - TAB.v0);
+      const o = TAB.bulge * 2.3 * Math.pow(t, 0.6) * Math.pow(1 - t, 1.1);
+      pts.push(V(sx * (roofX(v) + edgeN.x * o), v + edgeN.y * o, 0));
+    }
+    pts.push(V(sx * roofX(TAB.v1), TAB.v1, 0), V(sx * roofX(F), F, 0));
+    return pts;
+  };
+  const lip = new THREE.Shape();
+  lip.moveTo(-w, 0); lip.lineTo(w, 0);
+  for (const p of side(1)) lip.lineTo(p.x, p.y);
+  for (const p of side(-1).reverse()) lip.lineTo(p.x, p.y);
+  lip.lineTo(-w, 0);
+  const lipGeo = new THREE.ExtrudeGeometry(lip, { depth: TAB.t, bevelEnabled: false, curveSegments: 4 });
+  lipGeo.translate(0, 0, -TAB.t / 2);
+  { const uv = lipGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) / 30, uv.getX(i) / 40); }
+  const slitMat = std({ color: 0x2a0806, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4 });
+  const segs = [];
+  for (const sz of [-1, 1]) {
+    const f = new THREE.Mesh(lipGeo, red);
+    f.rotation.x = -sz * LEAN; f.position.z = sz * ZF;
+    f.castShadow = f.receiveShadow = true;
+    shell.add(f);
+    f.updateMatrix();
+    const onLip = (x, v) => V(x, v, 0).applyMatrix4(f.matrix);
+    for (const sx of [-1, 1]) {
+      const a = onLip(sx * roofX(TAB.v0 - 1.5), TAB.v0 - 1.5), b = onLip(sx * roofX(TAB.v1 + 1), TAB.v1 + 1);
+      const n = outN(sx), d = b.clone().sub(a).normalize();
+      const slit = new THREE.Mesh(new THREE.PlaneGeometry(a.distanceTo(b), 2.2), slitMat);
+      slit.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, n.clone().cross(d).normalize(), n));
+      slit.position.copy(a).add(b).multiplyScalar(0.5).addScaledVector(n, T + 0.05);
+      shell.add(slit);
+    }
+    segs.push(V(-w, 0, sz * ZR), V(-top, e, sz * ZR), V(w, 0, sz * ZR), V(top, e, sz * ZR), V(-w, 0, sz * ZF), V(w, 0, sz * ZF));
+    segs.push(onLip(-roofX(F), F), onLip(roofX(F), F));
   }
-  const tex = (() => {
-    const c2 = document.createElement('canvas'); c2.width = 174 * 4; c2.height = 198 * 4;
-    const g = c2.getContext('2d'); g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, c2.width, c2.height);
-    g.strokeStyle = '#6e6e6e'; g.lineWidth = 3;
-    for (let y = 22 * 4; y < c2.height; y += 100) { g.beginPath(); g.moveTo(0, y); g.lineTo(c2.width, y); g.stroke(); }
-    for (let k = -4; k <= 4; k++) { const x = c2.width / 2 + (k + 0.5) * 100; g.beginPath(); g.moveTo(x, 88); g.lineTo(x, c2.height); g.stroke(); }
-    const t2 = new THREE.CanvasTexture(c2); t2.colorSpace = THREE.SRGBColorSpace; return t2;
-  })();
-  const card = new THREE.Mesh(new THREE.PlaneGeometry(174, 198), std({ map: tex, roughness: 0.4 }));
-  card.rotation.x = -Math.PI / 2; card.position.y = 0.1; card.receiveShadow = true; trap.add(card);
+  segs.push(V(-w, 0, -ZR), V(-w, 0, ZR), V(w, 0, -ZR), V(w, 0, ZR));
+  shell.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segs), redEdge));
+  const label = canvasTex(800, 480, (c, cw, ch) => {
+    c.fillStyle = 'rgba(255,255,255,.30)'; c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 3;
+    c.beginPath(); c.roundRect(4, 4, cw - 8, ch - 8, 26); c.fill(); c.stroke();
+    const ink = '#161616';
+    // the wave: narrow leaning loops along an axis rising from the α, growing toward the moth at the top of the last one
+    const ax = [175, 335], ang = -0.6, lean = -1.25, L = 235, TURNS = 5.25;
+    const u = [Math.cos(ang), Math.sin(ang)], v = [Math.cos(lean), Math.sin(lean)], wd = [-v[1], v[0]];   // wd: across each loop
+    const at = (t) => {
+      const th = t * Math.PI * 2 * TURNS, r = 12 + 112 * Math.pow(t, 1.25);
+      const a = t * L, w = 0.3 * r * (1 - Math.cos(th)), h = r * Math.sin(th);
+      return [ax[0] + u[0] * a + wd[0] * w + v[0] * h, ax[1] + u[1] * a + wd[1] * w + v[1] * h];
+    };
+    c.strokeStyle = ink; c.lineWidth = 4.5; c.lineJoin = c.lineCap = 'round'; c.beginPath();
+    for (let k = 0; k <= 700; k++) { const [x, y] = at(k / 700); k ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.stroke();
+    c.font = 'italic 600 34px Georgia, "Times New Roman", serif'; c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('α', ax[0] - 24, ax[1] + 4);
+    // the moth perched where the wave ends: head up-left, wings swept out to the right
+    const [mx, my] = at(1);
+    c.save(); c.translate(mx - 8, my + 4); c.scale(1.1, 1.1);
+    c.beginPath(); c.ellipse(16, 30, 9, 27, -0.5, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(10, 16); c.lineTo(98, 30); c.lineTo(84, 50); c.lineTo(24, 46); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(20, 40); c.lineTo(74, 64); c.lineTo(44, 82); c.lineTo(24, 64); c.closePath(); c.fill();
+    c.lineWidth = 3; c.beginPath(); c.moveTo(4, 4); c.lineTo(-48, -20); c.moveTo(8, 2); c.lineTo(12, -36); c.stroke();
+    c.restore();
+    c.font = '500 66px Georgia, "Times New Roman", serif'; c.textAlign = 'center';
+    c.fillText('AlphaScents', 340, 380);
+    c.font = '500 18px Georgia, serif'; c.fillText('TM', 535, 352);
+    c.font = '600 21px "IBM Plex Sans", Arial, sans-serif'; c.fillText('INSECT MONITORING SYSTEMS', 335, 425);
+    c.save(); c.translate(705, 240); c.rotate(Math.PI / 2);
+    c.font = '700 26px "IBM Plex Sans", Arial, sans-serif'; c.fillText('www.AlphaScents.com', 0, -18); c.fillText('+1-503-342-8611', 0, 18);
+    c.restore();
+  });
+  const slope = Math.atan2(e, w - top);
+  for (const sx of [-1, 1]) {   // the label on each roof panel, toward one end, text along the trap
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(80, 48), std({ map: label, roughness: 0.35, transparent: true, opacity: sx < 0 ? 0.6 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    const out = V(sx * Math.sin(slope), Math.cos(slope), 0);
+    d.position.set(sx * (w + top) / 2, e / 2, sx * 55).addScaledVector(out, T + 0.1);
+    d.lookAt(d.position.clone().add(out));
+    shell.add(d);
+  }
+  // the liner (sticky insert card), a separate part lying on the floor between the lips: header with the logo and gray
+  // print, then the 25 mm grid running edge to edge
+  const px = 5, cw = LINER.short * px, ch = LINER.long * px, hy = LINER.header * px, g = LINER.grid * px;
+  const cardTex = canvasTex(cw, ch, (c) => {
+    c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, cw, ch);
+    c.drawImage(label.image, 140, 70, 440, 330, 3 * px, 2 * px, 22 * px, 16.5 * px);   // the small logo, top left
+    c.fillStyle = '#5b5b5b'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = `700 ${6.4 * px}px Arial, "Helvetica Neue", sans-serif`; c.fillText('Plastic Delta Insert Card', cw * 0.56, hy * 0.36);
+    c.font = `700 ${5.2 * px}px Arial, "Helvetica Neue", sans-serif`; c.fillText('www.alphascents.com Phone:503-342-8611', cw * 0.56, hy * 0.74);
+    c.strokeStyle = '#6e6e6e'; c.lineWidth = 0.8 * px;
+    const line = (x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+    for (let y = hy; y < ch - 1; y += g) line(0, y, cw, y);
+    for (let k = -4; k <= 4; k++) { const x = cw / 2 + (k + 0.5) * g; if (x > 1 && x < cw - 1) line(x, hy, x, ch); }   // 6 lines, cut-off boxes at both sides
+  });
+  const edge = std({ color: 0xe8e8e2, roughness: 0.9 });
+  const card = new THREE.Mesh(new THREE.BoxGeometry(LINER.short, 0.5, LINER.long), [edge, edge, std({ map: cardTex, roughness: 0.35 }), edge, edge, edge]);
+  card.position.y = 0.3;
+  card.receiveShadow = true;
+  liner.add(card);
 }
 
 // ---------------------------------------------------------------- the cap (housing.glb), the camera, its view
@@ -557,6 +673,7 @@ $('#b-hatch').onclick = (e) => { hatchTarget = hatchTarget ? 0 : 1; press(e.curr
   sync();
 }
 $('#b-trap').onclick = (e) => { trap.visible = !trap.visible; press(e.currentTarget, trap.visible); };
+$('#b-liner').onclick = (e) => { liner.visible = !liner.visible; press(e.currentTarget, liner.visible); };
 let anim = null;
 function flyTo(pos, target) { anim = { t0: performance.now(), p0: camera.position.clone(), t0v: controls.target.clone(), p1: pos, t1: target }; }
 const HOME = [V(-340, 290, 410), V(0, 70, 0)];
