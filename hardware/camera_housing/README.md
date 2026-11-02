@@ -52,6 +52,23 @@ The camera and the ESP32 are mounted on the drawer:
   the 67 mm flex. It is tight, and the flex length is from the listing, so check it on the real parts before printing;
   `ESP_MOUNT["at"]` moves the board along the trap.
 
+- LED strips: two lines of the WS2812B strip from [../led_strip](../led_strip) (5 V, waterproof, 60/m, 11.96 mm wide,
+  2.7 mm with its silicone), 14 LEDs (233 mm) each, under the drawer's floor, 13.3 mm either side of the lens, LEDs
+  facing the card from 142.6 mm. That is as close to the camera as the clips' inner legs allow. Light from beside the
+  camera keeps each moth's shadow short and under it (the 2026-10-06 bench test, [../CAMERAS.md](../CAMERAS.md)),
+  and two sides fill each other's: a 3 mm moth's shadow is about 0.3 mm at the card's middle and 1.6 mm at its
+  edge before the other strip fills it. Across the card the light falls to about 63% at the long edges (the white-card
+  calibration evens that out); along it the strips run past the card's ends (−113 to +120 mm, the card is ±99). Each
+  strip lies in a channel: an outer wall and, more than 20 mm from the camera, an inner one (nearer, it would show
+  at the image's corners), each with a 0.8 mm lip under the strip's edge, clear of the LEDs, besides the strip's own
+  tape. Slide the strip in from an end. They ride out with the drawer: the sill has notches to let the channels
+  through. Their wires (+5 V, data, GND, from the hatch end, where Din is) go up through a Ø4 hole in the floor next
+  to each strip; seal it with silicone after threading, as it opens the sealed space above the floor. A ray trace of
+  the camera's whole frame (2026-11-01) hits none of it.
+  The glossy glue will show each strip as a bright stripe about 4–10 mm either side of the middle; any position high
+  enough for short shadows does that. Diffuse the strips (a frosted cover), set the exposure so the stripe doesn't
+  clip, or for none at all, cross-polarise: polariser film over the strips and a crossed one over the lens hole.
+
 The build checks that nothing overlaps (the camera, the ESP32's stand-in, the mounts and the clamps) and that the
 drawer slides out 300 mm with all of it on it.
 
@@ -81,7 +98,7 @@ calculator shows other values.
 - `tools/build_housing.py` (run with `~/boat-sim/cad/.venv/bin/python -I`, options `--fit`, `--room`, `--sheet`,
   `--margin`, or `--apex-angle` and `--lens` for a separate cap; it stops if the contents, sightline, view or drawer
   don't fit) writes the cap (`housing.step`, `housing.stl`), the drawer (`drawer.step`, `drawer.stl`), `housing.glb`
-  (both, with stand-ins for the camera, ribbon and ESP32), the camera's cover and the ESP32's clamps (`camera_cover.step/.stl`,
+  (both, with stand-ins for the camera, ribbon, ESP32 and LED strips), the camera's cover and the ESP32's clamps (`camera_cover.step/.stl`,
   `esp32_clamp.step/.stl`) and `housing.json` (the numbers).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator; its
@@ -90,7 +107,9 @@ calculator shows other values.
   trap-camera branch): `apple-pi_trap-camera-models.js` is a copy of that page's camera file (the module is used; the
   ribbon stays this page's, bent up over the board), and `apple-pi_trap-camera-board.js`, Freenove's board, is not in
   git (third-party, 4.5 MB): copy it from `hardware/trap_camera` after building it there. Without it the ESP32 shows as
-  boxes. Checked against the mounts: the real board and camera only touch them where they rest (0.03 mm at most). Serve the
+  boxes. Checked against the mounts: the real board and camera only touch them where they rest (0.03 mm at most).
+  The LED strips are that strip's own segment (`apple-pi_led-strip-models.js`, a copy from `hardware/led_strip`),
+  repeated along both lines. Serve the
   folder: `python3 -m http.server 8778 --directory .`, or the `camera-housing` preview in `.claude/launch.json`.
   After rebuilding:
 
