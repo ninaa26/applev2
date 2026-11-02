@@ -19,12 +19,12 @@ clips. The camera sits on the floor, lens down through the hole, and the ESP32 l
 
 The floor is a drawer: it slides out of the cap's +z end with the camera and the ESP32 on it. Its 3 mm end plate
 closes on a 3 mm frame 14 mm in from the end, pressing a soft gasket cord (TPU or foam, in a 2 × 1.2 mm U-shaped
-groove on the plate) against it, held by three M3 thumbscrews into heat-set inserts in bosses behind the frame: one at
-the top of the triangle, under the ridge, and one in each lower corner. The opening is shaped round them (a slot just
-above the floor, a column for the ESP32, then the walls' slope up to an 11 mm bar under the ridge), so all three sit
-in solid frame outside the gasket's loop and their holes can't let water past it. The lower two bosses don't stop
-behind the frame: they run the cap's whole length to the far end as ribs (Ø7 mm, webbed into the walls), clear of
-the drawer and the ESP32. The
+groove on the plate) against it, held by two M3 thumbscrews into heat-set inserts, both outside the gasket's loop so
+their holes can't let water past it: one in an 11 mm bar of frame under the ridge, and one under the floor at the
+bottom middle, through a tab on the plate into a block behind the sill. The opening is full width (the walls less
+the frame) from the floor up past the LED strips' upturned ends and their clamps, to 157.4 mm, then a column for the
+ESP32, then the walls' slope up to the top bar. (Until 2026-11-01 there were two more screws in the frame's bottom
+corners, with ribs running the cap's length; the LED ends need that room.) The
 end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 8 mm past the
 plate as a hood, and the sill under the opening slopes down and out so water can't stand against the plate. The
 drawer rides on the solid rails beside the clips; the seam between them faces down, inside the trap, out of the
@@ -56,18 +56,23 @@ The camera and the ESP32 are mounted on the drawer:
   along the trap.
 
 - LED strips: two lines of the WS2812B strip from [../led_strip](../led_strip) (5 V, waterproof, 60/m, 11.96 mm wide,
-  2.7 mm with its silicone), 14 LEDs (233 mm) each, under the drawer's floor, 13.3 mm either side of the lens, LEDs
+  2.7 mm with its silicone), 16 LEDs (267 mm) each, under the drawer's floor, 13.3 mm either side of the lens, LEDs
   facing the card from 142.6 mm. That is as close to the camera as the clips' inner legs allow. Light from beside the
   camera keeps each moth's shadow short and under it (the 2026-10-06 bench test, [../CAMERAS.md](../CAMERAS.md)),
   and two sides fill each other's: a 3 mm moth's shadow is about 0.3 mm at the card's middle and 1.6 mm at its
   edge before the other strip fills it. Across the card the light falls to about 63% at the long edges (the white-card
-  calibration evens that out); along it the strips run past the card's ends (−113 to +120 mm, the card is ±99). Each
-  strip lies in a channel: an outer wall and, more than 20 mm from the camera, an inner one (nearer, it would show
-  at the image's corners), each with a 0.8 mm lip under the strip's edge, clear of the LEDs, besides the strip's own
-  tape. Slide the strip in from an end. They ride out with the drawer: the sill has notches to let the channels
-  through. Their wires (+5 V, data, GND, from the hatch end, where Din is) go up through a Ø4 hole in the floor next
-  to each strip; seal it with silicone after threading, as it opens the sealed space above the floor. A ray trace of
-  the camera's whole frame (2026-11-01) hits none of it.
+  calibration evens that out); along it 15 LEDs face the card, from −127 to +106 mm (the card is ±99). Each strip lies
+  in a channel: an outer wall and, more than 20 mm from the camera, an inner one (nearer, it would show at the image's
+  corners), each with a 0.8 mm lip under the strip's edge, clear of the LEDs, besides the strip's own tape.
+  At the drawer's far end each strip goes up through a cutout in the floor, wrapping round a rounded nose (3.4 mm
+  radius at the strip's back; the bend falls in the gap between two LEDs), and its input end (Din, +5 V, GND) lies on
+  a pedestal on top, pads facing up, so the wires can be soldered on later, with the drawer out. A clamp
+  (`led_clamp.stl`, print 2; mirror one) with two M2 screws holds it between the pads and its LED. That LED faces up
+  into the cap: keep it off (LED 0 of each strip). To fit a strip: thread its input end up through the cutout from
+  underneath, lay it on the pedestal and screw the clamp down, then press the rest into its channel toward the hatch
+  (or slide it in from the hatch end first). Seal round the strip in the cutout with silicone, as it opens the sealed
+  space above the floor. They ride out with the drawer: the sill has notches to let the channels through. The wires
+  run along the floor to the ESP32's pins. A ray trace of the camera's whole frame (2026-11-01) hits none of it.
   The glossy glue will show each strip as a bright stripe about 4–10 mm either side of the middle; any position high
   enough for short shadows does that. Diffuse the strips (a frosted cover), set the exposure so the stripe doesn't
   clip, or for none at all, cross-polarise: polariser film over the strips and a crossed one over the lens hole.
@@ -101,7 +106,7 @@ calculator shows other values.
 - `tools/build_housing.py` (run with `~/boat-sim/cad/.venv/bin/python -I`, options `--fit`, `--room`, `--sheet`,
   `--margin`, or `--apex-angle` and `--lens` for a separate cap; it stops if the contents, sightline, view or drawer
   don't fit) writes the cap (`housing.step`, `housing.stl`), the drawer (`drawer.step`, `drawer.stl`), `housing.glb`
-  (both, with stand-ins for the camera, ribbon, ESP32 and LED strips), the camera's cover and the ESP32's clamps (`camera_cover.step/.stl`,
+  (both, with stand-ins for the camera, ribbon, ESP32 and LED strips), the camera's cover and the ESP32's and LED strips' clamps (`camera_cover.step/.stl`, `led_clamp.step/.stl`,
   `esp32_clamp.step/.stl`) and `housing.json` (the numbers).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator; its

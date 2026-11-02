@@ -79,11 +79,13 @@ CAM = 4.0                      # the camera module's height, lens to back
 # the hatch: the raised floor is a drawer that slides out of the cap's +z end, through a frame 14 mm in from the end
 # (the walls and ridge carry on past it as a hood), its end plate pressing a gasket cord against the frame
 HATCH = dict(frame=3.0, top_bar=11.0, hood=8.0, plate=3.0, slide=0.4, groove=(2.0, 1.2), sill_drop=3.0,
-             boss=4.5, boss_low=3.5, insert=4.0, screw=3.4, boss_len=8.0, handle=(30.0, 6.0, 8.0), pass_room=1.4, seal_gap=5.2)
-# All three thumbscrews sit outside the gasket's loop, so their holes can't let water in. top_bar: the frame's top,
-# tall enough for the top screw. The opening is only as wide as the drawer needs: the floor's full width at floor
-# level, then a column the ESP32 passes through (pass_room either side), then the walls' slope; that leaves solid
-# frame in the two bottom corners for the lower screws, seal_gap clear of the opening (hole, wall, groove, wall)
+             boss=4.5, insert=4.0, screw=3.4, boss_len=8.0, handle=(30.0, 6.0, 8.0), pass_room=1.4, band_room=0.6,
+             tab=(5.0, 9.0), tab_screw=4.5, block=10.0)
+# Two thumbscrews, both outside the gasket's loop, so their holes can't let water in: one in the frame's top bar
+# (top_bar: tall enough for it), one under the floor at the bottom middle, through a tab on the end plate (tab: half
+# its width and how far it reaches below the floor) into a block behind the sill. The opening is only as wide as the
+# drawer needs: full width (the walls less the frame) from the floor up past the LED strips' upturned ends and their
+# clamps (band_room above them), then a column the ESP32 passes through (pass_room either side), then the walls' slope.
 ROOM = 3.0                     # wiggle room around what goes inside
 # The mounts on the drawer. The camera (OV5640 module, 8 x 8 x 4, its ribbon leaving one side in the plane of its
 # back) sits lens down with its face on the floor's top, so the lens is at the floor's top, looking down through a
@@ -113,10 +115,14 @@ ESP_MOUNT = dict(at=64.0, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14.3), not
 # lines under the drawer's floor, one either side of the camera, as close in as the clips' inner legs allow, facing
 # down. Light from beside the camera keeps the moths' shadows short and under them (the bench test of 2026-10-06), and
 # from both sides they fill each other's. Each lies in a channel: an outer wall and, away from the camera, an inner
-# one, each with a lip under the strip's edge (clear of the LEDs), as well as the strip's own adhesive. They slide out
-# with the drawer; the sill has notches to let them through, and their wires go up through a hole near the hatch.
-LED = dict(width=11.96, thick=2.7, clear=0.15, wall=1.0, lip=0.8, lip_t=0.8, leg_room=0.5, count=14, pitch=16.67,
-           start=120.0, open_cam=20.0, wire_hole=4.0, wire_z=122.5)
+# one, each with a lip under the strip's edge (clear of the LEDs), as well as the strip's own adhesive. At the drawer's
+# far end each strip goes up through a cutout in the floor, wrapping round a rounded nose (`nose`, the radius of its
+# back: the bend falls between two LEDs), and its input end lies on a pedestal on top, its pads facing up to solder
+# the wires to, held by a screwed clamp. That end's LED faces up into the cap: keep it off. The sill has notches to
+# let the channels through when the drawer slides out.
+LED = dict(width=11.96, thick=2.7, clear=0.15, wall=1.0, lip=0.8, lip_t=0.8, leg_room=0.5, count=16, pitch=16.67,
+           open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.6, 0.9), top_len=12.5, clamp=2.0,
+           clamp_x=2.0, clamp_out=19.0, screw_x=4.2, screw_z=(1.8, 6.6), pilot=1.6, screw=2.4, pilot_depth=5.0)
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
 
 
@@ -298,26 +304,27 @@ def hatch_geometry(p, x_in):
     trap = lambda inset, y0, y1: [(-(x_in(y0) - inset), y0), (x_in(y0) - inset, y0), (x_in(y1) - inset, y1), (-(x_in(y1) - inset), y1)]   # noqa: E731
     z_out = L / 2 - h["hood"]                                 # the plate's outer face
     z_frame = z_out - h["plate"] - h["frame"]                 # the frame's inner face
-    # the opening, right half from the bottom up, then mirrored: the floor's slot, the ESP32's column, the walls' slope
-    slot = floor + WALL + 0.6
+    # the opening, right half from the bottom up, then mirrored: full width past the LED ends, the ESP32's column, the
+    # walls' slope
+    band = led_band_top(p) + h["band_room"]
     col = p["fit"][1] / 2 + h["pass_room"]
     side = lambda y: x_in(y) - h["frame"]                    # noqa: E731
     meet = floor + (x_in(floor) - h["frame"] - col) * math.tan(math.radians(p["pitch"]))   # where the slope reaches the column
+    assert band < meet, "the LED ends reach above where the opening narrows to the column"
     y_top = top - h["top_bar"]
-    right = [(side(floor), floor), (side(floor), slot), (col, slot), (col, meet), (side(y_top), y_top)]
+    right = [(side(floor), floor), (side(band), band), (col, band), (col, meet), (side(y_top), y_top)]
     opening = right + [(-x, y) for x, y in reversed(right)]
     plate = trap(h["slide"], floor, top - h["slide"])         # the end plate, inside the hood with a slide gap
-    # the lower screws: in the frame's bottom corners, seal_gap clear of the opening (above the slot, outside the column)
-    y_low = slot + h["seal_gap"]
-    x_low = (col + h["seal_gap"] + x_in(y_low) - (h["insert"] / 2 + 0.8)) / 2
-    top_boss = (0.0, top - h["top_bar"] / 2)                  # the third screw, in the frame's top bar
-    return dict(top=top, z_out=z_out, z_frame=z_frame, opening=opening, plate=plate, column=col,
-                bosses=[(-x_low, y_low), (x_low, y_low), top_boss], boss_r=[h["boss_low"], h["boss_low"], h["boss"]])
+    top_boss = (0.0, top - h["top_bar"] / 2)                  # the top screw, in the frame's top bar
+    bottom_screw = (0.0, floor - h["tab_screw"])              # the bottom one, through the plate's tab, under the floor
+    return dict(top=top, z_out=z_out, z_frame=z_frame, opening=opening, plate=plate, column=col, band=band,
+                bosses=[top_boss], boss_r=[h["boss"]], bottom_screw=bottom_screw)
 
 
 def hatch_frame(p, body, x_in):
-    """The cap's side of the hatch: open the +z end above the rails, then a frame for the plate to close on, three bosses
-    for M3 heat-set inserts (the lower two running the full length), and a sill under the opening that slopes outward."""
+    """The cap's side of the hatch: open the +z end above the rails, then a frame for the plate to close on, a boss for
+    an M3 heat-set insert in its top bar, a sill under the opening that slopes outward, and behind the sill a block for
+    the bottom screw's insert."""
     h, L, floor, bottom = HATCH, p["length"], p["floor"], p["bottom"]
     g = hatch_geometry(p, x_in)
     cavity = [(-x_in(floor), floor), (x_in(floor), floor), (x_in(g["top"]), g["top"]), (-x_in(g["top"]), g["top"])]
@@ -327,15 +334,8 @@ def hatch_frame(p, body, x_in):
     # the frame: the cavity's outline less the opening, 3 mm thick
     frame = poly(cavity).extrude(h["frame"]).cut(poly(g["opening"]).extrude(h["frame"])).translate((0, 0, g["z_frame"]))
     body = body.union(frame)
-    for i, ((bx, by), br) in enumerate(zip(g["bosses"], g["boss_r"])):   # bosses behind the frame, with holes for the inserts
-        # the lower two run the cap's whole length, a rib along each wall from the frame to the far end
-        z_start = -L / 2 if i < 2 else g["z_frame"] - h["boss_len"]
-        run = g["z_frame"] + h["frame"] - z_start
-        boss = cq.Workplane("XY").center(bx, by).circle(br).extrude(run).translate((0, 0, z_start))
-        if i < 2:                                             # webbed into the wall along its whole length
-            sx = 1 if bx > 0 else -1
-            web = [(bx, by - br), (sx * (x_in(by - br) + 1), by - br), (sx * (x_in(by + br) + 1), by + br), (bx, by + br)]
-            boss = boss.union(poly(web).extrude(run).translate((0, 0, z_start)))
+    for (bx, by), br in zip(g["bosses"], g["boss_r"]):         # a boss behind the frame, with a hole for the insert
+        boss = cq.Workplane("XY").center(bx, by).circle(br).extrude(h["boss_len"] + h["frame"]).translate((0, 0, g["z_frame"] - h["boss_len"]))
         body = body.union(boss.intersect(poly(cavity).extrude(L).translate((0, 0, -L / 2))))
         body = body.cut(cq.Workplane("XY").center(bx, by).circle(h["insert"] / 2).extrude(h["boss_len"]).translate((0, 0, g["z_frame"] + h["frame"] - h["boss_len"])))
     # the sill: the end of the open space under the floor, closed from the frame out, its top under the plate and then
@@ -351,13 +351,21 @@ def hatch_frame(p, body, x_in):
         x0n, x1n = lg["slot"][0] - LED["wall"] - 0.5, lg["x_wall"] + 0.4
         notch = cq.Workplane("XY").box(x1n - x0n, lg["depth"] + 0.5, L / 2 - z0 + 2).translate((sx * (x0n + x1n) / 2, floor - (lg["depth"] + 0.5) / 2 + 0.01, (z0 + L / 2) / 2))
         body = body.cut(notch)
+    # the bottom screw: a slot through the sill for the plate's tab, and behind where the tab closes, a block with the
+    # insert's hole
+    tw, td = h["tab"]
+    z_face = g["z_frame"] + h["frame"]                        # where the plate closes
+    body = body.cut(cq.Workplane("XY").box(2 * tw + 0.6, td + 0.31, L / 2 + 1 - z_face).translate((0, floor - (td + 0.3) / 2 + 0.005, (z_face + L / 2 + 1) / 2)))
+    body = body.union(cq.Workplane("XY").box(2 * tw, td, h["block"]).translate((0, floor - td / 2, z_face - h["block"] / 2)))
+    bx, by = g["bottom_screw"]
+    body = body.cut(cq.Workplane("XY").center(bx, by).circle(h["insert"] / 2).extrude(h["boss_len"]).translate((0, 0, z_face - h["boss_len"])))
     return body
 
 
 def drawer(p):
     """The drawer: the floor the camera and the ESP32 sit on (it rides on the rails, through the frame) and the end
-    plate that closes the hatch, with a gasket groove on its inner face (around the opening, down to the floor), three
-    screw holes and a pull."""
+    plate that closes the hatch, with a gasket groove on its inner face (around the opening, down to the floor), a tab
+    under the floor for the bottom screw, the two screw holes and a pull."""
     h, L, floor, bottom, corner = HATCH, p["length"], p["floor"], p["bottom"], p["corner"]
     base = math.radians(p["pitch"])
     x_in = lambda y: corner - WALL / math.sin(base) - (y - bottom) / math.tan(base)   # noqa: E731
@@ -368,8 +376,8 @@ def drawer(p):
     tray = cq.Workplane("XY").box(2 * half, WALL, z1 - z0).translate((0, floor + WALL / 2, (z0 + z1) / 2))
     groove, bosses = camera_mount(p)
     esp_add, esp_cut = esp32_mount(p)
-    channels, wire_holes = led_channels(p)
-    tray = tray.cut(camera_hole(p)).cut(groove).cut(esp_cut).union(bosses).union(esp_add).union(channels).cut(wire_holes)
+    led_add, led_cutouts, led_pilots = led_channels(p)
+    tray = tray.cut(camera_hole(p)).cut(groove).cut(esp_cut).cut(led_cutouts).union(bosses).union(esp_add).union(led_add).cut(led_pilots)
     plate = poly(g["plate"]).extrude(h["plate"]).translate((0, 0, z1))
     # the gasket groove: a band around the opening, on the plate's inner face, where it presses on the frame
     ow = cq.Wire.assembleEdges(poly(g["opening"]).val().Edges())
@@ -377,7 +385,9 @@ def drawer(p):
             .cut(cq.Workplane("XY").add(cq.Face.makeFromWires(ow.offset2D(h["frame"] / 2 - h["groove"][0] / 2)[0])).wires().toPending().extrude(h["groove"][1])))
     band = band.intersect(cq.Workplane("XY").box(400, 400, 400).translate((0, floor + WALL + 0.5 + 200, 0)))
     plate = plate.cut(band.translate((0, 0, z1)))
-    for bx, by in g["bosses"]:
+    tw, td = h["tab"]                                        # the tab under the floor, for the bottom screw
+    plate = plate.union(cq.Workplane("XY").box(2 * tw, td, h["plate"]).translate((0, floor - td / 2 + 0.01, z1 + h["plate"] / 2)))
+    for bx, by in g["bosses"] + [g["bottom_screw"]]:
         plate = plate.cut(cq.Workplane("XY").center(bx, by).circle(h["screw"] / 2).extrude(h["plate"] + 1).translate((0, 0, z1 - 0.5)))
     hw, hh, hd = h["handle"]                                  # a pull on the outer face, inside the hood's depth
     y_h = floor + (g["top"] - floor) * 0.45
@@ -545,7 +555,9 @@ def esp32_clamps(p):
 
 
 def led_geometry(p):
-    """Where the strips lie: the slot between the channel's walls (x, the outer side), the strip's middle, its z range."""
+    """Where the strips lie: the slot between the channel's walls (x, the outer side), the strip's middle, the nose at
+    the far end (its z) and the strip's run: along it from the input end (s = 0, on top) the flat end on the pedestal,
+    the bend round the nose, then under the floor to the strip's other end."""
     t = math.radians(p["panel_angle"])
     leg_in = p["gap"] / 2 - LOOP / math.tan(t) - (GAP + LEG) / math.sin(t)
     x_leg = lambda y: leg_in - (y - p["bottom"]) / math.tan(t)   # noqa: E731  the clip's inner leg, inside face
@@ -553,32 +565,86 @@ def led_geometry(p):
     x_wall = x_leg(p["floor"]) - e["leg_room"]               # the outer wall's outer face, at the floor (the legs lean in)
     slot_out = x_wall - e["wall"]
     slot_in = slot_out - e["width"] - 2 * e["clear"]
-    z1 = e["start"]
-    z0 = z1 - e["count"] * e["pitch"]
-    return dict(x_wall=x_wall, slot=(slot_in, slot_out), mid=(slot_in + slot_out) / 2, z=(z0, z1),
-                depth=e["thick"] + e["lip_t"])
+    tray_end = -p["length"] / 2 + WALL + HATCH["slide"]
+    z_nose = tray_end + e["nose"] + e["thick"] + e["loop_room"]   # the loop's outside clears the drawer's end
+    bend = math.pi * (e["nose"] + 0.2)                          # along the PCB's middle
+    s_under = e["flat"] + bend                                  # where the strip reaches the floor's underside
+    z_end = z_nose + e["count"] * e["pitch"] - s_under
+    return dict(x_wall=x_wall, slot=(slot_in, slot_out), mid=(slot_in + slot_out) / 2, z=(z_nose, z_end),
+                depth=e["thick"] + e["lip_t"], z_nose=z_nose, s_under=s_under, tray_end=tray_end,
+                y_back_top=p["floor"] + 2 * e["nose"])
+
+
+def led_band_top(p):
+    """The highest the LED ends and their clamps reach above the floor: the hatch's opening is full width up to here."""
+    e = LED
+    return p["floor"] + 2 * e["nose"] + e["thick"] + e["clamp"]
 
 
 def led_channels(p):
-    """The two channels under the drawer's floor (added), and the wire holes up through it (returned to cut)."""
+    """The two channels under the drawer's floor, and at the far end the noses and the pedestals with their curbs and
+    screw blocks (added); the cutouts in the floor's far end they go up through (cut before), and the clamps' pilot
+    holes (cut after). Returns (added, cutouts, pilots)."""
     e, g = LED, led_geometry(p)
-    floor, (z0, z1), depth = p["floor"], g["z"], g["depth"]
-    box = lambda dx, dy, dz, x, y, zz: cq.Workplane("XY").box(dx, dy, dz).translate((x, y, zz))   # noqa: E731
-    out, holes = None, None
-    zc, zl = (z0 + z1) / 2, z1 - z0 + 2
+    floor, (zn, z1), depth = p["floor"], g["z"], g["depth"]
+    top = floor + WALL
+    yb = g["y_back_top"]                                       # the strip's back, on the pedestal
+    box = lambda x0, x1, y0, y1, z0, z_1: cq.Workplane("XY").box(x1 - x0, y1 - y0, z_1 - z0).translate(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z_1) / 2))   # noqa: E731
+    si, so = g["slot"]
+    x0, x1 = si - 0.5, so + 0.5                                # the cutout's and nose's width
+    add, cutouts, pilots = None, None, None
     for sx in (-1, 1):
-        si, so = g["slot"]
-        wall = box(e["wall"], depth, zl, sx * (so + e["wall"] / 2), floor - depth / 2, zc)
-        wall = wall.union(box(e["lip"], e["lip_t"], zl, sx * (so - e["lip"] / 2), floor - depth + e["lip_t"] / 2, zc))
+        X = lambda a, b, sx=sx: (min(sx * a, sx * b), max(sx * a, sx * b))   # noqa: E731
+        c0 = zn + 2.0                                           # the channel starts just past the nose
+        part = box(*X(so, so + e["wall"]), floor - depth, floor, c0, z1 + 1)
+        part = part.union(box(*X(so - e["lip"], so), floor - depth, floor - depth + e["lip_t"], c0, z1 + 1))
         # the inner wall stops short of the camera, where it would show at the image's corners
-        for a, b in ((z0 - 1, p["cam_z"] - e["open_cam"]), (p["cam_z"] + e["open_cam"], z1 + 1)):
-            m, n = (a + b) / 2, b - a
-            wall = wall.union(box(e["wall"], depth, n, sx * (si - e["wall"] / 2), floor - depth / 2, m))
-            wall = wall.union(box(e["lip"], e["lip_t"], n, sx * (si + e["lip"] / 2), floor - depth + e["lip_t"] / 2, m))
-        out = wall if out is None else out.union(wall)
-        h = hole_down(sx * g["mid"], floor + WALL + 1, e["wire_z"], e["wire_hole"], WALL + 2)
-        holes = h if holes is None else holes.union(h)
-    return out, holes
+        for a, b in ((c0, p["cam_z"] - e["open_cam"]), (p["cam_z"] + e["open_cam"], z1 + 1)):
+            part = part.union(box(*X(si - e["wall"], si), floor - depth, floor, a, b))
+            part = part.union(box(*X(si, si + e["lip"]), floor - depth, floor - depth + e["lip_t"], a, b))
+        # the nose the strip wraps round, and the pedestal its end lies on (curbs either side, a block for the clamp's screws)
+        nose = cq.Workplane("YZ").center(floor + e["nose"], zn).circle(e["nose"]).extrude(x1 - x0).translate((X(x0, x1)[0], 0, 0))
+        part = part.union(nose.intersect(box(*X(x0, x1), floor, yb, zn - e["nose"] - 1, zn + 1)))
+        z_top = zn + e["top_len"]
+        part = part.union(box(*X(x0, x1), top - 0.01, yb, zn, z_top))
+        part = part.union(box(*X(e["clamp_x"], si - 0.2), top - 0.01, yb + e["thick"], zn, z_top))
+        part = part.union(box(*X(so + 0.15, so + 0.15 + e["curb"][0]), yb - 0.01, yb + e["curb"][1], zn, z_top))
+        add = part if add is None else add.union(part)
+        hole = box(*X(x0, x1), floor - 1, top + 0.01, g["tray_end"] - 1, zn)   # the cutout, open to the drawer's end
+        cutouts = hole if cutouts is None else cutouts.union(hole)
+        for dz in e["screw_z"]:
+            pl = hole_down(sx * e["screw_x"], yb + e["thick"] + 0.01, zn + dz, e["pilot"], e["pilot_depth"])
+            pilots = pl if pilots is None else pilots.union(pl)
+    return add, cutouts, pilots
+
+
+def led_clamps(p):
+    """The clamp over each strip's end, between its pads and its LED (which stays off), with two M2 screws on the inside."""
+    e, g = LED, led_geometry(p)
+    zn, y0 = g["z_nose"], g["y_back_top"] + e["thick"]
+    out = []
+    for sx in (-1, 1):
+        xa, xb = sorted((sx * e["clamp_x"], sx * e["clamp_out"]))
+        c = cq.Workplane("XY").box(xb - xa, e["clamp"], e["flat"] - 2.6).translate(((xa + xb) / 2, y0 + e["clamp"] / 2, zn + (e["flat"] - 2.6) / 2))
+        for dz in e["screw_z"]:
+            c = c.cut(hole_down(sx * e["screw_x"], y0 + e["clamp"] + 1, zn + dz, e["screw"], e["clamp"] + 2))
+        out.append(c)
+    return out
+
+
+def led_strip_solid(p, sx, part="all"):
+    """One strip as a solid: the flat end on top, the bend round the nose, the run under the floor ("straight": the
+    flat end and the run, "bend": the bend)."""
+    e, g = LED, led_geometry(p)
+    zn, z1 = g["z"]
+    w, t = e["width"], e["thick"]
+    box = lambda dy, dz, y, zz: cq.Workplane("XY").box(w, dy, dz).translate((sx * g["mid"], y, zz))   # noqa: E731
+    out = box(t, z1 - zn, p["floor"] - t / 2, (zn + z1) / 2)
+    out = out.union(box(t, e["flat"], g["y_back_top"] + t / 2, zn + e["flat"] / 2))
+    yc = p["floor"] + e["nose"]
+    ring = (cq.Workplane("YZ").center(yc, zn).circle(e["nose"] + t).circle(e["nose"]).extrude(w).translate((sx * g["mid"] - w / 2, 0, 0)))
+    ring = ring.intersect(cq.Workplane("XY").box(w + 1, 40, 40).translate((sx * g["mid"], yc, zn - 20)))
+    return out if part == "straight" else ring if part == "bend" else out.union(ring)
 
 
 def contents(p):
@@ -625,11 +691,8 @@ def contents(p):
         seg = cq.Workplane("XY").box(7.1, 0.15, seg_len + 0.3).rotate((0, 0, 0), (1, 0, 0), -ang).translate((0, (ya + yb) / 2, (za_ + zb_) / 2))
         rib = seg if rib is None else rib.union(seg)
     out["ribbon"] = (rib, (25, 25, 25))
-    lg = led_geometry(p)                                      # the LED strips, in their channels
-    (z0, z1), strips = lg["z"], None
-    for sx in (-1, 1):
-        st = box(LED["width"], LED["thick"], z1 - z0, sx * lg["mid"], p["floor"] - LED["thick"] / 2, (z0 + z1) / 2)
-        strips = st if strips is None else strips.union(st)
+    strips = led_strip_solid(p, -1, "straight").union(led_strip_solid(p, 1, "straight"))   # the LED strips, in their channels
+    out["ledbend"] = (led_strip_solid(p, -1, "bend").union(led_strip_solid(p, 1, "bend")), (40, 40, 40))   # and round their noses
     out["ledstrip"] = (strips, (40, 40, 40))
     p["ribbon_path_mm"] = round(length, 1)
     return out
@@ -665,17 +728,19 @@ def main():
         g = hatch_geometry(p, x_in)
         half = min(g["column"], x_in(y_top) - HATCH["frame"])      # the opening at the ESP32's top
         p["hatch"] = dict(HATCH, opening_half_at_esp32_top=round(half, 1), esp32_half=p["fit"][1] / 2,
-                          screws=[[round(x, 1), round(y, 1)] for x, y in g["bosses"]])
+                          screws=[[round(x, 1), round(y, 1)] for x, y in g["bosses"] + [g["bottom_screw"]]], band=round(g["band"], 1))
         p["checks"]["ESP32 passes through the hatch"] = half >= p["fit"][1] / 2 + 0.5
         # the mounts' loose parts, and the camera, ribbon and ESP32 themselves
         parts["drawer_camera_cover"] = camera_cover(p)
         tabs = esp32_clamps(p)
         parts["drawer_esp32_clamps"] = tabs[0].union(tabs[1]).union(tabs[2]).union(tabs[3])
+        lc = led_clamps(p)
+        parts["drawer_led_clamps"] = lc[0].union(lc[1])
         inside = contents(p)
         solid = lambda w: w.val() if len(w.vals()) == 1 else cq.Compound.makeCompound(w.vals())   # noqa: E731
         held = [inside[k][0] for k in inside if k != "ribbon"]
         # (the camera's cover without its crush ribs, lifted by the squeeze it's meant to put on the camera)
-        mounts = parts["drawer"].union(camera_cover(p, ribs=False).translate((0, CAM_MOUNT["squeeze"], 0))).union(parts["drawer_esp32_clamps"])
+        mounts = parts["drawer"].union(camera_cover(p, ribs=False).translate((0, CAM_MOUNT["squeeze"], 0))).union(parts["drawer_esp32_clamps"]).union(parts["drawer_led_clamps"])
         clash = sum(solid(mounts).intersect(solid(h)).Volume() for h in held)
         p["checks"]["camera and ESP32 sit in their mounts without overlapping them"] = clash < 0.5
         # the LED strips' Dupont plugs, one on every header pin, pointing up: clear of the drawer, its mounts and the cap
@@ -684,7 +749,7 @@ def main():
         p["checks"]["a Dupont plug fits on every pin"] = plug_clash < 0.5
         inside["dupont_plugs"] = (plugs, (60, 60, 66))
         # and the drawer slides out with all of it on, plugs included
-        moving = [parts["drawer"].union(parts["drawer_camera_cover"]).union(parts["drawer_esp32_clamps"])] + [v[0] for v in inside.values()]
+        moving = [parts["drawer"].union(parts["drawer_camera_cover"]).union(parts["drawer_esp32_clamps"]).union(parts["drawer_led_clamps"])] + [v[0] for v in inside.values()]
         worst = 0.0
         for dz in (0, 20, 60, 100, 150, 200, 300):
             worst = max(worst, sum(solid(body).intersect(solid(m.translate((0, 0, dz)))).Volume() for m in moving))
@@ -694,7 +759,8 @@ def main():
         plug_x = BOARD["row"] + ESP_MOUNT["plug"][0] / 2
         p["mounts"] = dict(camera=CAM_MOUNT, esp32=ESP_MOUNT, board_y0=round(y0, 2), esp32_middle_z=zc, flipped=True,
                            esp32_z=[round(zc + BOARD["module"][0], 1), round(zc + BOARD["usb"][1], 1)],
-                           leds=dict(LED, x_mid=round(led_geometry(p)["mid"], 2), z=[round(v, 1) for v in led_geometry(p)["z"]], face_y=round(p["floor"] - LED["thick"], 2)),
+                           leds=dict(LED, x_mid=round(led_geometry(p)["mid"], 2), z=[round(v, 2) for v in led_geometry(p)["z"]], face_y=round(p["floor"] - LED["thick"], 2),
+                                     s_under=round(led_geometry(p)["s_under"], 2), y_back_top=round(led_geometry(p)["y_back_top"], 2)),
                            ribbon_path=p.pop("ribbon_path_mm"), ribbon_flex=67.0, clash_mm3=round(clash, 2), slide_overlap_mm3=round(worst, 2),
                            plug_clash_mm3=round(plug_clash, 2), plug_top=round(plug_top, 2),
                            plug_clear_of_frame=round(x_in(plug_top) - HATCH["frame"] - plug_x, 2),
@@ -705,6 +771,9 @@ def main():
         one = esp32_clamps(p)[0]
         cq.exporters.export(one, str(out / "esp32_clamp.step"))
         cq.exporters.export(one, str(out / "esp32_clamp.stl"), tolerance=0.05, angularTolerance=0.2)
+        one = led_clamps(p)[1]
+        cq.exporters.export(one, str(out / "led_clamp.step"))
+        cq.exporters.export(one, str(out / "led_clamp.stl"), tolerance=0.05, angularTolerance=0.2)
     cq.exporters.export(body, str(out / "housing.step"))
     cq.exporters.export(body, str(out / "housing.stl"), tolerance=0.05, angularTolerance=0.2)
     scene = trimesh.Scene()
