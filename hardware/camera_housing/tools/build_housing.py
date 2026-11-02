@@ -86,6 +86,10 @@ HATCH = dict(frame=3.0, top_bar=11.0, hood=8.0, plate=3.0, slide=0.4, groove=(2.
 # its width and how far it reaches below the floor) into a block behind the sill. The opening is only as wide as the
 # drawer needs: full width (the walls less the frame) from the floor up past the LED strips' upturned ends and their
 # clamps (band_room above them), then a column the ESP32 passes through (pass_room either side), then the walls' slope.
+# The drawer runs in a channel along each side, from the frame to the far end wall: below, the rail it rests on; at the
+# side a face `clear` outside its edge, so it can't shift across; above, a lip `clear` over it reaching `lip` in, so
+# it can't lift. The lip's front end is chamfered over `lead` so the drawer finds its way in.
+RAIL = dict(clear=0.3, lip=1.5, lip_t=1.2, lead=4.0)
 ROOM = 3.0                     # wiggle room around what goes inside
 # The mounts on the drawer. The camera (OV5640 module, 8 x 8 x 4, its ribbon leaving one side in the plane of its
 # back) sits lens down with its face on the floor's top, so the lens is at the floor's top, looking down through a
@@ -302,6 +306,32 @@ def build(p):
         body = body.union(clip)
     if raised:
         body = hatch_frame(p, body, x_in)
+        body = rail_channels(p, body, x_in)
+    return body
+
+
+def rail_channels(p, body, x_in):
+    """The channels the drawer slides in, one along each side from the hatch's frame back to the far end wall."""
+    h, r, L, floor = HATCH, RAIL, p["length"], p["floor"]
+    g = hatch_geometry(p, x_in)
+    half = x_in(floor + WALL) - h["frame"] - h["slide"]       # the drawer's half-width, as in drawer()
+    top = floor + WALL                                        # the drawer's floor's top
+    z0, z1 = -L / 2 + WALL - 0.01, g["z_frame"] + 0.01
+    wall = lambda y: x_in(y) + 0.5                            # noqa: E731  into the cap's wall, to join it
+    for sx in (-1, 1):
+        y_lip0, y_lip1 = top + r["clear"], top + r["clear"] + r["lip_t"]
+        x_face = half + r["clear"]
+        # the side face and the lip, as one section (x, y) running the length: the face from the rail up to the lip,
+        # the lip reaching in over the drawer's edge
+        sec = [(x_face, floor - 0.01), (wall(floor), floor - 0.01), (wall(y_lip1), y_lip1), (x_face - r["lip"], y_lip1),
+               (x_face - r["lip"], y_lip0), (x_face, y_lip0)]
+        sec = [(sx * x, y) for x, y in sec]
+        chan = cq.Workplane("XY").polyline(sec).close().extrude(z1 - z0).translate((0, 0, z0))
+        # the lead-in: the lip's front end cut back at 45 degrees over `lead`
+        xa, xb = sorted((sx * (x_face - r["lip"] - 0.01), sx * (x_face + 0.01)))
+        wedge = (cq.Workplane("YZ").polyline([(y_lip0 - 0.01, z1 + 1), (y_lip0 - 0.01, z1 - r["lead"]), (y_lip1 + 0.01, z1 + 1)]).close()
+                 .extrude(xb - xa).translate((xa, 0, 0)))
+        body = body.union(chan.cut(wedge))
     return body
 
 

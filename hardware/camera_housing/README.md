@@ -28,7 +28,9 @@ corners, with ribs running the cap's length; the LED ends need that room.) The
 end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 8 mm past the
 plate as a hood, and the sill under the opening slopes down and out so water can't stand against the plate. The
 drawer rides on the solid rails beside the clips; the seam between them faces down, inside the trap, out of the
-rain. Checked by sliding it out 300 mm: nothing catches, and the ESP32 clears the frame by 1 mm a side.
+rain. Along each side, from the frame to the far end wall, it runs in a channel: the rail below, a face 0.3 mm
+outside its edge so it can't shift across, and a lip 0.3 mm over it, reaching 1.5 mm in, so it can't lift; the lip's
+front end ramps up over 4 mm so the drawer finds its way in. Checked by sliding it out 300 mm: nothing catches, and the ESP32 clears the frame by 1 mm a side.
 
 The camera and the ESP32 are mounted on the drawer:
 
