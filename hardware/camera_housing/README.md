@@ -31,7 +31,9 @@ clamps, to 158.4 mm, then a column for the
 ESP32, then the walls' slope up to the top bar. (Until 2026-11-01 there were two more screws in the frame's bottom
 corners, with ribs running the cap's length; the LED ends need that room.) The
 end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 12 mm past the
-plate as a hood, and the sill under the opening slopes down and out so water can't stand against the plate. The
+plate as a hood, and the sill under the opening slopes down and out so water can't stand against the plate. To pull
+the drawer out there is a tab on the plate to pinch, 32 mm wide and 8 thick, rounded all over, standing 10 mm out
+(inside the hood), with a shallow dimple top and bottom for the thumb and a finger. The
 drawer rides on the solid rails beside the clips; the seam between them faces down, inside the trap, out of the
 rain. Along each side, from the frame to the far end wall, it runs in a channel: the rail below, a face 0.3 mm
 outside its edge so it can't shift across, and a lip 2 mm thick, 0.3 mm over it, reaching 1.5 mm in, so it can't lift; the lip's
@@ -46,21 +48,23 @@ The camera and the ESP32 are mounted on the drawer:
   bite 0.15 mm, and keys 0.6 mm into a groove in the floor. Its plate presses 0.2 mm on the module's back. The ribbon
   leaves under the plate through a slot in the +z wall. Two lobes take M2 × 6 self-tapping screws into bosses on the
   floor. So the camera can't slide, turn or lift. Print the cover plate-down.
-- ESP32 (the Freenove ESP32-S3 WROOM CAM, its dimensions from Freenove's STEP on the trap-camera branch): it lies
-  upside down, components down and header pins up into the cap, so every pin is free for the LED strips' Dupont
-  jumper plugs and nothing goes through the drawer's floor (the space above it stays sealed). It rests on two ledges
-  under its long edges, notched for the pins' stubs, with its components in a shallow pocket in the floor (0.9 mm of
-  floor left under them). Side stops along its edges and a post past each corner keep it from sliding; a clamp tab
-  (`esp32_clamp.stl`, print 4) on each post, with an M2 screw, reaches back over the board's corner, inside the pin
-  row's spacer, so it can't lift. With a plug on every one of the 40 pins the drawer still slides out: the build
-  checks it. It is tight, though: the plugs' bodies clear the hatch's frame by 0.18 mm. Bend their wires toward the
-  hatch end (they go down to the strips through the floor holes by the hatch), and use only the pins you need. The USB-C
-  ports face the hatch but sit below the floor's top, so a cable can't go in: update the firmware over the air, or
-  unscrew the four tabs and lift the board out. Hold the board when pushing plugs on.
-- Ribbon: the camera socket now faces down, toward the camera, so the ribbon runs low: out of the camera cover's slot,
-  down into a groove in the floor under the board's module (0.5 mm of floor left under it) and up into the socket. A
-  63 mm path for the 67 mm flex (from the listing; check it on the real parts). `ESP_MOUNT["at"]` moves the board
-  along the trap.
+- ESP32 (the Freenove ESP32-S3 WROOM CAM, its dimensions from Freenove's STEP on the trap-camera branch): it lies on
+  the camera's far side, toward the drawer's far end, about 28 mm from where the LED strips come up through the floor,
+  so their wires to its pins are short. It lies upside down, components down and header pins up into the cap, so
+  every pin is free for the LED strips' Dupont jumper plugs and nothing goes through the drawer's floor (the space
+  above it stays sealed). It rests on two ledges under its long edges, notched for the pins' stubs, with its
+  components in a shallow pocket in the floor (0.9 mm of floor left under them). Side stops along its edges and a
+  post past each corner keep it from sliding; a clamp tab (`esp32_clamp.stl`, print 4) on each post, with an M2
+  screw, reaches back over the board's corner, inside the pin row's spacer, so it can't lift. With a plug on every
+  one of the 40 pins the drawer still slides out: the build checks it. It is tight, though: the plugs' bodies clear
+  the hatch's frame by 0.18 mm, so bend their wires flat and use only the pins you need. The USB-C ports face the
+  far end and sit below the floor's top, so a cable can't go in: update the firmware over the air, or unscrew the
+  four tabs and lift the board out. Hold the board when pushing plugs on.
+- Ribbon: the camera socket faces down, toward the camera, so the ribbon runs low: out of the camera cover's slot
+  (on the ESP32's side), down into a groove in the floor under the board's module (the floor is thickened underneath
+  there, 1.5 mm under the groove) and up into the socket. A 63 mm path for the 67 mm flex (from the listing; check it
+  on the real parts). `ESP_MOUNT["at"]` moves the board along the trap and `ESP_MOUNT["dir"]` picks which side of the
+  camera it's on.
 
 - LED strips: two lines of the WS2812B strip from [../led_strip](../led_strip) (5 V, waterproof, 60/m; 9.5 mm wide,
   its silicone one dome from edge to edge, 1/8 in at its apex from the strip's back, measured 2026-11-01). The build
@@ -217,7 +221,7 @@ slivers where it nears the plate's edge (along the sloped sides it runs out to t
 | Part | File | Print it | Supports | Size on the bed × height |
 |---|---|---|---|---|
 | Cap | `housing.stl` | standing on its closed far end | tree supports, ~1,400 mm² (drip edges, the eye's hole, the clips' lead-ins) | 104 × 126, 278 mm tall |
-| Drawer | `drawer.stl` | standing on its end plate's outer face | tree supports under the plate round the pull (7 mm high) | 64 × 56, 272 mm tall |
+| Drawer | `drawer.stl` | standing on its end plate's outer face | tree supports under the plate round the pull tab (10 mm high) | 64 × 56, 272 mm tall |
 | Camera cover | `camera_cover.stl` | plate side down | none (the ribbon slot bridges 7.6 mm) | 25 × 12 × 6 |
 | ESP32 clamp tab | `esp32_clamp.stl`, print 4 (they are flat, so a tab turned over fits the other side) | flat | none | 6 × 6 × 2 |
 | LED clamp bar | `led_clamp.stl` | flat | none | 37 × 8 × 2.5 |
