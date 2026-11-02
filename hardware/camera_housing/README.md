@@ -19,11 +19,12 @@ clips. The camera sits on the floor, lens down through the hole, and the ESP32 l
 
 The floor is a drawer: it slides out of the cap's +z end with the camera and the ESP32 on it. Its 3 mm end plate
 closes on a 3 mm frame 14 mm in from the end, pressing a soft gasket cord (TPU or foam, in a 2 × 1.2 mm U-shaped
-groove on the plate) against it, held by four M3 screws into heat-set inserts, all outside the gasket's loop so their
-holes can't let water past it: one in an 11 mm bar of frame under the ridge, and three under the floor. Below the
-floor the end plate carries on down 5.8 mm as a skirt, wall to wall, filling the end of the space under the drawer
-(the sill's gaps for the LED channels included); a screw in each of its bottom corners goes into the rail behind, at
-the bottom corners of the triangle, and one at the bottom middle, through a tab, into a block behind the sill. The
+groove on the plate) against it, held by three M3 screws into heat-set inserts, all outside the gasket's loop so
+their holes can't let water past it: one in an 11 mm bar of frame under the ridge, and one in each bottom corner of
+the triangle. Below the floor the end plate carries on down 7.4 mm as a skirt, wall to wall, filling the end of the
+space under the drawer (the sill's gaps for the LED channels included); each corner screw goes through it, 4 mm below
+the floor, into an insert in a solid block joined to the rail behind, with about 2 mm of plastic all round the insert
+along its 8 mm. The
 opening is full width (the walls less the frame) from the floor up past the LED strips' upturned ends and their
 clamps, to 158.4 mm, then a column for the
 ESP32, then the walls' slope up to the top bar. (Until 2026-11-01 there were two more screws in the frame's bottom

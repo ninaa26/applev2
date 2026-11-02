@@ -80,13 +80,12 @@ CAM = 4.0                      # the camera module's height, lens to back
 # (the walls and ridge carry on past it as a hood), its end plate pressing a gasket cord against the frame
 HATCH = dict(frame=3.0, top_bar=11.0, hood=8.0, plate=3.0, slide=0.4, groove=(2.0, 1.2), sill_drop=3.0,
              boss=4.5, insert=4.0, screw=3.4, boss_len=8.0, handle=(30.0, 6.0, 8.0), pass_room=1.4, band_room=0.6,
-             tab=(5.0, 9.0), tab_screw=4.5, block=10.0, skirt=5.8, corner=(25.6, 2.5))
-# Four screws, all outside the gasket's loop, so their holes can't let water in: one in the frame's top bar (top_bar:
-# tall enough for it), and three under the floor. Below the floor the end plate carries on down as a skirt (`skirt`
-# deep, wall to wall), which fills the end of the space under the drawer, the sill's gaps for the LED channels
-# included; a screw in each of its bottom corners (`corner`: out from the middle, down from the floor) goes into an
-# insert in the rail behind, and one at the bottom middle, through a tab (tab: half its width and how far it reaches
-# below the floor), into a block behind the sill. The opening is only as wide as the
+             block=10.0, backing=2.0, skirt=7.4, corner=(25.6, 4.0))
+# Three screws, all outside the gasket's loop, so their holes can't let water in: one in the frame's top bar (top_bar:
+# tall enough for it), and one in each bottom corner of the triangle. Below the floor the end plate carries on down as
+# a skirt (`skirt` deep, wall to wall), which fills the end of the space under the drawer, the sill's gaps for the LED
+# channels included; each corner screw (`corner`: out from the middle, down from the floor) goes through it into an
+# insert in a solid block behind (`block` long), at least `backing` of plastic round the insert, joined to the rail. The opening is only as wide as the
 # drawer needs: full width (the walls less the frame) from the floor up past the LED strips' upturned ends and their
 # clamps (band_room above them), then a column the ESP32 passes through (pass_room either side), then the walls' slope.
 # The drawer runs in a channel along each side, from the frame to the far end wall: below, the rail it rests on; at the
@@ -357,14 +356,13 @@ def hatch_geometry(p, x_in):
     opening = right + [(-x, y) for x, y in reversed(right)]
     plate = trap(h["slide"], floor, top - h["slide"])         # the end plate, inside the hood with a slide gap
     top_boss = (0.0, top - h["top_bar"] / 2)                  # the top screw, in the frame's top bar
-    bottom_screw = (0.0, floor - h["tab_screw"])              # the bottom one, through the plate's tab, under the floor
     cx, cd = h["corner"]                                      # and one in each of the skirt's bottom corners, into the rails
     corners = [(-cx, floor - cd), (cx, floor - cd)]
     y_skirt = floor - h["skirt"]
     skirt = [(-(x_in(floor) - h["slide"]), floor + 0.01), (x_in(floor) - h["slide"], floor + 0.01),
              (x_in(y_skirt) - h["slide"], y_skirt), (-(x_in(y_skirt) - h["slide"]), y_skirt)]
     return dict(top=top, z_out=z_out, z_frame=z_frame, opening=opening, plate=plate, column=col, band=band,
-                bosses=[top_boss], boss_r=[h["boss"]], bottom_screw=bottom_screw, corner_screws=corners, skirt=skirt, y_skirt=y_skirt)
+                bosses=[top_boss], boss_r=[h["boss"]], corner_screws=corners, skirt=skirt, y_skirt=y_skirt)
 
 
 def hatch_frame(p, body, x_in):
@@ -397,17 +395,18 @@ def hatch_frame(p, body, x_in):
         x0n, x1n = lg["slot"][0] - LED["wall"] - 0.5, lg["x_wall"] + 0.4
         notch = cq.Workplane("XY").box(x1n - x0n, lg["notch"], L / 2 - z0 + 2).translate((sx * (x0n + x1n) / 2, floor - lg["notch"] / 2 + 0.01, (z0 + L / 2) / 2))
         body = body.cut(notch)
-    # the bottom screw: a slot through the sill for the plate's tab, and behind where the tab closes, a block with the
-    # insert's hole
-    tw, td = h["tab"]
     z_face = g["z_frame"] + h["frame"]                        # where the plate closes
-    body = body.cut(cq.Workplane("XY").box(2 * tw + 0.6, td + 0.31, L / 2 + 1 - z_face).translate((0, floor - (td + 0.3) / 2 + 0.005, (z_face + L / 2 + 1) / 2)))
-    body = body.union(cq.Workplane("XY").box(2 * tw, td, h["block"]).translate((0, floor - td / 2, z_face - h["block"] / 2)))
     # the skirt's slot: from the floor down past the skirt, wall to wall, from where the plate closes out to the end
     y_cut = g["y_skirt"] - 0.3
     slot = [(-x_in(floor), floor + 0.01), (x_in(floor), floor + 0.01), (x_in(y_cut), y_cut), (-x_in(y_cut), y_cut)]
     body = body.cut(poly(slot).extrude(L / 2 + 1 - z_face).translate((0, 0, z_face)))
-    for bx, by in [g["bottom_screw"]] + g["corner_screws"]:   # the inserts: the middle one's block, the corners' rails
+    # behind each corner screw, a solid block round its insert (`backing` all round, `block` long), joined to the rail
+    # and kept inside the cap's walls and below the floor, then the insert's hole
+    r_b = h["insert"] / 2 + h["backing"]
+    inside = poly([(-x_in(floor), floor - 0.01), (x_in(floor), floor - 0.01), (x_in(p["bottom"]), p["bottom"]), (-x_in(p["bottom"]), p["bottom"])]).extrude(h["block"]).translate((0, 0, z_face - h["block"]))
+    for bx, by in g["corner_screws"]:
+        block = cq.Workplane("XY").box(2 * r_b, 2 * r_b, h["block"]).translate((bx, by, z_face - h["block"] / 2))
+        body = body.union(block.intersect(inside))
         body = body.cut(cq.Workplane("XY").center(bx, by).circle(h["insert"] / 2).extrude(h["boss_len"]).translate((0, 0, z_face - h["boss_len"])))
     return body
 
@@ -415,7 +414,7 @@ def hatch_frame(p, body, x_in):
 def drawer(p):
     """The drawer: the floor the camera and the ESP32 sit on (it rides on the rails, through the frame) and the end
     plate that closes the hatch, with a gasket groove on its inner face (around the opening, down to the floor), a tab
-    under the floor for the bottom screw, the two screw holes and a pull."""
+    under the floor (the skirt), the three screw holes and a pull."""
     h, L, floor, bottom, corner = HATCH, p["length"], p["floor"], p["bottom"], p["corner"]
     base = math.radians(p["pitch"])
     x_in = lambda y: corner - WALL / math.sin(base) - (y - bottom) / math.tan(base)   # noqa: E731
@@ -435,10 +434,8 @@ def drawer(p):
             .cut(cq.Workplane("XY").add(cq.Face.makeFromWires(ow.offset2D(h["frame"] / 2 - h["groove"][0] / 2)[0])).wires().toPending().extrude(h["groove"][1])))
     band = band.intersect(cq.Workplane("XY").box(400, 400, 400).translate((0, floor + WALL + 0.5 + 200, 0)))
     plate = plate.cut(band.translate((0, 0, z1)))
-    tw, td = h["tab"]                                        # under the floor: the skirt, and the tab for the middle screw
-    plate = plate.union(poly(g["skirt"]).extrude(h["plate"]).translate((0, 0, z1)))
-    plate = plate.union(cq.Workplane("XY").box(2 * tw, td, h["plate"]).translate((0, floor - td / 2 + 0.01, z1 + h["plate"] / 2)))
-    for bx, by in g["bosses"] + [g["bottom_screw"]] + g["corner_screws"]:
+    plate = plate.union(poly(g["skirt"]).extrude(h["plate"]).translate((0, 0, z1)))   # under the floor: the skirt
+    for bx, by in g["bosses"] + g["corner_screws"]:
         plate = plate.cut(cq.Workplane("XY").center(bx, by).circle(h["screw"] / 2).extrude(h["plate"] + 1).translate((0, 0, z1 - 0.5)))
     hw, hh, hd = h["handle"]                                  # a pull on the outer face, inside the hood's depth
     y_h = floor + (g["top"] - floor) * 0.45
@@ -830,7 +827,7 @@ def main():
         g = hatch_geometry(p, x_in)
         half = min(g["column"], x_in(y_top) - HATCH["frame"])      # the opening at the ESP32's top
         p["hatch"] = dict(HATCH, opening_half_at_esp32_top=round(half, 1), esp32_half=p["fit"][1] / 2,
-                          screws=[[round(x, 1), round(y, 1)] for x, y in g["bosses"] + [g["bottom_screw"]] + g["corner_screws"]], band=round(g["band"], 1))
+                          screws=[[round(x, 1), round(y, 1)] for x, y in g["bosses"] + g["corner_screws"]], band=round(g["band"], 1))
         p["checks"]["ESP32 passes through the hatch"] = half >= p["fit"][1] / 2 + 0.5
         # the mounts' loose parts, and the camera, ribbon and ESP32 themselves
         parts["drawer_camera_cover"] = camera_cover(p)
