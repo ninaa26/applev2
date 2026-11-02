@@ -1,26 +1,26 @@
 {
  "force_N": 50.0,
  "mesh": {
-  "nodes": 51695,
-  "tets": 198722,
+  "nodes": 51797,
+  "tets": 199700,
   "size_mm": 1.2
  },
- "max_von_mises_MPa": 1.97,
+ "max_von_mises_MPa": 2.01,
  "at_mm": [
-  -43.0,
-  120.2,
-  1.5
+  43.4,
+  119.4,
+  2.3
  ],
- "max_across_layers_MPa": 1.8,
+ "max_across_layers_MPa": 1.83,
  "max_move_mm": 0.022,
- "steady_N": 9.2,
- "steady_max_von_mises_MPa": 0.36,
+ "steady_N": 9.4,
+ "steady_max_von_mises_MPa": 0.38,
  "limits_MPa": {
   "along": 45.0,
   "across": 20.0,
   "creep": 5.0
  },
- "safety_factor_peak": 22.8,
- "safety_factor_across_layers": 11.1,
- "safety_factor_creep": 13.8
+ "safety_factor_peak": 22.4,
+ "safety_factor_across_layers": 10.9,
+ "safety_factor_creep": 13.2
 }

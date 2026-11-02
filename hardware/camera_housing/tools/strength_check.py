@@ -16,6 +16,10 @@ Checked:
    clips: the bending stress runs along the trap, across the layer lines, so it is checked against layer adhesion.
 3. The clips' walls carrying the panels' pull, the bolts' bearing on the printed legs, and the corrugated sheet
    around the bolt holes (bearing and tear-out), which is likely the weakest link.
+4. The antenna's boss on the ridge, levered by the whip: wind on the whip (a 30 m/s gust) and, as the peak, a branch or
+   a hand pushing its tip sideways with 10 N. The boss bends as a tube (its outside, less the bore) at the roof; with
+   the cap printed standing on one end that stress runs along the layers. The plate under the nut takes the prying
+   load as shear round the hole.
 
 Material numbers are typical datasheet values, not measured: PETG ~45 MPa along the layers, ~20 MPa across them
 (layer adhesion, conservative), steady stress kept under 5 MPa for creep; corrugated polypropylene (coroplast) skins
@@ -43,7 +47,11 @@ HERE = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().pare
 G = 9.81
 PETG = dict(E=2100.0, nu=0.38, rho=1.27e-3, along=45.0, across=20.0, creep=5.0)   # MPa, g/mm3
 SHEET = dict(skin=0.25, tensile=25.0, shear=15.0)                                  # coroplast, mm and MPa
-MASS_G = dict(trap=60.0, card=15.0, esp32=10.0, camera=3.0, battery=400.0, led_strips=30.0, screws=5.0)   # g, estimates (battery: planned)
+MASS_G = dict(trap=60.0, card=15.0, esp32=10.0, camera=3.0, battery=400.0, led_strips=30.0, screws=5.0,
+              radio=3.0, antenna=16.0)   # g, estimates (battery: planned; radio with its header; whip, bulkhead and pigtail)
+WHIP_AREA = 990.0          # mm2, the whip's side area from its profile in build_housing.py (knurl, boot, whip, tip)
+WHIP_CENTRE = 70.0         # mm, that area's centre above the whip's base
+WIND = dict(v=30.0, rho=1.225e-12, cd=1.2)  # m/s gust, air in t/mm3 (so N from mm/s), drag of a cylinder
 PEAK_N = 50.0
 
 
@@ -154,7 +162,7 @@ def main():
     A, I, yc, ymin, ymax, vol = section_properties(p)
     cap_g = vol * PETG["rho"]
     # the drawer and its printed clamps and cover, where they've been built
-    printed = [HERE / f for f in ("drawer.stl", "camera_cover.stl", "led_clamp.stl")] + [HERE / "esp32_clamp.stl"] * 4
+    printed = [HERE / f for f in ("drawer.stl", "camera_cover.stl", "led_clamp.stl", "radio_clamp.stl")] + [HERE / "esp32_clamp.stl"] * 4
     drawer_g = sum(trimesh.load(f).volume for f in printed if f.exists()) * PETG["rho"]
     steady_n = (cap_g + drawer_g + sum(MASS_G.values())) * G / 1000
     out = {"masses_g": dict(MASS_G, cap=round(cap_g), drawer_and_clamps=round(drawer_g)), "steady_N": round(steady_n, 1), "peak_N": PEAK_N, "checks": {}}
@@ -188,6 +196,23 @@ def main():
             per_side_N=round(side, 1), wall_MPa=round(wall, 3), per_bolt_N=round(per_bolt, 1),
             leg_bearing_MPa=round(leg_bearing, 2), sheet_bearing_MPa=round(sheet_bearing, 1),
             sheet_tear_out_MPa=round(tear, 2), sheet_bearing_allowed_MPa=SHEET["tensile"], sheet_shear_allowed_MPa=SHEET["shear"])
+    # 4. the antenna's boss, levered by the whip
+    a = p.get("antenna")
+    if a:
+        lever0 = a["whip_base"] - a["boss_top"]               # from the boss's top to the whip's base
+        wind = 0.5 * WIND["rho"] * (WIND["v"] * 1000) ** 2 * WIND["cd"] * WHIP_AREA   # N (t/mm3 * (mm/s)^2 * mm2)
+        root = a["boss_top"] - (a["boss"] / 2) * (p["apex"] - p["bottom"]) / p["corner"]   # where the boss leaves the roof
+        D, d = a["boss"], a["bore"]
+        Z = math.pi * (D ** 4 - d ** 4) / (32 * D)          # the tube's section modulus
+        for name, F, arm in (("steady (30 m/s gust on the whip)", wind, lever0 + WHIP_CENTRE), ("peak (10 N on the whip's tip)", 10.0, lever0 + 170.0)):
+            M_top = F * arm                                  # at the plate
+            M_root = F * (arm + a["boss_top"] - root)        # where the boss meets the roof
+            pry = M_top / (a["sma"]["washer"][0] / 2)        # the washer's edge prying on the plate
+            shear = pry / (math.pi * a["hole"] * a["plate"])
+            out["checks"][f"antenna boss, {name}"] = dict(
+                force_N=round(F, 2), moment_at_roof_Nmm=round(M_root), boss_bending_MPa=round(M_root / Z, 2),
+                plate_shear_MPa=round(shear, 2), allowed_MPa=PETG["creep"] if name.startswith("steady") else PETG["along"],
+                plate_shear_allowed_MPa=round(PETG["along"] / 2, 1))
     out["section"] = dict(area_mm2=round(A), I_mm4=round(I), centroid_y=round(yc, 1))
     (HERE / "strength.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))

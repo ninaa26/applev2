@@ -4,8 +4,9 @@
 
 (.venv from tools/requirements-sim.txt.) Reads housing.json, housing.stl and housing.glb; writes rain.json and rain.png.
 
-The model: the cap (housing.stl), the drawer with its end plate and what it carries (housing.glb), the two roof panels as 3 mm sheets from the floor's edges up into the clips, the
-floor, and the sticky card. Two stages:
+The model: the cap (housing.stl), the drawer with its end plate and what it carries (housing.glb), the antenna on the
+ridge with its bulkhead (housing.glb's fixed_ parts), the two roof panels as 3 mm sheets from the floor's edges up into
+the clips, the floor, and the sticky card. Two stages:
 1. Rain: parallel rays from straight down to 60° off vertical (wind-driven), from 12 directions around, on a 3 mm
    grid. Each ray wets the first surface it hits. Checked: does any rain reach the inside of the cap (the sealed space:
    above the drawer's floor, behind the hatch's frame, where the gasket seals), how much lands on the end plate or in
@@ -14,8 +15,9 @@ floor, and the sticky card. Two stages:
 2. Run-off: drops start on the wet outside of the cap and flow downhill over the surfaces (0.5 mm steps, kept on the
    surface), until they reach a surface facing down, where they drip; each drip falls straight down, and if it lands
    on the cap or a panel it runs on from there (up to six times). Checked: where the drips end up (outside the trap,
-   on its floor or card inside, on the camera), and whether any drop's path crosses a clip's bolt head (the hole and
-   a washer around it), a way into the gap between the clip and the panel.
+   on its floor or card inside, on the camera), whether any drop's path crosses a clip's bolt head (the hole and
+   a washer around it), a way into the gap between the clip and the panel, and how many reach the antenna bulkhead's
+   seal (its nut and washer on the boss, where the O-ring keeps water out). Drops also start on the wet whip.
 
 Not modelled: water creeping through FDM layer lines (print with enough walls, or seal), wicking along the 0.25 mm gap
 between a clip and its panel, condensation inside, splashes. These are for the real hose test.
@@ -54,7 +56,13 @@ def main():
     parts = {"cap": cap}
     glb = trimesh.load(HERE / "housing.glb")                  # the drawer, its plate, and what rides on it
     parts["drawer"] = trimesh.util.concatenate([glb.geometry[n].copy().apply_transform(glb.graph.get(n)[0])
-                                                for n in glb.graph.nodes_geometry if not n.startswith("housing")])
+                                                for n in glb.graph.nodes_geometry if not n.startswith(("housing", "fixed_", "content_radio"))])
+    # the antenna and its bulkhead, outside; the radio and the pigtail sit in the sealed space, where only a leak could
+    # reach them (and the drawer's floor and the cap's inside are there to show one), so they're left out: their
+    # ~45,000 small triangles slowed the run-off's surface search about tenfold
+    ant = [n for n in glb.graph.nodes_geometry if n.startswith("fixed_") and not n.startswith(("fixed_cable", "fixed_shrink"))]
+    if ant:
+        parts["antenna"] = trimesh.util.concatenate([glb.geometry[n].copy().apply_transform(glb.graph.get(n)[0]) for n in ant])
     for sx, name in ((-1, "left panel"), (1, "right panel")):
         out = (sx * math.sin(th), math.cos(th))
         parts[name] = slab((sx * W, 0.0), (sx * p["gap"] / 2, p["edge"]), t, out, L)
@@ -76,8 +84,15 @@ def main():
         y, x = q[:, 1], q[:, 0]
         x_in = p["corner"] - 2.0 / math.sin(base) - (y - p["bottom"]) / math.tan(base)
         return (y > floor + 2.0) & (y < p["apex"] - p.get("hanger", {}).get("spine", 0)) & (np.abs(x) < x_in - 0.3)
+    ant_p = p.get("antenna")
+    def in_bore(q):
+        """In the antenna boss's bore, under its plate: inside the cap too."""
+        if not ant_p:
+            return np.zeros(len(q), bool)
+        r = np.hypot(q[:, 0], q[:, 2] - ant_p["at"])
+        return (r < ant_p["bore"] / 2) & (q[:, 1] > p["apex"] - 20) & (q[:, 1] < ant_p["shoulder"])
     def inside_cap(q):
-        return in_outline(q) & (q[:, 2] > -L / 2) & (q[:, 2] < seal_z)   # the sealed space: behind the gasket
+        return (in_outline(q) | in_bore(q)) & (q[:, 2] > -L / 2) & (q[:, 2] < seal_z)   # the sealed space: behind the gasket
     def at_plate(q):
         return in_outline(q) & (q[:, 2] >= seal_z) & (q[:, 2] < L / 2)    # on the end plate or in the gap round it
     def inside_trap(q):
@@ -120,6 +135,9 @@ def main():
     # (the clips' inner legs, inside the trap, also get wet: rain blown in through the trap's open ends, as on any delta trap)
     rng = np.random.default_rng(1)
     start = top[rng.choice(len(top), size=min(400, len(top)), replace=False)]
+    if "antenna" in names:                                  # and rain on the whip, which runs down it to the bulkhead
+        wa = np.where((owner == names.index("antenna")) & wet & (scene.face_normals[:, 1] > -0.15))[0]
+        start = np.r_[start, wa[rng.choice(len(wa), size=min(100, len(wa)), replace=False)]]
     pts = scene.triangles_center[start] + scene.face_normals[start] * 0.05
     path = [pts.copy()]
     lip_y = p["edge"] + p.get("drip", {}).get("up", 0) * math.sin(th) + 1   # above here: run-off from the roof; below: rain on the clip itself
@@ -133,9 +151,11 @@ def main():
         for k in range(n_b + 1):
             bolts.append((c0 + np.array([0, 0, (k - n_b / 2) * 50]), v))
     crossed_bolt = np.zeros(len(pts), bool)
+    at_seal = np.zeros(len(pts), bool)                      # reached the bulkhead's nut and washer on the boss
+    held = np.zeros(len(pts), bool)                         # reached the O-ring and was held back by it
     crossed_at = np.full((len(pts), 3), np.nan)
     g = np.array([0, -1.0, 0])
-    runs_on = {names.index(n) for n in ("cap", "drawer", "left panel", "right panel")}   # a drip landing here keeps running
+    runs_on = {names.index(n) for n in ("cap", "drawer", "left panel", "right panel", "antenna") if n in names}   # a drip landing here keeps running
 
     def flow(alive):
         """Run the alive drops downhill until each drips; returns where each dripped (nan if it never did)."""
@@ -166,6 +186,22 @@ def main():
                 first = idx[go][hit & ~crossed_bolt[idx[go]]]
                 crossed_at[first] = pts[first]
                 crossed_bolt[idx[go]] |= hit
+            if ant_p:
+                # the squeezed O-ring closes the thread's 0.1 mm gap in the hole, but its mesh overlaps the thread's and a
+                # 0.5 mm step slips down between them: a drop under the washer, in the countersink or the hole, is held
+                # back by the ring and runs off over the washer's rim onto the boss instead
+                q2 = pts[idx[go]]
+                dx, dz = q2[:, 0], q2[:, 2] - ant_p["at"]
+                r = np.hypot(dx, dz)
+                past = (r < ant_p["csk"] / 2 + 0.3) & (q2[:, 1] < ant_p["boss_top"] + ant_p["seat"]) & (q2[:, 1] > ant_p["shoulder"] - 1)
+                if past.any():
+                    k = idx[go][past]
+                    rim = ant_p["sma"]["washer"][0] / 2 + 0.3
+                    u = np.c_[dx[past], dz[past]] / np.maximum(r[past], 1e-6)[:, None]
+                    pts[k] = np.c_[u[:, 0] * rim, np.full(len(k), ant_p["boss_top"] + 0.05), ant_p["at"] + u[:, 1] * rim]
+                    held[k] = True
+                    q2 = pts[idx[go]]
+                at_seal[idx[go]] |= (np.hypot(q2[:, 0], q2[:, 2] - ant_p["at"]) < ant_p["sma"]["washer"][0] / 2 + 1.0) & (np.abs(q2[:, 1] - ant_p["boss_top"] - 1.0) < 2.5)
             path.append(pts.copy())
         return drip
 
@@ -219,7 +255,8 @@ def main():
                          reached_the_card_through_the_open_ends=hits["card"]),
                runoff=dict(drops=len(pts), landed=landed, crossed_a_bolt_hole=int(crossed_bolt.sum()),
                            crossed_from_above_the_drip_edge=int((crossed_bolt & from_above).sum()),
-                           crossed_after_rain_hit_the_clip_directly=int((crossed_bolt & ~from_above).sum()), leaks=leaks),
+                           crossed_after_rain_hit_the_clip_directly=int((crossed_bolt & ~from_above).sum()),
+                           reached_the_antenna_seal=int(at_seal.sum()), held_by_the_o_ring=int(held.sum()), leaks=leaks),
                rain_inside_the_cap_at=inside_at,
                verdict=("no rain reaches the inside of the cap, and the run-off drips off outside"
                         if hits["inside the cap"] == 0 and landed["on the trap's floor or card, inside"] == 0 and landed["on the camera"] == 0

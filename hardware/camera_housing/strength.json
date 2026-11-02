@@ -7,14 +7,16 @@
   "battery": 400.0,
   "led_strips": 30.0,
   "screws": 5.0,
-  "cap": 367,
-  "drawer_and_clamps": 47
+  "radio": 3.0,
+  "antenna": 16.0,
+  "cap": 366,
+  "drawer_and_clamps": 52
  },
- "steady_N": 9.2,
+ "steady_N": 9.4,
  "peak_N": 50.0,
  "checks": {
   "eye, steady": {
-   "max_von_mises_MPa": 0.39,
+   "max_von_mises_MPa": 0.4,
    "allowed_MPa": 5.0,
    "top_moves_mm": 0.0013
   },
@@ -24,8 +26,8 @@
    "top_moves_mm": 0.0069
   },
   "cap bending along the trap (across layers), steady": {
-   "moment_Nmm": 319,
-   "max_MPa": 0.029,
+   "moment_Nmm": 327,
+   "max_MPa": 0.03,
    "allowed_MPa": 5.0
   },
   "cap bending along the trap (across layers), peak": {
@@ -34,9 +36,9 @@
    "allowed_MPa": 20.0
   },
   "clips and sheet, steady": {
-   "per_side_N": 5.1,
+   "per_side_N": 5.3,
    "wall_MPa": 0.009,
-   "per_bolt_N": 1.0,
+   "per_bolt_N": 1.1,
    "leg_bearing_MPa": 0.07,
    "sheet_bearing_MPa": 0.7,
    "sheet_tear_out_MPa": 0.06,
@@ -52,11 +54,27 @@
    "sheet_tear_out_MPa": 0.31,
    "sheet_bearing_allowed_MPa": 25.0,
    "sheet_shear_allowed_MPa": 15.0
+  },
+  "antenna boss, steady (30 m/s gust on the whip)": {
+   "force_N": 0.65,
+   "moment_at_roof_Nmm": 58,
+   "boss_bending_MPa": 0.18,
+   "plate_shear_MPa": 0.24,
+   "allowed_MPa": 5.0,
+   "plate_shear_allowed_MPa": 22.5
+  },
+  "antenna boss, peak (10 N on the whip's tip)": {
+   "force_N": 10.0,
+   "moment_at_roof_Nmm": 1892,
+   "boss_bending_MPa": 5.78,
+   "plate_shear_MPa": 8.8,
+   "allowed_MPa": 45.0,
+   "plate_shear_allowed_MPa": 22.5
   }
  },
  "section": {
-  "area_mm2": 984,
-  "I_mm4": 692499,
+  "area_mm2": 990,
+  "I_mm4": 692682,
   "centroid_y": 143.6
  }
 }

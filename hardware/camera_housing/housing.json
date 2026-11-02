@@ -328,7 +328,7 @@
   ],
   "bar_y": 153.07,
   "plug_top": 167.9,
-  "model": "vendor/SX1262LoRaNode.STEP"
+  "model": "boxes (vendor/SX1262LoRaNode.STEP missing)"
  },
  "antenna": {
   "at": 93.0,
@@ -337,11 +337,12 @@
   "plate": 2.0,
   "hole": 6.6,
   "bore": 10.5,
+  "csk": 9.2,
   "oring": [
-   7.0,
-   9.4,
-   0.75
+   6.0,
+   1.5
   ],
+  "seat": 0.6,
   "sma": {
    "thread": [
     6.35,
@@ -377,10 +378,10 @@
   },
   "boss_top": 209.1,
   "shoulder": 207.1,
-  "whip_base": 211.65,
-  "whip_top": 381.65,
+  "whip_base": 212.5,
+  "whip_top": 382.5,
   "to_eye": 93.0,
-  "thread_left_for_whip": 3.95,
+  "thread_left_for_whip": 3.6,
   "pigtail": {
    "length": 81.0,
    "straight": 31.0,

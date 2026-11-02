@@ -109,9 +109,11 @@ The camera and the ESP32 are mounted on the drawer:
   cap). It stands upright on the ridge 93.0 mm along from the eye (more than a quarter wavelength from the hook,
   82 mm), on the SMA female bulkhead of the 10 cm u.FL pigtail that comes with it, through a Ø16 mm boss
   that rises straight out of the roof to a flat top 3.0 mm above the ridge: a 2.0 mm plate with a
-  Ø6.6 mm hole, a Ø10.5 mm bore underneath for the connector's body, and a face groove (Ø7.0 to
-  9.4, 0.75 deep) for an O-ring (7 mm ID × 1.2 mm) under the washer and nut. That leaves
-  3.95 mm of thread for the whip's nut. The whip's top is 382 mm above the card.
+  Ø6.6 mm hole, a Ø10.5 mm bore underneath for the connector's body, and a 45° countersink (Ø9.2 at the top) round
+  the hole for an O-ring (6 mm ID × 1.5 mm, stretched onto the thread). The washer rests on the O-ring 0.6 mm above
+  the boss and squeezes it into the countersink, so it seals the thread as well as the boss: in the first rain run,
+  with the O-ring in a face groove outside the washer, water ran down the thread inside the washer and into the trap.
+  That leaves 3.6 mm of thread for the whip's nut. The whip's top is 382 mm above the card.
   The SMA's sizes are standard (1/4-36 thread, 8 mm nut), its lengths traced from the photo: check them on the part.
 - Pigtail: from the radio's IPEX up to the bulkhead, 31.0 mm apart, so its 81 mm of cable bows
   back over the radio between the header rows. To take the drawer out, slide it out about 55 mm (the u.FL is then past
@@ -171,52 +173,60 @@ calculator shows other values.
   python3 -c "import base64,json; p=json.load(open('housing.json')); d=base64.b64encode(open('housing.glb','rb').read()).decode(); open('apple-pi_camera-housing-models.js','w').write('// GLB model for apple-pi_camera-housing.html, base64 (window.API_HOUSING.glb), and its numbers (window.API_HOUSING.p),\n// both written from tools/build_housing.py\'s output (housing.glb, housing.json).\nwindow.API_HOUSING = { p: '+json.dumps(p)+', glb: \"'+d+'\" };\n')"
   ```
 
-## Strength and rain tests (simulated, 2026-11-01)
+## Strength and rain tests (simulated, 2026-11-02)
 
-Rerun on 2026-11-01 for the current shape: the 3D strength model on a fresh test slice (the middle 60 mm of today's
-cap: the eye, the spine, both clips with one bolt hole each, and the drawer's channels), the hand checks with the
-drawer, its clamps, the LED strips and the screws now counted in the steady load (9.2 N), and the rain test with the
-drawer and its end plate in place and the sealed space taken to end at the gasket. All three ran on the design before
-the end plate's skirt and corner screws, which change neither the cap's slice nor its outside. The rain test's first
-inside count was wrong (it counted hits on the walls' outer faces); re-sorted against the walls' inner faces none
-reaches the sealed space, and the test is fixed. Its trap is still the simple one (flat panels, floor and card, no
-lips), not the trap camera's model the page now shows.
+Rerun on 2026-11-02 with the radio and antenna added: the 3D strength model on a fresh test slice (the middle 60 mm of
+today's cap: the eye, the spine, both clips with one bolt hole each, and the drawer's channels), the hand checks with
+the radio (3 g) and the antenna and bulkhead (16 g) in the steady load (9.4 N) and a new check of the antenna's boss,
+and the rain test with the whip, bulkhead and boss on the ridge. Its trap is still the simple one (flat panels, floor
+and card, no lips), not the trap camera's model the page now shows.
+
+The first rain run with the antenna found a leak: 19 of 500 drops ran down the SMA thread inside the washer, through
+the hole and onto the card, because the O-ring then sat in a face groove outside the washer. The O-ring now sits in a
+countersink round the thread, under the washer. In the model its mesh overlaps the thread's and a drop's 0.5 mm step
+slipped between them, so the run-off treats the squeezed ring as a barrier: a drop that reaches it runs off over the
+washer's rim instead (`held_by_the_o_ring` in `rain.json`). Whether the real ring seals is for the hose test.
 
 Simulation tools: `uv venv .venv --python 3.12 && uv pip install --python .venv/bin/python -r tools/requirements-sim.txt`
 (gmsh, scikit-fem, trimesh and their helpers). Then:
 
 - `.venv/bin/python tools/simulate_strength.py` (writes `strength_3d.json`, `strength_3d.png`): a 3D finite-element
   model of the test slice (`housing_test_slice.step`, the middle 60 mm: the eye, the spine, both clips with one bolt
-  hole each), meshed by gmsh into quadratic tetrahedra (148,692 at 1.2 mm; 78,750 at 1.6 mm gave 2.04 MPa against
-  2.09, so the mesh is fine enough) and solved by scikit-fem. The eye is pulled up with 50 N
+  hole each), meshed by gmsh into quadratic tetrahedra (199,700 at 1.2 mm; 1.6 mm gave 1.94 MPa against 2.01, so the mesh is
+  fine enough) and solved by scikit-fem. The eye is pulled up with 50 N
   (5 kg); the slice is held only by its two bolt holes. That is harsher than the trap, where the clips along all
   278 mm share the load.
 - `~/boat-sim/cad/.venv/bin/python -I tools/strength_check.py` (writes `strength.json`, `strength.png`): the loads, a 2D
-  model of the eye, the cap bending along its length, and hand checks of the bolts and the corrugated sheet.
+  model of the eye, the cap bending along its length, and hand checks of the bolts, the corrugated sheet and the
+  antenna's boss (a 30 m/s gust on the whip, and 10 N pulled sideways on its tip).
 - `.venv/bin/python tools/simulate_rain.py` (writes `rain.json`, `rain.png`): wind-driven rain (straight down to 60°
   off vertical, 12 directions, 3 mm apart) on the cap and panels, then 400 drops running downhill off the cap's
-  outside until they drip; a drip that lands on the cap or a panel runs on from there.
+  outside, and 100 more off the wet whip, until they drip; a drip that lands on the cap or a panel runs on from there.
 
 Results:
 
 | | Load | Result | Limit | Margin |
 |---|---|---|---|---|
-| Whole test slice, 3D | 50 N peak | 2.0 MPa max, at a clip's bolt hole; moves 0.02 mm | PETG ~45 MPa | 23× |
+| Whole test slice, 3D | 50 N peak | 2.0 MPa max, at a clip's bolt hole; moves 0.02 mm | PETG ~45 MPa | 22× |
 | Across the layer lines, 3D | 50 N peak | 1.8 MPa | ~20 MPa layer adhesion | 11× |
-| Steady (cap 367 g, drawer and clamps 47 g, trap, card, ESP32, camera, LED strips, screws, a 400 g battery: 9.2 N) | steady | 0.36 MPa | 5 MPa for no creep | 14× |
-| Corrugated sheet at the bolts (bearing) | 50 N peak | 3.7 MPa | ~25 MPa | 6.8×: the weakest link |
-| Rain into the sealed space | 311,895 rays | none | | |
-| Run-off from the cap | 248 drops | 245 drip off outside the trap, none on the card or camera; 3 still running when it stopped | | |
-| Roof run-off over a bolt head | 248 drops | none: the drip edges shed it below the bolts | | |
-| Rain blown straight onto the clips, below the drip edges | 248 drops | 12 run over a bolt head | | sealing washers |
+| Steady (cap, drawer and clamps, trap, card, ESP32, camera, LED strips, radio, antenna, screws, a 400 g battery: 9.4 N) | steady | 0.38 MPa | 5 MPa for no creep | 13× |
+| Corrugated sheet at the bolts (bearing) | 50 N peak | 3.7 MPa | ~25 MPa | 6.8× |
+| Antenna boss, bending (whip in a 30 m/s gust: 0.65 N) | steady | 0.18 MPa | 5 MPa for no creep | 28× |
+| Antenna boss, bending (10 N on the whip's tip) | peak | 5.8 MPa | PETG ~45 MPa | 7.8× |
+| Antenna boss's plate, shear from the washer prying (10 N on the tip) | peak | 8.8 MPa | ~22.5 MPa | 2.6×: the weakest link |
+| Rain into the sealed space | 311,919 rays | none | | |
+| Run-off from the cap and the whip | 500 drops | all 500 drip off outside the trap, none on the card or camera; 119 reach the bulkhead, 72 of them stopped by the O-ring | | |
+| Roof run-off over a bolt head | 500 drops | none: the drip edges shed it below the bolts | | |
+| Rain blown straight onto the clips, below the drip edges | 500 drops | 12 run over a bolt head | | sealing washers |
 
-What they say: the printed cap and clips are many times stronger than they need to be; the weakest part is the
-corrugated plastic around the bolts, and even that has a 6.8× margin with all five bolts a side. The cap keeps rain
+What they say: the printed cap and clips are many times stronger than they need to be. The weakest part is now the
+antenna boss's 2 mm plate when something pulls hard on the whip's tip (a branch, a hand): 2.6× in shear, and a
+gust alone is far below it. Next is the corrugated plastic round the bolts, 6.8× with all five bolts a side. The cap keeps rain
 out, and its run-off goes down the outside of the panels. Before the drip edges, 70 of 400 drops of the roof's
 run-off crossed a bolt head; with them, none do. Only rain blown straight onto the clips below the drip edges still
 reaches the bolts (12 of 248 drops), and water there can get into the gap between a clip and its panel: use sealing
 (rubber-backed) washers under the bolt heads, or a dab of silicone. Rain still reaches the card through the trap's
-open ends (18,561 rays in the model), as on any delta trap. The material values are datasheet figures and the masses estimates, so these are not a substitute
+open ends (18,631 rays in the model), as on any delta trap. The material values are datasheet figures and the masses estimates, so these are not a substitute
 for the real tests below.
 
 ## Printing (checked 2026-11-01)
@@ -237,7 +247,7 @@ print fine. Every screw and insert hole is there and open, with this much plasti
 | LED clamp bar | Ø3.4 clearance | 2.4 mm |
 | Drawer: the radio bar's two bosses | M2 pilot, Ø1.6 (0.8 mm of floor left under) | 2.0 mm |
 | Radio bar | Ø2.4 clearance | 1.6 mm |
-| Cap: the antenna's boss | Ø6.6 through a 2 mm plate, Ø10.5 bore below, O-ring groove on top | 2.75 mm round the bore |
+| Cap: the antenna's boss | Ø6.6 through a 2 mm plate, Ø10.5 bore below, 45° countersink to Ø9.2 on top for the O-ring | 2.75 mm round the bore |
 | Clips: bolt holes, 5 a side | Ø3.4, through both legs and the drilled panel | |
 
 To make that so, on 2026-11-01: the drawer's floor is thickened by 1 mm underneath where the ribbon's groove runs (it
@@ -270,7 +280,7 @@ Hardware:
 - 3 M3 × 8 screws for the hatch; 1 M3 × 6–8 for the LED clamp.
 - 8 M2 × 6 self-tapping screws: 2 for the camera cover, 4 for the ESP32's tabs, 2 for the radio's bar.
 - The radio: a Waveshare Core1262-HF and a 2 × 8 straight pin header (2.54 mm); the antenna: the Slinkdsco 915 MHz whip
-  with its u.FL-to-SMA pigtail, and a 7 mm ID × 1.2 mm nitrile O-ring for the bulkhead.
+  with its u.FL-to-SMA pigtail, and a 6 mm ID × 1.5 mm nitrile O-ring for the bulkhead.
 - 10 M3 bolts (about M3 × 12) with nuts and sealing washers for the clips.
 - A 2 mm gasket cord (TPU or closed-cell foam) for the hatch's groove; silicone for the LED cutouts.
 

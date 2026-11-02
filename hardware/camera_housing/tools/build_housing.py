@@ -162,11 +162,16 @@ RADIO = dict(at=80.0, pcb=(22.0, 19.0, 1.6), rows=7.62, first=2.11, n=8, ipex=(1
 RADIO_STEP = Path(__file__).resolve().parents[1] / "vendor" / "SX1262LoRaNode.STEP"
 # The antenna: a 915 MHz soft whip (Slinkdsco, "17 cm", SMA male, a 13 mm knurled base) upright on the ridge, on an SMA
 # female bulkhead (the 10 cm u.FL pigtail that comes with it) through a boss on the ridge: a flat top `plate` thick over
-# a bore for the connector's body, a face groove for an O-ring under the nut. The whip's profile is traced off the
+# a bore for the connector's body, and a 45 deg countersink at the top of the hole for an O-ring round the thread,
+# squeezed by the washer and nut against both the thread and the boss (an O-ring in a face groove outside the washer
+# left the thread open: the rain run of 2026-11-02 sent water down it into the cap). The whip's profile is traced off the
 # listing's dimension photo (17 cm overall, 1.3 cm base), so within a few tenths of a mm; the SMA parts are standard
 # (1/4-36 thread, 8 mm hex nut) with lengths traced from the same photo. It stands `at` along the trap: past the eye
 # by more than a quarter wavelength (82 mm) and over the radio's IPEX, so the pigtail is short.
-ANTENNA = dict(at=93.0, boss=16.0, rise=3.0, plate=2.0, hole=6.6, bore=10.5, oring=(7.0, 9.4, 0.75))
+ANTENNA = dict(at=93.0, boss=16.0, rise=3.0, plate=2.0, hole=6.6, bore=10.5, csk=9.2, oring=(6.0, 1.5), seat=0.6)
+# (csk: the countersink's diameter at the top; oring: inside diameter, cross-section (6 x 1.5 mm, stretched onto the
+# 6.35 mm thread); seat: the washer's underside above the boss's top, so the washer squeezes the O-ring 0.25 mm and
+# the countersink about 0.2)
 SMA = dict(thread=(6.35, 8.7), nut=(8.0, 2.0), washer=(9.5, 0.5), hex=(8.0, 3.3), body=(6.4, 3.0), crimp=(4.6, 6.0),
            shrink=(3.6, 11.0), cable=1.13, cable_len=81.0, engage=0.3)
 # (each: diameter (or across flats), length; cable_len: the bare cable between the bulkhead's heat-shrink and the u.FL)
@@ -952,13 +957,13 @@ def antenna_frame(p):
     a, s = ANTENNA, SMA
     y_top = p["apex"] + a["rise"]
     y_s = y_top - a["plate"]
-    y_base = y_top + s["washer"][1] - 0.25 + s["nut"][1] + s["engage"]   # the O-ring takes 0.25 of the washer's seat
+    y_base = y_top + a["seat"] + s["washer"][1] + s["nut"][1] + s["engage"]   # the washer rides on the O-ring
     return y_top, y_s, y_base
 
 
 def antenna_boss(p):
     """The boss on the ridge the bulkhead goes through: (added, cut). Its sides rise straight out of the roof; inside,
-    a bore for the connector's body up to the plate, the hole for its thread, and a face groove for the O-ring."""
+    a bore for the connector's body up to the plate, the hole for its thread, and the O-ring's countersink."""
     a = ANTENNA
     z = a["at"]
     y_top, y_s, _ = antenna_frame(p)
@@ -966,8 +971,9 @@ def antenna_boss(p):
     up = lambda r_, y0, y1: cq.Workplane("XY").add(cq.Solid.makeCylinder(r_, y1 - y0, cq.Vector(0, y0, z), cq.Vector(0, 1, 0)))   # noqa: E731
     add = up(a["boss"] / 2, root, y_top)
     cut = up(a["bore"] / 2, p["apex"] - SPINE - 8, y_s).union(up(a["hole"] / 2, y_s - 1, y_top + 1))
-    ri, ro, dep = a["oring"]
-    cut = cut.union(up(ro / 2, y_top - dep, y_top + 1).cut(up(ri / 2, y_top - dep - 1, y_top + 2)))
+    dep = (a["csk"] - a["hole"]) / 2                          # 45 deg: as deep as it is wide, each side
+    cone = cq.Solid.makeCone(a["hole"] / 2, a["csk"] / 2, dep + 0.01, cq.Vector(0, y_top - dep, z), cq.Vector(0, 1, 0))
+    cut = cut.union(cq.Workplane("XY").add(cone)).union(up(a["csk"] / 2, y_top, y_top + 1))
     return add, cut
 
 
@@ -1034,10 +1040,13 @@ def antenna_parts(p):
     gold, black = (214, 178, 72), (28, 28, 30)
     out = {}
     thread = up(s["thread"][0], y_s, y_s + s["thread"][1])
-    ri, ro, dep = ANTENNA["oring"]
-    out["oring"] = (up(ro - 0.1, y_top - dep, y_top + 0.25).cut(up(ri + 0.1, y_top - dep - 1, y_top + 1)), (24, 24, 26))
-    washer = up(s["washer"][0], y_top + 0.25, y_top + 0.25 + s["washer"][1]).cut(up(s["thread"][0], y_top, y_top + 2))
-    nut0 = y_top + 0.25 + s["washer"][1]
+    _, cs = ANTENNA["oring"]
+    seat = y_top + ANTENNA["seat"]
+    # the O-ring stretched onto the thread (its inside on the thread), sitting in the countersink, the washer on it
+    ring = cq.Solid.makeTorus(s["thread"][0] / 2 + cs / 2 - 0.05, cs / 2, cq.Vector(0, seat + 0.25 - cs / 2, z), cq.Vector(0, 1, 0))
+    out["oring"] = (cq.Workplane("XY").add(ring), (24, 24, 26))
+    washer = up(s["washer"][0], seat, seat + s["washer"][1]).cut(up(6.4, seat - 1, seat + 2))
+    nut0 = seat + s["washer"][1]
     nut = hexagon(s["nut"][0], nut0, nut0 + s["nut"][1], z, hole=s["thread"][0])
     y = y_s
     inside = hexagon(s["hex"][0], y - s["hex"][1], y, z)
@@ -1174,7 +1183,7 @@ def main():
         # the antenna and its bulkhead are the cap's: clear of the cap (but where they're meant to sit), of the drawer
         # and of everything on it; the pigtail runs from the bulkhead to the radio, clear of the rest
         held_fixed = [fixed[k][0] for k in fixed if k != "cable"]
-        ant_clash = sum(solid(body).intersect(solid(h)).Volume() for h in held_fixed)
+        ant_clash = sum(solid(body).intersect(solid(fixed[k][0])).Volume() for k in fixed if k not in ("cable", "oring"))   # the O-ring is squeezed
         p["checks"]["the bulkhead and the whip sit in the boss"] = ant_clash < 0.5
         cable_clash = sum(solid(fixed["cable"][0]).intersect(solid(w)).Volume() for w in (body, mounts, plugs))
         cable_clash += sum(solid(fixed["cable"][0]).intersect(solid(inside[k][0])).Volume() for k in inside if not k.startswith(("radio_ufl", "led")))
@@ -1208,7 +1217,7 @@ def main():
                           model="vendor/SX1262LoRaNode.STEP" if RADIO_STEP.exists() else "boxes (vendor/SX1262LoRaNode.STEP missing)")
         p["antenna"] = dict(ANTENNA, sma=SMA, boss_top=round(y_top, 2), shoulder=round(y_s, 2), whip_base=round(y_base, 2),
                             whip_top=round(y_base + WHIP[-1][0], 2), to_eye=round(ANTENNA["at"], 1),
-                            thread_left_for_whip=round(y_s + SMA["thread"][1] - (y_top + 0.25 + SMA["washer"][1] + SMA["nut"][1]), 2),
+                            thread_left_for_whip=round(y_s + SMA["thread"][1] - (y_top + ANTENNA["seat"] + SMA["washer"][1] + SMA["nut"][1]), 2),
                             pigtail=dict(length=SMA["cable_len"], straight=round(straight, 1), bow=round(bow, 1),
                                          slide_with_it_on=round(pigtail_slide(p), 1),
                                          ufl_past_the_hood_at=round(p["length"] / 2 - (radio_frame(p)[1] + RADIO["ipex"][0]), 1)))
