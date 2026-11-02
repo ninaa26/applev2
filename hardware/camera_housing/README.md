@@ -123,6 +123,9 @@ calculator shows other values.
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator; its
   Parts panel shows or hides the whole housing or each part (cap, drawer, clamps, camera, ribbon, ESP32).
+  Its LEDs button switches the strips on at night, as when the camera takes its photo: the LEDs glow and light the
+  card and the trap through an area light along each strip (soft, the right spread and fall-off; no shadows), and the
+  daylight goes.
   The camera and the ESP32 on the page are the trap camera's own CAD ([../trap_camera](../trap_camera), on the
   trap-camera branch): `apple-pi_trap-camera-models.js` is a copy of that page's camera file (the module is used; the
   ribbon stays this page's, bent up over the board), and `apple-pi_trap-camera-board.js`, Freenove's board, is not in
