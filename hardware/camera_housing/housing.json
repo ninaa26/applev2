@@ -114,7 +114,7 @@
     140.8
    ]
   ],
-  "band": 157.4
+  "band": 157.9
  },
  "mounts": {
   "camera": {
@@ -214,17 +214,16 @@
     0.9
    ],
    "top_len": 12.5,
-   "clamp": 2.0,
-   "clamp_x": 2.0,
-   "clamp_out": 19.0,
-   "screw_x": 4.2,
-   "screw_z": [
-    1.8,
-    6.6
+   "clamp": 2.5,
+   "clamp_out": 18.8,
+   "preload": 0.3,
+   "insert": 4.0,
+   "insert_depth": 6.0,
+   "screw": 3.4,
+   "head": [
+    12.0,
+    5.0
    ],
-   "pilot": 1.6,
-   "screw": 2.4,
-   "pilot_depth": 5.0,
    "x_mid": 13.3,
    "z": [
     -129.9,

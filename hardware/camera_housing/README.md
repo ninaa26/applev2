@@ -66,11 +66,12 @@ The camera and the ESP32 are mounted on the drawer:
   corners), each with a 0.8 mm lip under the strip's edge, clear of the LEDs, besides the strip's own tape.
   At the drawer's far end each strip goes up through a cutout in the floor, wrapping round a rounded nose (3.4 mm
   radius at the strip's back; the bend falls in the gap between two LEDs), and its input end (Din, +5 V, GND) lies on
-  a pedestal on top, pads facing up, so the wires can be soldered on later, with the drawer out. A clamp
-  (`led_clamp.stl`, print 2; mirror one) with two M2 screws holds it between the pads and its LED. That LED faces up
-  into the cap: keep it off (LED 0 of each strip). To fit a strip: thread its input end up through the cutout from
-  underneath, lay it on the pedestal and screw the clamp down, then press the rest into its channel toward the hatch
-  (or slide it in from the hatch end first). Seal round the strip in the cutout with silicone, as it opens the sealed
+  a pedestal on top, pads facing up, so the wires can be soldered on later, with the drawer out. One bar
+  across both ends (`led_clamp.stl`) clamps them between their pads and their LEDs, with a single M3 thumbscrew in the
+  middle into a heat-set insert in the block between the pedestals. The block's top is 0.3 mm below the strips', so
+  tightening the screw flexes the bar down onto both. That LED faces up into the cap: keep it off (LED 0 of each
+  strip). To fit the strips: thread each input end up through its cutout from underneath and lay it on its pedestal,
+  put the bar on and tighten the thumbscrew, then press the rest of each strip into its channel toward the hatch. Seal round the strip in the cutout with silicone, as it opens the sealed
   space above the floor. They ride out with the drawer: the sill has notches to let the channels through. The wires
   run along the floor to the ESP32's pins. A ray trace of the camera's whole frame (2026-11-01) hits none of it.
   The glossy glue will show each strip as a bright stripe about 4–10 mm either side of the middle; any position high

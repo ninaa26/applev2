@@ -118,11 +118,13 @@ ESP_MOUNT = dict(at=64.0, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14.3), not
 # one, each with a lip under the strip's edge (clear of the LEDs), as well as the strip's own adhesive. At the drawer's
 # far end each strip goes up through a cutout in the floor, wrapping round a rounded nose (`nose`, the radius of its
 # back: the bend falls between two LEDs), and its input end lies on a pedestal on top, its pads facing up to solder
-# the wires to, held by a screwed clamp. That end's LED faces up into the cap: keep it off. The sill has notches to
-# let the channels through when the drawer slides out.
+# the wires to. One bar across both ends clamps them, with a single M3 thumbscrew in the middle into a heat-set
+# insert in the block between the pedestals; the block's top is `preload` below the strips' tops, so tightening the
+# screw flexes the bar down onto both. That end's LED faces up into the cap: keep it off. The sill has notches to let
+# the channels through when the drawer slides out.
 LED = dict(width=11.96, thick=2.7, clear=0.15, wall=1.0, lip=0.8, lip_t=0.8, leg_room=0.5, count=16, pitch=16.67,
-           open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.6, 0.9), top_len=12.5, clamp=2.0,
-           clamp_x=2.0, clamp_out=19.0, screw_x=4.2, screw_z=(1.8, 6.6), pilot=1.6, screw=2.4, pilot_depth=5.0)
+           open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.6, 0.9), top_len=12.5, clamp=2.5,
+           clamp_out=18.8, preload=0.3, insert=4.0, insert_depth=6.0, screw=3.4, head=(12.0, 5.0))
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
 
 
@@ -583,8 +585,8 @@ def led_band_top(p):
 
 def led_channels(p):
     """The two channels under the drawer's floor, and at the far end the noses and the pedestals with their curbs and
-    screw blocks (added); the cutouts in the floor's far end they go up through (cut before), and the clamps' pilot
-    holes (cut after). Returns (added, cutouts, pilots)."""
+    the block between them for the clamp's thumbscrew (added); the cutouts in the floor's far end they go up through
+    (cut before), and the thumbscrew's insert hole (cut after). Returns (added, cutouts, holes)."""
     e, g = LED, led_geometry(p)
     floor, (zn, z1), depth = p["floor"], g["z"], g["depth"]
     top = floor + WALL
@@ -607,29 +609,37 @@ def led_channels(p):
         part = part.union(nose.intersect(box(*X(x0, x1), floor, yb, zn - e["nose"] - 1, zn + 1)))
         z_top = zn + e["top_len"]
         part = part.union(box(*X(x0, x1), top - 0.01, yb, zn, z_top))
-        part = part.union(box(*X(e["clamp_x"], si - 0.2), top - 0.01, yb + e["thick"], zn, z_top))
         part = part.union(box(*X(so + 0.15, so + 0.15 + e["curb"][0]), yb - 0.01, yb + e["curb"][1], zn, z_top))
         add = part if add is None else add.union(part)
         hole = box(*X(x0, x1), floor - 1, top + 0.01, g["tray_end"] - 1, zn)   # the cutout, open to the drawer's end
         cutouts = hole if cutouts is None else cutouts.union(hole)
-        for dz in e["screw_z"]:
-            pl = hole_down(sx * e["screw_x"], yb + e["thick"] + 0.01, zn + dz, e["pilot"], e["pilot_depth"])
-            pilots = pl if pilots is None else pilots.union(pl)
+    # the block between the pedestals, its top a little below the strips', with the thumbscrew's insert in the middle
+    y_block = yb + e["thick"] - e["preload"]
+    add = add.union(box(-(si - 0.2), si - 0.2, top - 0.01, y_block, zn, zn + e["top_len"]))
+    pilots = hole_down(0, y_block + 0.01, zn + led_clamp_z(), e["insert"], e["insert_depth"])
     return add, cutouts, pilots
 
 
+def led_clamp_z():
+    """The clamp's middle along the trap, from the nose: between the strips' pads and their LEDs."""
+    return (LED["flat"] - 2.6) / 2
+
+
 def led_clamps(p):
-    """The clamp over each strip's end, between its pads and its LED (which stays off), with two M2 screws on the inside."""
+    """The bar across both strips' ends, between their pads and their LEDs (which stay off), with the thumbscrew's hole."""
     e, g = LED, led_geometry(p)
     zn, y0 = g["z_nose"], g["y_back_top"] + e["thick"]
-    out = []
-    for sx in (-1, 1):
-        xa, xb = sorted((sx * e["clamp_x"], sx * e["clamp_out"]))
-        c = cq.Workplane("XY").box(xb - xa, e["clamp"], e["flat"] - 2.6).translate(((xa + xb) / 2, y0 + e["clamp"] / 2, zn + (e["flat"] - 2.6) / 2))
-        for dz in e["screw_z"]:
-            c = c.cut(hole_down(sx * e["screw_x"], y0 + e["clamp"] + 1, zn + dz, e["screw"], e["clamp"] + 2))
-        out.append(c)
-    return out
+    c = cq.Workplane("XY").box(2 * e["clamp_out"], e["clamp"], e["flat"] - 2.6).translate((0, y0 + e["clamp"] / 2, zn + led_clamp_z()))
+    return [c.cut(hole_down(0, y0 + e["clamp"] + 1, zn + led_clamp_z(), e["screw"], e["clamp"] + 2))]
+
+
+def led_thumbscrew(p):
+    """An M3 thumbscrew in the clamp: its head on the bar and its shank down into the insert."""
+    e, g = LED, led_geometry(p)
+    zn, y0 = g["z_nose"], g["y_back_top"] + e["thick"] + e["clamp"]
+    d, hh = e["head"]
+    head = hole_down(0, y0 + hh, zn + led_clamp_z(), d, hh)
+    return head.union(hole_down(0, y0 + 0.01, zn + led_clamp_z(), 3.0, e["clamp"] + e["insert_depth"] - 0.5))
 
 
 def led_strip_solid(p, sx, part="all"):
@@ -693,6 +703,7 @@ def contents(p):
     out["ribbon"] = (rib, (25, 25, 25))
     strips = led_strip_solid(p, -1, "straight").union(led_strip_solid(p, 1, "straight"))   # the LED strips, in their channels
     out["ledbend"] = (led_strip_solid(p, -1, "bend").union(led_strip_solid(p, 1, "bend")), (40, 40, 40))   # and round their noses
+    out["thumbscrew"] = (led_thumbscrew(p), (200, 200, 205))
     out["ledstrip"] = (strips, (40, 40, 40))
     p["ribbon_path_mm"] = round(length, 1)
     return out
@@ -734,8 +745,7 @@ def main():
         parts["drawer_camera_cover"] = camera_cover(p)
         tabs = esp32_clamps(p)
         parts["drawer_esp32_clamps"] = tabs[0].union(tabs[1]).union(tabs[2]).union(tabs[3])
-        lc = led_clamps(p)
-        parts["drawer_led_clamps"] = lc[0].union(lc[1])
+        parts["drawer_led_clamps"] = led_clamps(p)[0]
         inside = contents(p)
         solid = lambda w: w.val() if len(w.vals()) == 1 else cq.Compound.makeCompound(w.vals())   # noqa: E731
         held = [inside[k][0] for k in inside if k != "ribbon"]
@@ -771,7 +781,7 @@ def main():
         one = esp32_clamps(p)[0]
         cq.exporters.export(one, str(out / "esp32_clamp.step"))
         cq.exporters.export(one, str(out / "esp32_clamp.stl"), tolerance=0.05, angularTolerance=0.2)
-        one = led_clamps(p)[1]
+        one = led_clamps(p)[0]
         cq.exporters.export(one, str(out / "led_clamp.step"))
         cq.exporters.export(one, str(out / "led_clamp.stl"), tolerance=0.05, angularTolerance=0.2)
     cq.exporters.export(body, str(out / "housing.step"))
