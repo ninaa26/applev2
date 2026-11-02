@@ -111,20 +111,22 @@ BOARD = dict(pcb=(51.26, 1.54, 28.2), pins_down=14.21, spacer=(4.05, 1.51), row=
 ESP_MOUNT = dict(at=64.0, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14.3), notch=(12.2, 13.2), stop=(14.3, 15.2),
                  post=(11.6, 15.2), post_len=5.0, post_gap=0.4, finger=(9.6, 11.3), finger_over=1.0,
                  groove=(3.9, 0.5), plug=(2.54, 14.0), wire=2.0, tab=2.0, pilot=1.6, screw=2.4, pilot_depth=6.0)
-# The LED strips (hardware/led_strip: WS2812B, 5 V, waterproof, 60/m, 11.96 mm wide, 2.7 mm with its silicone): two
+# The LED strips (hardware/led_strip: WS2812B, 5 V, waterproof, 60/m, 11.96 mm wide; its silicone a dome 3/8 in wide
+# down the middle, 1/8 in (3.18 mm) at its apex from the strip's back, measured 2026-11-01, with a thin flat margin
+# either side, `edge` thick with the PCB): two
 # lines under the drawer's floor, one either side of the camera, as close in as the clips' inner legs allow, facing
 # down. Light from beside the camera keeps the moths' shadows short and under them (the bench test of 2026-10-06), and
 # from both sides they fill each other's. Each lies in a channel: an outer wall and, away from the camera, an inner
-# one, each with a lip under the strip's edge (clear of the LEDs), as well as the strip's own adhesive. At the drawer's
+# one, each with a lip under the strip's flat margin, beside the dome, as well as the strip's own adhesive. At the drawer's
 # far end each strip goes up through a cutout in the floor, wrapping round a rounded nose (`nose`, the radius of its
 # back: the bend falls between two LEDs), and its input end lies on a pedestal on top, its pads facing up to solder
 # the wires to. One bar across both ends clamps them, with a single M3 screw (M3 x 6 to 8) in the middle into a heat-set
 # insert in the block between the pedestals; the block's top is `preload` below the strips' tops, so tightening the
 # screw flexes the bar down onto both. That end's LED faces up into the cap: keep it off. The sill has notches to let
 # the channels through when the drawer slides out.
-LED = dict(width=11.96, thick=2.7, clear=0.15, wall=1.0, lip=0.8, lip_t=0.8, leg_room=0.5, count=16, pitch=16.67,
-           open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.6, 0.9), top_len=12.5, clamp=2.5,
-           clamp_out=18.8, preload=0.3, insert=4.0, insert_depth=6.0, screw=3.4, head=(12.0, 5.0))
+LED = dict(width=11.96, thick=3.18, dome=9.53, edge=0.7, clear=0.15, wall=1.0, lip=0.8, lip_t=0.8, leg_room=0.5, count=16, pitch=16.67,
+           open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.6, 0.6), top_len=12.5, clamp=2.5,
+           clamp_out=18.6, preload=0.3, insert=4.0, insert_depth=6.0, screw=3.4, head=(12.0, 5.0))
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
 
 
@@ -351,7 +353,7 @@ def hatch_frame(p, body, x_in):
     lg = led_geometry(p)                                      # notches for the LED strips' channels to slide through
     for sx in (-1, 1):
         x0n, x1n = lg["slot"][0] - LED["wall"] - 0.5, lg["x_wall"] + 0.4
-        notch = cq.Workplane("XY").box(x1n - x0n, lg["depth"] + 0.5, L / 2 - z0 + 2).translate((sx * (x0n + x1n) / 2, floor - (lg["depth"] + 0.5) / 2 + 0.01, (z0 + L / 2) / 2))
+        notch = cq.Workplane("XY").box(x1n - x0n, lg["notch"], L / 2 - z0 + 2).translate((sx * (x0n + x1n) / 2, floor - lg["notch"] / 2 + 0.01, (z0 + L / 2) / 2))
         body = body.cut(notch)
     # the bottom screw: a slot through the sill for the plate's tab, and behind where the tab closes, a block with the
     # insert's hole
@@ -572,8 +574,10 @@ def led_geometry(p):
     bend = math.pi * (e["nose"] + 0.2)                          # along the PCB's middle
     s_under = e["flat"] + bend                                  # where the strip reaches the floor's underside
     z_end = z_nose + e["count"] * e["pitch"] - s_under
+    lip_top = e["edge"] + 0.1                                   # the lips sit just under the strip's flat margins
     return dict(x_wall=x_wall, slot=(slot_in, slot_out), mid=(slot_in + slot_out) / 2, z=(z_nose, z_end),
-                depth=e["thick"] + e["lip_t"], z_nose=z_nose, s_under=s_under, tray_end=tray_end,
+                lip_top=lip_top, depth=lip_top + e["lip_t"], notch=max(lip_top + e["lip_t"], e["thick"]) + 0.5,
+                z_nose=z_nose, s_under=s_under, tray_end=tray_end,
                 y_back_top=p["floor"] + 2 * e["nose"])
 
 
@@ -599,11 +603,11 @@ def led_channels(p):
         X = lambda a, b, sx=sx: (min(sx * a, sx * b), max(sx * a, sx * b))   # noqa: E731
         c0 = zn + 2.0                                           # the channel starts just past the nose
         part = box(*X(so, so + e["wall"]), floor - depth, floor, c0, z1 + 1)
-        part = part.union(box(*X(so - e["lip"], so), floor - depth, floor - depth + e["lip_t"], c0, z1 + 1))
+        part = part.union(box(*X(so - e["lip"], so), floor - depth, floor - g["lip_top"], c0, z1 + 1))
         # the inner wall stops short of the camera, where it would show at the image's corners
         for a, b in ((c0, p["cam_z"] - e["open_cam"]), (p["cam_z"] + e["open_cam"], z1 + 1)):
             part = part.union(box(*X(si - e["wall"], si), floor - depth, floor, a, b))
-            part = part.union(box(*X(si, si + e["lip"]), floor - depth, floor - depth + e["lip_t"], a, b))
+            part = part.union(box(*X(si, si + e["lip"]), floor - depth, floor - g["lip_top"], a, b))
         # the nose the strip wraps round, and the pedestal its end lies on (curbs either side, a block for the clamp's screws)
         nose = cq.Workplane("YZ").center(floor + e["nose"], zn).circle(e["nose"]).extrude(x1 - x0).translate((X(x0, x1)[0], 0, 0))
         part = part.union(nose.intersect(box(*X(x0, x1), floor, yb, zn - e["nose"] - 1, zn + 1)))
@@ -642,18 +646,29 @@ def led_thumbscrew(p):
     return head.union(hole_down(0, y0 + 0.01, zn + led_clamp_z(), 3.0, e["clamp"] + e["insert_depth"] - 0.5))
 
 
+def led_profile(n=12):
+    """The strip's cross-section, from its back (height 0) outward: a flat margin `edge` thick either side, and the
+    silicone's dome (half an ellipse) down the middle. Points (across, height), across from the strip's middle."""
+    e = LED
+    hw, dw = e["width"] / 2, e["dome"] / 2
+    dome = [(dw * math.cos(math.pi * i / n), e["edge"] + (e["thick"] - e["edge"]) * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    return [(-hw, 0.0), (hw, 0.0), (hw, e["edge"])] + dome + [(-hw, e["edge"])]
+
+
 def led_strip_solid(p, sx, part="all"):
     """One strip as a solid: the flat end on top, the bend round the nose, the run under the floor ("straight": the
-    flat end and the run, "bend": the bend)."""
+    flat end and the run, "bend": the bend, taken at the dome's full height)."""
     e, g = LED, led_geometry(p)
     zn, z1 = g["z"]
     w, t = e["width"], e["thick"]
-    box = lambda dy, dz, y, zz: cq.Workplane("XY").box(w, dy, dz).translate((sx * g["mid"], y, zz))   # noqa: E731
-    out = box(t, z1 - zn, p["floor"] - t / 2, (zn + z1) / 2)
-    out = out.union(box(t, e["flat"], g["y_back_top"] + t / 2, zn + e["flat"] / 2))
+    xm = sx * g["mid"]
+    prof = led_profile()
+    under = cq.Workplane("XY").polyline([(xm + a, p["floor"] - h) for a, h in prof]).close().extrude(z1 - zn).translate((0, 0, zn))
+    on_top = cq.Workplane("XY").polyline([(xm + a, g["y_back_top"] + h) for a, h in prof]).close().extrude(e["flat"]).translate((0, 0, zn))
+    out = under.union(on_top)
     yc = p["floor"] + e["nose"]
-    ring = (cq.Workplane("YZ").center(yc, zn).circle(e["nose"] + t).circle(e["nose"]).extrude(w).translate((sx * g["mid"] - w / 2, 0, 0)))
-    ring = ring.intersect(cq.Workplane("XY").box(w + 1, 40, 40).translate((sx * g["mid"], yc, zn - 20)))
+    ring = (cq.Workplane("YZ").center(yc, zn).circle(e["nose"] + t).circle(e["nose"]).extrude(w).translate((xm - w / 2, 0, 0)))
+    ring = ring.intersect(cq.Workplane("XY").box(w + 1, 40, 40).translate((xm, yc, zn - 20)))
     return out if part == "straight" else ring if part == "bend" else out.union(ring)
 
 
@@ -769,7 +784,7 @@ def main():
         plug_x = BOARD["row"] + ESP_MOUNT["plug"][0] / 2
         p["mounts"] = dict(camera=CAM_MOUNT, esp32=ESP_MOUNT, board_y0=round(y0, 2), esp32_middle_z=zc, flipped=True,
                            esp32_z=[round(zc + BOARD["module"][0], 1), round(zc + BOARD["usb"][1], 1)],
-                           leds=dict(LED, x_mid=round(led_geometry(p)["mid"], 2), z=[round(v, 2) for v in led_geometry(p)["z"]], face_y=round(p["floor"] - LED["thick"], 2),
+                           leds=dict(LED, x_mid=round(led_geometry(p)["mid"], 2), z=[round(v, 2) for v in led_geometry(p)["z"]], face_y=round(p["floor"] - LED["thick"], 2), lip_top=round(led_geometry(p)["lip_top"], 2),
                                      s_under=round(led_geometry(p)["s_under"], 2), y_back_top=round(led_geometry(p)["y_back_top"], 2)),
                            ribbon_path=p.pop("ribbon_path_mm"), ribbon_flex=67.0, clash_mm3=round(clash, 2), slide_overlap_mm3=round(worst, 2),
                            plug_clash_mm3=round(plug_clash, 2), plug_top=round(plug_top, 2),
