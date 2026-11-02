@@ -150,6 +150,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <li class="sub"><label><input type="checkbox" data-part="camera" checked><span class="sw" style="background:#cdd0d4"></span>Camera</label></li>
       <li class="sub"><label><input type="checkbox" data-part="ribbon" checked><span class="sw" style="background:#191919"></span>Ribbon</label></li>
       <li class="sub"><label><input type="checkbox" data-part="esp32" checked><span class="sw" style="background:#184a34"></span>ESP32</label></li>
+      <li class="sub"><label><input type="checkbox" data-part="plugs"><span class="sw" style="background:#3c3c42"></span>LED plugs on every pin</label></li>
     </ul></details>
     <div class="nav"><div class="navbtns">
       <button id="v-home" title="Home view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11l8-7 8 7v9H4z"/></svg></button>
@@ -297,7 +298,7 @@ const gltf = await new Promise((res, rej) => new GLTFLoader().parse(Uint8Array.f
 const cap = new THREE.Group();
 scene.add(cap);
 const capMeshes = [];
-const partMeshes = {};   // the Parts panel's groups: cap, drawer, camclamp, espclamps, camera, ribbon, esp32
+const partMeshes = {};   // the Parts panel's groups: cap, drawer, camclamp, espclamps, camera, ribbon, esp32, plugs
 const drawerGroup = new THREE.Group();   // the hatch's drawer: the floor, its end plate, and what rides on it
 scene.add(drawerGroup);
 const drawerMat = new THREE.MeshPhysicalMaterial({ color: 0x8fb3d9, roughness: 0.45, clearcoat: 0.2, side: THREE.DoubleSide });
@@ -312,8 +313,10 @@ gltf.scene.traverse((o) => {
   m.applyMatrix4(o.matrixWorld); m.castShadow = true; m.receiveShadow = true;
   if (isDrawer || content) drawerGroup.add(m); else { cap.add(m); capMeshes.push(m); }
   const part = !isDrawer && !content ? 'cap' : name.startsWith('drawer_camera_cover') ? 'camclamp' : name.startsWith('drawer_esp32_clamps') ? 'espclamps'
-    : isDrawer ? 'drawer' : /content_(camera|lens)/.test(name) ? 'camera' : name.startsWith('content_ribbon') ? 'ribbon' : 'esp32';
+    : isDrawer ? 'drawer' : /content_(camera|lens)/.test(name) ? 'camera' : name.startsWith('content_ribbon') ? 'ribbon'
+    : name.startsWith('content_dupont') ? 'plugs' : 'esp32';
   (partMeshes[part] ||= []).push(m);
+  if (part === 'plugs') m.visible = false;   // off until asked for: the room the LED strips' plugs take
 });
 // the camera, its ribbon and the ESP32 ride in the drawer: stand-ins from the boards' dimensions, in housing.glb, swapped
 // for the real CAD from the trap-camera page where it's loaded (the camera's module always; the ESP32 if its file is here)
@@ -438,7 +441,7 @@ $('#design tbody').innerHTML = [
   ['Hanger', `a solid eye on the ridge, mid-length: ${P.hanger.thick} mm thick, ${P.hanger.base} mm long at the ridge, Ø${P.hanger.hole} hole across the trap, top at ${P.hanger.top_y}; the apex is solid ${P.hanger.spine} mm down the full length to spread the pull into both walls`],
   ['Inside', `${P.inside_width} × ${P.inside_height} at the floor, apex ${P.apex_angle}°`],
   ['Camera mount', P.mounts ? `lens down, its face on the drawer's floor so the lens is at ${P.lens}, looking through a countersunk hole (Ø${(2 * (P.mounts.camera.glass + P.mounts.camera.aperture)).toFixed(1)} at the top, sides ${P.mounts.camera.cone}° off vertical, outside the 120° view). Over it a cover, after the OV5640 FPC module cover: a sleeve that hugs the module (crush ribs on three walls), keyed ${P.mounts.camera.key} mm into a groove in the floor; a plate that presses ${P.mounts.camera.squeeze} mm on its back; a slot for the ribbon; and round lobes with two M2 screws into bosses on the floor` : 'none'],
-  ['ESP32 mount', P.mounts ? `pins down on two rails: each row of header pins drops into a slot (its ends stop it sliding), the header's spacer rests on the rail; four clamp tabs, one per corner, M2-screwed into posts past the board's ends, hold it down. USB-C toward the hatch, the camera socket toward the camera; board from ${P.mounts.esp32_z[0]} to ${P.mounts.esp32_z[1]} along, its top at ${P.mounts.pcb_top}` : `${P.fit.join(' × ')} mm on its pins, flat on the floor beside the hole`],
+  ['ESP32 mount', P.mounts ? `held by its corners only, so every header pin is free for the LED strips' Dupont plugs: under each corner, past the last pin, a tongue it rests on; beside it a post and a side stop; on top a clamp tab, M2-screwed into the post. Under each pin row a slot through the floor lets the plugs (${P.mounts.esp32.plug[1]} mm) drop through, ${P.mounts.plugs_below_floor} mm below it, their wires on down into the trap (unplug them before sliding the drawer out). USB-C toward the hatch, the camera socket toward the camera; board from ${P.mounts.esp32_z[0]} to ${P.mounts.esp32_z[1]} along, its top at ${P.mounts.pcb_top}` : `${P.fit.join(' × ')} mm on its pins`],
   ['Ribbon', P.mounts ? `out of the camera's back, up over the board's antenna end and down into the socket: ${P.mounts.ribbon_path} mm of the ${P.mounts.ribbon_flex} mm flex` : ''],
   ['Camera sees', `${P.seen_across} × ${P.seen_along}: ${P.margin_across} mm past the card's long edges, ${P.margin_along} past its ends`],
   ['Sightline', `clears the clips' inner legs by ${P.sight_room} mm`],
@@ -509,6 +512,7 @@ $('#b-hatch').onclick = (e) => { hatchTarget = hatchTarget ? 0 : 1; press(e.curr
   };
   for (const b of boxes) b.onchange = () => { for (const m of partMeshes[b.dataset.part] || []) m.visible = b.checked; sync(); };
   all.onchange = () => { for (const b of boxes) { b.checked = all.checked; b.onchange(); } };
+  sync();
 }
 $('#b-trap').onclick = (e) => { trap.visible = !trap.visible; press(e.currentTarget, trap.visible); };
 let anim = null;

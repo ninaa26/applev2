@@ -70,6 +70,7 @@
   "ESP32 passes through the hatch": true,
   "camera and ESP32 sit in their mounts without overlapping them": true,
   "drawer slides out with everything on it": true,
+  "a Dupont plug fits on every pin": true,
   "ribbon reaches the socket": true
  },
  "drawer_overlap_mm3": 0.0,
@@ -144,14 +145,33 @@
   "esp32": {
    "at": 56.0,
    "tip_gap": 0.4,
-   "slot": 1.2,
-   "rail": [
+   "post": [
     11.0,
     14.4
    ],
-   "slot_end": 24.8,
-   "post": 5.0,
+   "post_len": 5.0,
    "post_gap": 0.4,
+   "usb_room": 2.6,
+   "tongue": [
+    9.6,
+    11.2
+   ],
+   "tongue_under": 1.2,
+   "stop": [
+    14.3,
+    15.2
+   ],
+   "stop_gap": 0.2,
+   "plug": [
+    2.54,
+    14.0
+   ],
+   "wire": 6.0,
+   "plug_slot": [
+    11.25,
+    14.3
+   ],
+   "plug_room": 0.5,
    "tab_over": 0.83,
    "tab": 2.0,
    "pilot": 1.6,
@@ -167,6 +187,8 @@
   "ribbon_path": 65.9,
   "ribbon_flex": 67.0,
   "clash_mm3": 0.0,
-  "slide_overlap_mm3": 0.0
+  "slide_overlap_mm3": 0.0,
+  "plug_clash_mm3": 0.0,
+  "plugs_below_floor": 1.4
  }
 }

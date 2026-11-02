@@ -39,12 +39,15 @@ The camera and the ESP32 are mounted on the drawer:
   bite 0.15 mm, and keys 0.6 mm into a groove in the floor. Its plate presses 0.2 mm on the module's back. The ribbon
   leaves under the plate through a slot in the +z wall. Two lobes take M2 × 6 self-tapping screws into bosses on the
   floor. So the camera can't slide, turn or lift. Print the cover plate-down.
-- ESP32 (the Freenove ESP32-S3 WROOM CAM, its dimensions from Freenove's STEP on the trap-camera branch): it stands pins
-  down on two rails. Each row of header pins drops into a 1.2 mm slot whose closed ends stop the board sliding, and
-  the header's plastic spacer rests on the rail's top. A post stands past each corner of the board, and four clamp
-  tabs (`esp32_clamp.stl`, print 4), each held by an M2 screw into its post, press on the board's corners past the
-  last pins so it can't lift. USB-C faces the hatch, so the board can be plugged in with the drawer out. The posts
-  leave 10.6 mm for a USB-C plug's body; a fat plug may not fit. The camera socket faces the camera.
+- ESP32 (the Freenove ESP32-S3 WROOM CAM, its dimensions from Freenove's STEP on the trap-camera branch): it is held
+  by its corners only, so every header pin is free for the two LED strips' Dupont jumper plugs. Under each corner,
+  past the last pin, it rests on a tongue; beside the corner a post and a side stop keep it from sliding either way;
+  on top a clamp tab (`esp32_clamp.stl`, print 4) with an M2 screw into the post keeps it from lifting. Under each
+  pin row a slot through the drawer's floor lets the plugs (14 mm long, so they reach 1.4 mm below the floor) and
+  their wires drop through into the trap, where the LED strips go. Unplug them before sliding the drawer out: the
+  hatch's sill is in the way. The build checks that a plug fits on every one of the 40 pins. USB-C faces the hatch,
+  so the board can be plugged in with the drawer out; the posts leave 10.6 mm for a USB-C plug's body. The camera
+  socket faces the camera. Hold the board's edge when pushing plugs on, as it's held at the corners.
 - Ribbon: from the camera's back, it runs up over the board's antenna end and down into the socket, a 66 mm path for
   the 67 mm flex. It is tight, and the flex length is from the listing, so check it on the real parts before printing;
   `ESP_MOUNT["at"]` moves the board along the trap.
