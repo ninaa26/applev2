@@ -67,7 +67,10 @@
   "clear of the spine": true,
   "camera sees the whole card": true,
   "drawer clear of the cap": true,
-  "ESP32 passes through the hatch": true
+  "ESP32 passes through the hatch": true,
+  "camera and ESP32 sit in their mounts without overlapping them": true,
+  "drawer slides out with everything on it": true,
+  "ribbon reaches the socket": true
  },
  "drawer_overlap_mm3": 0.0,
  "hatch": {
@@ -109,5 +112,54 @@
     188.6
    ]
   ]
+ },
+ "mounts": {
+  "camera": {
+   "module": 8.0,
+   "height": 4.0,
+   "fit": 0.2,
+   "squeeze": 0.2,
+   "glass": 1.8,
+   "aperture": 0.5,
+   "cone": 62.0,
+   "half_x": 11.0,
+   "half_z": 7.0,
+   "screw_x": 8.6,
+   "pilot": 1.6,
+   "screw": 2.4,
+   "clamp": 2.0,
+   "clamp_z": 3.6,
+   "ribbon": [
+    4.2,
+    0.9
+   ]
+  },
+  "esp32": {
+   "at": 56.0,
+   "tip_gap": 0.4,
+   "slot": 1.2,
+   "rail": [
+    11.0,
+    14.4
+   ],
+   "slot_end": 24.8,
+   "post": 5.0,
+   "post_gap": 0.4,
+   "tab_over": 0.83,
+   "tab": 2.0,
+   "pilot": 1.6,
+   "screw": 2.4,
+   "pilot_depth": 6.0
+  },
+  "pcb_top": 161.91,
+  "esp32_middle_z": 56.0,
+  "esp32_z": [
+   24.5,
+   81.7
+  ],
+  "ribbon_path": 65.9,
+  "ribbon_flex": 67.0,
+  "clash_mm3": 0.0,
+  "slide_overlap_mm3": 0.0
  }
 }

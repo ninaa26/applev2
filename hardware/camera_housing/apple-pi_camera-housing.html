@@ -281,26 +281,17 @@ const drawerMat = new THREE.MeshPhysicalMaterial({ color: 0x8fb3d9, roughness: 0
 gltf.scene.updateMatrixWorld(true);
 gltf.scene.traverse((o) => {
   if (!o.isMesh) return;
-  const isDrawer = (o.name || '').startsWith('drawer') || (o.parent?.name || '').startsWith('drawer');
-  const m = new THREE.Mesh(toCreasedNormals(o.geometry, THREE.MathUtils.degToRad(25)), isDrawer ? drawerMat : capGhost);
+  const name = o.name || o.parent?.name || '';
+  const isDrawer = name.startsWith('drawer'), content = name.startsWith('content_');   // content_<part>|rrggbb
+  const mat = content ? std({ color: parseInt(name.split('|')[1], 16), roughness: name.includes('pins') ? 0.3 : 0.55, metalness: /pins|camera|usb/.test(name) ? 0.8 : 0 })
+    : isDrawer ? drawerMat : capGhost;
+  const m = new THREE.Mesh(toCreasedNormals(o.geometry, THREE.MathUtils.degToRad(25)), mat);
   m.applyMatrix4(o.matrixWorld); m.castShadow = true; m.receiveShadow = true;
-  if (isDrawer) drawerGroup.add(m); else { cap.add(m); capMeshes.push(m); }
+  if (isDrawer || content) drawerGroup.add(m); else { cap.add(m); capMeshes.push(m); }
 });
-const camBody = new THREE.Group();
-camBody.position.z = P.cam_z;
-{
-  const b = new THREE.Mesh(new THREE.BoxGeometry(8, 4, 8), std({ color: 0xcfd2d5, metalness: 1, roughness: 0.3 }));
-  b.position.y = P.lens + 2; camBody.add(b);   // sitting on the cap's floor, lens down through the hole
-  const l = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.6, 24), std({ color: 0x3a2a6a, roughness: 0.1, metalness: 0.4 }));
-  l.position.y = P.lens - 0.1; camBody.add(l);
-}
-drawerGroup.add(camBody);
+// the camera, its ribbon and the ESP32 ride in the drawer: stand-ins from the boards' dimensions, in housing.glb
 const cone = new THREE.Group();
 scene.add(cone);
-const esp = new THREE.Mesh(new THREE.BoxGeometry(P.fit[1], P.fit[2], P.fit[0]), std({ color: 0x14191a, roughness: 0.5, transparent: true, opacity: 0.85 }));   // the ESP32, as its box
-esp.position.set(0, P.floor + 2 + P.fit[2] / 2, (P.fit_z[0] + P.fit_z[1]) / 2);
-esp.castShadow = true;
-drawerGroup.add(esp);
 {
   const h = P.lens, a = h * Math.tan(HALF.along), b = h * Math.tan(HALF.across), zc = P.cam_z, apex = V(0, h, zc);
   const c4 = [V(-b, 0.3, zc - a), V(b, 0.3, zc - a), V(b, 0.3, zc + a), V(-b, 0.3, zc + a)];
@@ -358,8 +349,9 @@ $('#design tbody').innerHTML = [
   ['Cap', `${(2 * P.corner).toFixed(1)} wide × ${P.height} tall × ${P.length} long; floor at ${P.floor}, apex at ${P.apex}`],
   ['Hanger', `a solid eye on the ridge, mid-length: ${P.hanger.thick} mm thick, ${P.hanger.base} mm long at the ridge, Ø${P.hanger.hole} hole across the trap, top at ${P.hanger.top_y}; the apex is solid ${P.hanger.spine} mm down the full length to spread the pull into both walls`],
   ['Inside', `${P.inside_width} × ${P.inside_height} at the floor, apex ${P.apex_angle}°`],
-  ['ESP32', `${P.fit.join(' × ')} mm on its pins, flat on the floor beside the hole, ${P.room} mm all round; ${P.fit_spare} mm to spare along`],
-  ['Hole', `${P.hole_across} × ${P.hole_along}, under the lens`],
+  ['Camera mount', P.mounts ? `lens down in a pocket on the drawer's floor, its face on the floor so the lens is at ${P.lens}, looking through a countersunk hole (Ø${(2 * (P.mounts.camera.glass + P.mounts.camera.aperture)).toFixed(1)} at the top, sides ${P.mounts.camera.cone}° off vertical, outside the 120° view); a clamp plate on its back, two M2 screws, squeezes it ${P.mounts.camera.squeeze} mm; the ribbon leaves through a notch toward the ESP32` : 'none'],
+  ['ESP32 mount', P.mounts ? `pins down on two rails: each row of header pins drops into a slot (its ends stop it sliding), the header's spacer rests on the rail; four clamp tabs, one per corner, M2-screwed into posts past the board's ends, hold it down. USB-C toward the hatch, the camera socket toward the camera; board from ${P.mounts.esp32_z[0]} to ${P.mounts.esp32_z[1]} along, its top at ${P.mounts.pcb_top}` : `${P.fit.join(' × ')} mm on its pins, flat on the floor beside the hole`],
+  ['Ribbon', P.mounts ? `out of the camera's back, up over the board's antenna end and down into the socket: ${P.mounts.ribbon_path} mm of the ${P.mounts.ribbon_flex} mm flex` : ''],
   ['Camera sees', `${P.seen_across} × ${P.seen_along}: ${P.margin_across} mm past the card's long edges, ${P.margin_along} past its ends`],
   ['Sightline', `clears the clips' inner legs by ${P.sight_room} mm`],
   ['Drip edges', `a lip along each side just above the clips, ${P.drip.length} mm long, ${P.drip.droop}° down, with a ${P.drip.kick} mm downturn: drops land ${P.drip.lands_down_slope} mm down the slope, below the bolts (18)`],
