@@ -70,8 +70,13 @@
   "ESP32 passes through the hatch": true,
   "camera and ESP32 sit in their mounts without overlapping them": true,
   "a Dupont plug fits on every pin": true,
+  "the bulkhead and the whip sit in the boss": true,
+  "the pigtail clears everything": true,
   "drawer slides out with everything on it, a plug on every pin": true,
-  "ribbon reaches the socket": true
+  "ribbon reaches the socket": true,
+  "the whip is a quarter wavelength from the eye": true,
+  "the pigtail reaches": true,
+  "the drawer slides out far enough to unplug the pigtail": true
  },
  "drawer_overlap_mm3": 0.0,
  "hatch": {
@@ -262,5 +267,126 @@
   "plug_clear_of_frame": 0.18,
   "floor_left_under_board": 0.89,
   "floor_left_under_ribbon": 0.53
+ },
+ "radio": {
+  "at": 80.0,
+  "pcb": [
+   22.0,
+   19.0,
+   1.6
+  ],
+  "rows": 7.62,
+  "first": 2.11,
+  "n": 8,
+  "ipex": [
+   19.25,
+   -3.5
+  ],
+  "shield_top": 3.37,
+  "header": {
+   "body": 2.5,
+   "above": 6.0,
+   "below": 3.0
+  },
+  "pedestal": [
+   5.5,
+   2.5,
+   1.0
+  ],
+  "stop": [
+   0.2,
+   1.5,
+   3.0
+  ],
+  "end": 2.0,
+  "bar": [
+   0.5,
+   4.5,
+   2.0,
+   0.1
+  ],
+  "boss": 2.8,
+  "screws": [
+   -4.5,
+   26.5
+  ],
+  "pilot": 1.6,
+  "screw": 2.4,
+  "pilot_floor": 0.8,
+  "plug": [
+   2.54,
+   14.0
+  ],
+  "ufl": [
+   2.6,
+   2.4
+  ],
+  "pcb_y": 149.8,
+  "z": [
+   69.0,
+   91.0
+  ],
+  "bar_y": 153.07,
+  "plug_top": 167.9,
+  "model": "vendor/SX1262LoRaNode.STEP"
+ },
+ "antenna": {
+  "at": 93.0,
+  "boss": 16.0,
+  "rise": 3.0,
+  "plate": 2.0,
+  "hole": 6.6,
+  "bore": 10.5,
+  "oring": [
+   7.0,
+   9.4,
+   0.75
+  ],
+  "sma": {
+   "thread": [
+    6.35,
+    8.7
+   ],
+   "nut": [
+    8.0,
+    2.0
+   ],
+   "washer": [
+    9.5,
+    0.5
+   ],
+   "hex": [
+    8.0,
+    3.3
+   ],
+   "body": [
+    6.4,
+    3.0
+   ],
+   "crimp": [
+    4.6,
+    6.0
+   ],
+   "shrink": [
+    3.6,
+    11.0
+   ],
+   "cable": 1.13,
+   "cable_len": 81.0,
+   "engage": 0.3
+  },
+  "boss_top": 209.1,
+  "shoulder": 207.1,
+  "whip_base": 211.65,
+  "whip_top": 381.65,
+  "to_eye": 93.0,
+  "thread_left_for_whip": 3.95,
+  "pigtail": {
+   "length": 81.0,
+   "straight": 31.0,
+   "bow": 33.7,
+   "slide_with_it_on": 65.1,
+   "ufl_past_the_hood_at": 50.8
+  }
  }
 }

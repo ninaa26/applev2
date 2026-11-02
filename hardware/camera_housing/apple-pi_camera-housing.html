@@ -155,6 +155,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <li class="sub"><label><input type="checkbox" data-part="plugs"><span class="sw" style="background:#3c3c42"></span>LED plugs on every pin</label></li>
       <li class="sub"><label><input type="checkbox" data-part="leds" checked><span class="sw" style="background:#f2f2ee"></span>LED strips</label></li>
       <li class="sub"><label><input type="checkbox" data-part="ledclamps" checked><span class="sw" style="background:#8fb3d9"></span>LED clamp</label></li>
+      <li class="sub"><label><input type="checkbox" data-part="radio" checked><span class="sw" style="background:#265caa"></span>Radio (Core1262-HF) and its clamp</label></li>
+      <li class="sub"><label><input type="checkbox" data-part="antenna" checked><span class="sw" style="background:#1c1c1e"></span>Antenna, bulkhead and pigtail</label></li>
     </ul></details>
     <div class="nav"><div class="navbtns">
       <button id="v-home" title="Home view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11l8-7 8 7v9H4z"/></svg></button>
@@ -429,12 +431,15 @@ gltf.scene.traverse((o) => {
   if (!o.isMesh) return;
   const name = o.name || o.parent?.name || '';
   const isDrawer = name.startsWith('drawer'), content = name.startsWith('content_');   // content_<part>|rrggbb
-  const mat = content ? std({ color: parseInt(name.split('|')[1], 16), roughness: name.includes('pins') ? 0.3 : 0.55, metalness: /pins|camera|usb/.test(name) ? 0.8 : 0 })
+  const fixed = name.startsWith('fixed_');   // fixed_<part>|rrggbb: the antenna, its bulkhead and pigtail, held by the cap
+  const metal = /pins|camera|usb|shield|ipex|ufl|bulkhead/.test(name);
+  const mat = content || fixed ? std({ color: parseInt(name.split('|')[1], 16), roughness: metal ? 0.3 : 0.55, metalness: metal ? 0.8 : 0 })
     : isDrawer ? drawerMat : capGhost;
   const m = new THREE.Mesh(toCreasedNormals(o.geometry, THREE.MathUtils.degToRad(25)), mat);
   m.applyMatrix4(o.matrixWorld); m.castShadow = true; m.receiveShadow = true;
-  if (isDrawer || content) drawerGroup.add(m); else { cap.add(m); capMeshes.push(m); }
-  const part = !isDrawer && !content ? 'cap' : name.startsWith('drawer_camera_cover') ? 'camclamp' : name.startsWith('drawer_esp32_clamps') ? 'espclamps' : name.startsWith('drawer_led_clamps') ? 'ledclamps'
+  if (isDrawer || content) drawerGroup.add(m); else if (fixed) cap.add(m); else { cap.add(m); capMeshes.push(m); }
+  const part = fixed ? 'antenna' : name.startsWith('drawer_radio_clamp') || name.startsWith('content_radio') ? 'radio'
+    : !isDrawer && !content ? 'cap' : name.startsWith('drawer_camera_cover') ? 'camclamp' : name.startsWith('drawer_esp32_clamps') ? 'espclamps' : name.startsWith('drawer_led_clamps') ? 'ledclamps'
     : isDrawer ? 'drawer' : /content_(camera|lens)/.test(name) ? 'camera' : name.startsWith('content_ribbon') ? 'ribbon'
     : name.startsWith('content_dupont') ? 'plugs' : name.startsWith('content_led') ? 'leds' : name.startsWith('content_thumbscrew') ? 'ledclamps' : 'esp32';
   m.userData.name = name;

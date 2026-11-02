@@ -1,2 +1,3 @@
 # Freenove ESP32-S3 WROOM CAM, copied from hardware/trap_camera (third-party, too big for git; see README.md)
 apple-pi_trap-camera-board.js
+vendor/

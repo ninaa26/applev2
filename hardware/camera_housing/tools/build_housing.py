@@ -143,6 +143,35 @@ LED = dict(width=STRIP["width"], thick=STRIP["apex"], dome=STRIP["dome"], edge=S
            open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.8, 0.5), top_len=12.5, clamp=2.5,
            clamp_out=18.6, preload=0.3, insert=4.0, insert_depth=6.0, screw=3.4, head=(12.0, 5.0))
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
+# The 900 MHz radio (docs/radio-range.md): a Waveshare Core1262-HF (SX1262), its numbers from Waveshare's STEP
+# (vendor/SX1262LoRaNode.STEP, not in git: a 22 x 19 x 1.6 mm blue board, a shield can 13 x 20.6 to 3.27 mm and its
+# printing 0.1 proud, which the bar rests on, an IPEX
+# socket in one corner, 2 x 8 holes at 2.54 mm in rows 15.24 apart, with castellations outside them). It lies flat on
+# the drawer's floor on the hatch's side of the camera (the ESP32 is on the far side), long side along the trap, IPEX
+# toward the hatch, with a 2 x 8 header soldered in from the top (2.5 mm plastic on the board, 6 mm pins up, 1.4 mm
+# stubs below) so the jumpers to the ESP32 plug on from above, like the ESP32's. It stands on a pedestal between the
+# stubs, located by side and end stops, and a bar along the middle of its shield, M2-screwed to a boss past each end,
+# holds it down. Module frame (mx along, my across, mz up) -> here (z, x, y).
+RADIO = dict(at=80.0, pcb=(22.0, 19.0, 1.6), rows=7.62, first=2.11, n=8, ipex=(19.25, -3.5), shield_top=3.37,
+             header=dict(body=2.5, above=6.0, below=3.0), pedestal=(5.5, 2.5, 1.0), stop=(0.2, 1.5, 3.0), end=2.0,
+             bar=(0.5, 4.5, 2.0, 0.1), boss=2.8, screws=(-4.5, 26.5), pilot=1.6, screw=2.4, pilot_floor=0.8,
+             plug=(2.54, 14.0), ufl=(2.6, 2.4))
+# (pedestal: half-width across, height, inset from the board's ends; stop: gap, wall, inset; end: the end stops'
+# half-width; bar: across from-to on the shield, thickness, preload; ufl: the mated plug's diameter and its top above
+# the board)
+RADIO_STEP = Path(__file__).resolve().parents[1] / "vendor" / "SX1262LoRaNode.STEP"
+# The antenna: a 915 MHz soft whip (Slinkdsco, "17 cm", SMA male, a 13 mm knurled base) upright on the ridge, on an SMA
+# female bulkhead (the 10 cm u.FL pigtail that comes with it) through a boss on the ridge: a flat top `plate` thick over
+# a bore for the connector's body, a face groove for an O-ring under the nut. The whip's profile is traced off the
+# listing's dimension photo (17 cm overall, 1.3 cm base), so within a few tenths of a mm; the SMA parts are standard
+# (1/4-36 thread, 8 mm hex nut) with lengths traced from the same photo. It stands `at` along the trap: past the eye
+# by more than a quarter wavelength (82 mm) and over the radio's IPEX, so the pigtail is short.
+ANTENNA = dict(at=93.0, boss=16.0, rise=3.0, plate=2.0, hole=6.6, bore=10.5, oring=(7.0, 9.4, 0.75))
+SMA = dict(thread=(6.35, 8.7), nut=(8.0, 2.0), washer=(9.5, 0.5), hex=(8.0, 3.3), body=(6.4, 3.0), crimp=(4.6, 6.0),
+           shrink=(3.6, 11.0), cable=1.13, cable_len=81.0, engage=0.3)
+# (each: diameter (or across flats), length; cable_len: the bare cable between the bulkhead's heat-shrink and the u.FL)
+WHIP = [(0.0, 13.0), (11.0, 13.0), (11.0, 10.35), (19.6, 10.35), (19.6, 9.87), (34.4, 9.4), (50.3, 5.5), (51.4, 4.0),
+        (154.0, 4.0), (154.0, 5.2), (166.8, 5.2), (170.0, 0.0)]   # (height from its base, diameter): knurl, boot, whip, tip
 
 
 def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0, margin=MARGIN):
@@ -314,7 +343,8 @@ def build(p):
     if raised:
         body = hatch_frame(p, body, x_in)
         body = rail_channels(p, body, x_in)
-    return body
+    boss, bore = antenna_boss(p)                              # the antenna's bulkhead, on the ridge
+    return body.union(boss).cut(bore)
 
 
 def rail_channels(p, body, x_in):
@@ -481,7 +511,9 @@ def drawer(p):
     groove, bosses = camera_mount(p)
     esp_add, esp_cut, esp_pilots = esp32_mount(p)
     led_add, led_cutouts, led_pilots = led_channels(p)
-    tray = tray.cut(camera_hole(p)).cut(groove).cut(esp_cut).cut(led_cutouts).union(bosses).union(esp_add).union(led_add).cut(led_pilots).cut(esp_pilots)
+    radio_add, radio_pilots = radio_mount(p)
+    tray = (tray.cut(camera_hole(p)).cut(groove).cut(esp_cut).cut(led_cutouts).union(bosses).union(esp_add).union(led_add)
+            .union(radio_add).cut(led_pilots).cut(esp_pilots).cut(radio_pilots))
     plate = poly(g["plate"]).extrude(h["plate"]).translate((0, 0, z1))
     plate = plate.cut(gasket_groove(g, floor).translate((0, 0, z1)))
     plate = plate.union(poly(g["skirt"]).extrude(h["plate"]).translate((0, 0, z1)))   # under the floor: the skirt
@@ -802,6 +834,234 @@ def led_strip_solid(p, sx, part="all"):
     return out if part == "straight" else ring if part == "bend" else out.union(ring)
 
 
+def radio_frame(p):
+    """Where the radio lies: the board's underside (y) and where its x = 0 end is along the trap (z). A point (mx, my, mz)
+    of Waveshare's CAD is at (my, y + mz, z + mx) here."""
+    r = RADIO
+    return p["floor"] + WALL + r["pedestal"][1], r["at"] - r["pcb"][0] / 2
+
+
+def radio_bar_y(p):
+    """The bar's underside: on the shield, less the preload."""
+    y, _ = radio_frame(p)
+    return y + RADIO["shield_top"] - RADIO["bar"][3]
+
+
+def zbox(x0, x1, y0, y1, z0, z1):
+    """A box from its corners' coordinates (any order)."""
+    x0, x1, y0, y1, z0, z1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1), min(z0, z1), max(z0, z1)
+    return cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0).translate(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+
+
+def radio_mount(p):
+    """The drawer's side of the radio's mount: the pedestal it stands on (between the header's stubs), stops along its
+    sides and at its ends, and the bar's two bosses. Returns (added, the bosses' M2 pilots)."""
+    r = RADIO
+    top = p["floor"] + WALL
+    y, z0 = radio_frame(p)
+    L, half = r["pcb"][0], r["pcb"][1] / 2
+    ph, _, pin = r["pedestal"]
+    gap, wall, sin_ = r["stop"]
+    y_edge = y + r["pcb"][2]                                  # the stops reach the board's top
+    add = zbox(-ph, ph, top - 0.01, y, z0 + pin, z0 + L - pin)
+    for sx in (-1, 1):
+        add = add.union(zbox(sx * (half + gap), sx * (half + gap + wall), top - 0.01, y_edge, z0 + sin_, z0 + L - sin_))
+    for z_a, z_b in ((z0 - gap - wall, z0 - gap), (z0 + L + gap, z0 + L + gap + wall)):
+        add = add.union(zbox(-r["end"], r["end"], top - 0.01, y_edge, z_a, z_b))
+    y_bar = radio_bar_y(p)
+    xb = (r["bar"][0] + r["bar"][1]) / 2
+    pilots = None
+    for mx in r["screws"]:
+        add = add.union(hole_down(xb, y_bar, z0 + mx, 2 * r["boss"], y_bar - top + 0.01))
+        h_ = hole_down(xb, y_bar + 0.01, z0 + mx, r["pilot"], y_bar - p["floor"] - r["pilot_floor"])
+        pilots = h_ if pilots is None else pilots.union(h_)
+    return add, pilots
+
+
+def radio_clamp(p):
+    """The bar along the middle of the radio's shield (clear of the IPEX and the headers), M2-screwed to the bosses."""
+    r = RADIO
+    _, z0 = radio_frame(p)
+    y_bar = radio_bar_y(p)
+    x0, x1, t, _ = r["bar"]
+    s0, s1 = r["screws"]
+    bar = zbox(x0 - 0.8, x1 + 0.8, y_bar, y_bar + t, z0 + s0 - r["boss"], z0 + s1 + r["boss"])
+    for mx in r["screws"]:
+        bar = bar.cut(hole_down((x0 + x1) / 2, y_bar + t + 1, z0 + mx, r["screw"], t + 2))
+    return bar
+
+
+def to_radio(shape, p):
+    """Waveshare's frame (x along, y across, z up) to here (z, x, y), at the radio's place."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.gp import gp_Trsf
+    y, z0 = radio_frame(p)
+    t = gp_Trsf()
+    t.SetValues(0, 1, 0, 0, 0, 0, 1, y, 1, 0, 0, z0)
+    return cq.Shape.cast(BRepBuilderAPI_Transform(shape.wrapped, t, True).Shape())
+
+
+def radio_contents(p):
+    """The radio itself (Waveshare's CAD if it's in vendor/, else boxes), its header, the u.FL plug and the Dupont plugs
+    on its pins: name -> (solid, colour); the plugs separately."""
+    r = RADIO
+    y, z0 = radio_frame(p)
+    L, W, T = r["pcb"]
+    out = {}
+    if RADIO_STEP.exists():
+        s = cq.importers.importStep(str(RADIO_STEP)).val()
+        cut = lambda *b: s.intersect(zbox(*b).val())   # noqa: E731  in Waveshare's frame
+        ix, iy = r["ipex"]
+        ipex = (ix - 1.6, ix + 1.6, iy - 1.6, iy + 1.6, T, 3.0)
+        out["radio_pcb"] = cut(-1, L + 1, -W, W, -0.5, T + 0.01)
+        out["radio_ipex"] = cut(*ipex)
+        out["radio_shield"] = cut(-1, L + 1, -W, W, T + 0.01, 3.27 + 0.005).cut(zbox(*ipex).val())
+        out["radio_print"] = cut(-1, L + 1, -W, W, 3.27 + 0.005, 5)   # the printing on the can, 0.1 proud
+    else:
+        out["radio_pcb"] = zbox(0, L, -W / 2, W / 2, 0, T).val()
+        out["radio_shield"] = zbox(0.7, 21.3, -6.5, 6.5, T, r["shield_top"]).val()
+        out["radio_ipex"] = zbox(r["ipex"][0] - 1.3, r["ipex"][0] + 1.3, r["ipex"][1] - 1.3, r["ipex"][1] + 1.3, T, 2.6).val()
+    colours = dict(radio_pcb=(38, 92, 170), radio_shield=(201, 204, 208), radio_print=(70, 72, 78), radio_ipex=(214, 178, 72))
+    res = {k: (cq.Workplane("XY").add(to_radio(v, p)), colours[k]) for k, v in out.items()}
+    hd = r["header"]
+    x_pins = [r["first"] + i * 2.54 for i in range(r["n"])]
+    spacers = pins = plugs = None
+    for sy in (-1, 1):
+        sp = zbox(sy * r["rows"] - 1.27, sy * r["rows"] + 1.27, y + T, y + T + hd["body"], z0 + x_pins[0] - 1.27, z0 + x_pins[-1] + 1.27)
+        spacers = sp if spacers is None else spacers.union(sp)
+        w, length = r["plug"]
+        y_sp = y + T + hd["body"]
+        pl = zbox(sy * r["rows"] - w / 2, sy * r["rows"] + w / 2, y_sp, y_sp + length, z0 + x_pins[0] - w / 2, z0 + x_pins[-1] + w / 2)
+        pl = pl.union(zbox(sy * r["rows"] - 0.65, sy * r["rows"] + 0.65, y_sp + length, y_sp + length + ESP_MOUNT["wire"], z0 + x_pins[0] - 0.65, z0 + x_pins[-1] + 0.65))
+        plugs = pl if plugs is None else plugs.union(pl)
+        for mx in x_pins:
+            pin = zbox(sy * r["rows"] - 0.32, sy * r["rows"] + 0.32, y + T - hd["below"], y + T + hd["body"] + hd["above"], z0 + mx - 0.32, z0 + mx + 0.32)
+            pins = pin if pins is None else pins.union(pin)
+    res["radio_headers"] = (spacers, (22, 22, 24))
+    res["radio_pins"] = (pins, (231, 200, 99))
+    d, top = r["ufl"]
+    ux, uz = r["ipex"][1], z0 + r["ipex"][0]
+    ufl = hole_down(ux, y + T + top, uz, d, top - 0.5).union(zbox(ux - 0.8, ux + 0.8, y + T + top - 1.4, y + T + top, uz, uz + d / 2 + 2.2))
+    res["radio_ufl"] = (ufl, (214, 178, 72))
+    return res, plugs
+
+
+def antenna_frame(p):
+    """The bulkhead's axis (x = 0, z = ANTENNA['at']), the boss's flat top and the connector's shoulder (the plate's
+    underside), and the whip's base."""
+    a, s = ANTENNA, SMA
+    y_top = p["apex"] + a["rise"]
+    y_s = y_top - a["plate"]
+    y_base = y_top + s["washer"][1] - 0.25 + s["nut"][1] + s["engage"]   # the O-ring takes 0.25 of the washer's seat
+    return y_top, y_s, y_base
+
+
+def antenna_boss(p):
+    """The boss on the ridge the bulkhead goes through: (added, cut). Its sides rise straight out of the roof; inside,
+    a bore for the connector's body up to the plate, the hole for its thread, and a face groove for the O-ring."""
+    a = ANTENNA
+    z = a["at"]
+    y_top, y_s, _ = antenna_frame(p)
+    root = p["apex"] - (a["boss"] / 2) * (p["apex"] - p["bottom"]) / p["corner"] - 0.5
+    up = lambda r_, y0, y1: cq.Workplane("XY").add(cq.Solid.makeCylinder(r_, y1 - y0, cq.Vector(0, y0, z), cq.Vector(0, 1, 0)))   # noqa: E731
+    add = up(a["boss"] / 2, root, y_top)
+    cut = up(a["bore"] / 2, p["apex"] - SPINE - 8, y_s).union(up(a["hole"] / 2, y_s - 1, y_top + 1))
+    ri, ro, dep = a["oring"]
+    cut = cut.union(up(ro / 2, y_top - dep, y_top + 1).cut(up(ri / 2, y_top - dep - 1, y_top + 2)))
+    return add, cut
+
+
+def hexagon(af, y0, y1, z, hole=0.0):
+    """A hex prism `af` across flats, standing from y0 to y1 on the bulkhead's axis, with an optional hole."""
+    h = cq.Workplane("XZ").polygon(6, af / math.cos(math.radians(30))).extrude(-(y1 - y0)).translate((0, y0, z))
+    return h.cut(cq.Workplane("XZ").circle(hole / 2).extrude(-(y1 - y0)).translate((0, y0, z))) if hole else h
+
+
+def whip(p):
+    """The whip, turned from its traced profile, its base knurled (24 ridges) like the photo's."""
+    _, _, y_base = antenna_frame(p)
+    z = ANTENNA["at"]
+    pts = [(0, 0)] + [(d / 2, h) for h, d in WHIP]          # ends on the axis, at the tip
+    body = cq.Workplane("XY").polyline(pts).close().revolve(360, (0, 0, 0), (0, 1, 0)).translate((0, y_base, z))
+    n, r0 = 24, WHIP[0][1] / 2
+    star = [(r0 * (1 if i % 2 == 0 else 0.95) * math.cos(math.pi * i / n), r0 * (1 if i % 2 == 0 else 0.95) * math.sin(math.pi * i / n)) for i in range(2 * n)]
+    knurl = cq.Workplane("XZ").polyline(star).close().extrude(-WHIP[1][0]).translate((0, y_base, z))
+    return body.cut(cq.Workplane("XY").add(cq.Solid.makeCylinder(r0 + 0.5, WHIP[1][0], cq.Vector(0, y_base, z), cq.Vector(0, 1, 0)))).union(knurl)
+
+
+def cable_path(p):
+    """The pigtail's centre line, from the u.FL plug's tail to the bulkhead's heat-shrink: out along the trap, then a
+    curve whose bow (back over the radio, between its header rows) takes up the cable's length. Returns (points, the
+    bow, the straight distance)."""
+    r, s = RADIO, SMA
+    y, z0 = radio_frame(p)
+    _, y_s, _ = antenna_frame(p)
+    a = np.array([r["ipex"][1], y + r["pcb"][2] + r["ufl"][1] - 0.8, z0 + r["ipex"][0] + r["ufl"][0] / 2 + 2.2])
+    end = np.array([0.0, y_s - s["hex"][1] - s["body"][1] - s["crimp"][1] - s["shrink"][1], ANTENNA["at"]])
+    a1, e1 = a + [0, 0, 3.0], end - [0, 4.0, 0]
+    bow_dir = np.array([0.15, 0.25, -1.0])
+    bow_dir /= np.linalg.norm(bow_dir)
+
+    def pts(bow):
+        t = np.linspace(0, 1, 20)[:, None]
+        mid = a1 + (e1 - a1) * t + bow * np.sin(np.pi * t) * bow_dir
+        return np.vstack([a, mid, end])
+
+    length = lambda q: float(np.sum(np.linalg.norm(np.diff(q, axis=0), axis=1)))   # noqa: E731
+    lo, hi = 0.0, 80.0
+    for _ in range(40):
+        mid_b = (lo + hi) / 2
+        lo, hi = (mid_b, hi) if length(pts(mid_b)) < s["cable_len"] else (lo, mid_b)
+    return pts(lo), lo, float(np.linalg.norm(end - a))
+
+
+def pigtail_slide(p, spare=10.0):
+    """How far the drawer can slide out with the pigtail still on the radio (its ends no further apart than its length
+    less `spare` for the bends), so the u.FL can be reached past the hood and unplugged."""
+    pts, _, _ = cable_path(p)
+    a, end = pts[0], pts[-1]
+    reach = SMA["cable_len"] - spare
+    dy, dx = end[1] - a[1], end[0] - a[0]
+    return float(a[2] - end[2] + 0) * -1 + math.sqrt(max(reach ** 2 - dy ** 2 - dx ** 2, 0))
+
+
+def antenna_parts(p):
+    """What's fixed to the cap: the bulkhead (thread, O-ring, washer, nut; its body, crimp and heat-shrink inside), the
+    whip on it, and the pigtail down to the radio: name -> (solid, colour)."""
+    s, z = SMA, ANTENNA["at"]
+    y_top, y_s, y_base = antenna_frame(p)
+    up = lambda d, y0, y1: cq.Workplane("XY").add(cq.Solid.makeCylinder(d / 2, y1 - y0, cq.Vector(0, y0, z), cq.Vector(0, 1, 0)))   # noqa: E731
+    gold, black = (214, 178, 72), (28, 28, 30)
+    out = {}
+    thread = up(s["thread"][0], y_s, y_s + s["thread"][1])
+    ri, ro, dep = ANTENNA["oring"]
+    out["oring"] = (up(ro - 0.1, y_top - dep, y_top + 0.25).cut(up(ri + 0.1, y_top - dep - 1, y_top + 1)), (24, 24, 26))
+    washer = up(s["washer"][0], y_top + 0.25, y_top + 0.25 + s["washer"][1]).cut(up(s["thread"][0], y_top, y_top + 2))
+    nut0 = y_top + 0.25 + s["washer"][1]
+    nut = hexagon(s["nut"][0], nut0, nut0 + s["nut"][1], z, hole=s["thread"][0])
+    y = y_s
+    inside = hexagon(s["hex"][0], y - s["hex"][1], y, z)
+    y -= s["hex"][1]
+    inside = inside.union(up(s["body"][0], y - s["body"][1], y))
+    y -= s["body"][1]
+    inside = inside.union(up(s["crimp"][0], y - s["crimp"][1], y))
+    y -= s["crimp"][1]
+    out["bulkhead"] = (thread.union(washer).union(nut).union(inside), gold)
+    out["shrink"] = (up(s["shrink"][0], y - s["shrink"][1], y), black)
+    out["whip"] = (whip(p), black)
+    pts, _, _ = cable_path(p)
+    cable = None
+    for q0, q1 in zip(pts, pts[1:]):
+        v = q1 - q0
+        n = float(np.linalg.norm(v))
+        if n < 1e-6:
+            continue
+        seg = cq.Solid.makeCylinder(s["cable"] / 2, n + 0.2, cq.Vector(*(q0 - v / n * 0.1)), cq.Vector(*v))
+        cable = cq.Workplane("XY").add(seg) if cable is None else cable.add(seg)
+    out["cable"] = (cable, (40, 40, 44))
+    return out
+
+
 def contents(p):
     """Stand-ins for the camera, its ribbon and the ESP32 (boxes from the boards' dimensions), for the page and the
     checks: name -> (solid, colour)."""
@@ -894,23 +1154,38 @@ def main():
         tabs = esp32_clamps(p)
         parts["drawer_esp32_clamps"] = tabs[0].union(tabs[1]).union(tabs[2]).union(tabs[3])
         parts["drawer_led_clamps"] = led_clamps(p)[0]
+        parts["drawer_radio_clamp"] = radio_clamp(p)
         inside = contents(p)
+        radio, radio_plugs = radio_contents(p)
+        inside.update(radio)
+        fixed = antenna_parts(p)
         solid = lambda w: w.val() if len(w.vals()) == 1 else cq.Compound.makeCompound(w.vals())   # noqa: E731
         held = [inside[k][0] for k in inside if k != "ribbon"]
         # (the camera's cover without its crush ribs, lifted by the squeeze it's meant to put on the camera)
-        mounts = parts["drawer"].union(camera_cover(p, ribs=False).translate((0, CAM_MOUNT["squeeze"], 0))).union(parts["drawer_esp32_clamps"]).union(parts["drawer_led_clamps"])
+        mounts = (parts["drawer"].union(camera_cover(p, ribs=False).translate((0, CAM_MOUNT["squeeze"], 0))).union(parts["drawer_esp32_clamps"])
+                  .union(parts["drawer_led_clamps"]).union(parts["drawer_radio_clamp"].translate((0, RADIO["bar"][3], 0))))
         clash = sum(solid(mounts).intersect(solid(h)).Volume() for h in held)
         p["checks"]["camera and ESP32 sit in their mounts without overlapping them"] = clash < 0.5
         # the LED strips' Dupont plugs, one on every header pin, pointing up: clear of the drawer, its mounts and the cap
-        plugs = dupont_plugs(p)
+        plugs = dupont_plugs(p).union(radio_plugs)
         plug_clash = sum(solid(plugs).intersect(solid(w)).Volume() for w in (mounts, body))
         p["checks"]["a Dupont plug fits on every pin"] = plug_clash < 0.5
         inside["dupont_plugs"] = (plugs, (60, 60, 66))
+        # the antenna and its bulkhead are the cap's: clear of the cap (but where they're meant to sit), of the drawer
+        # and of everything on it; the pigtail runs from the bulkhead to the radio, clear of the rest
+        held_fixed = [fixed[k][0] for k in fixed if k != "cable"]
+        ant_clash = sum(solid(body).intersect(solid(h)).Volume() for h in held_fixed)
+        p["checks"]["the bulkhead and the whip sit in the boss"] = ant_clash < 0.5
+        cable_clash = sum(solid(fixed["cable"][0]).intersect(solid(w)).Volume() for w in (body, mounts, plugs))
+        cable_clash += sum(solid(fixed["cable"][0]).intersect(solid(inside[k][0])).Volume() for k in inside if not k.startswith(("radio_ufl", "led")))
+        p["checks"]["the pigtail clears everything"] = cable_clash < 0.5
         # and the drawer slides out with all of it on, plugs included
-        moving = [parts["drawer"].union(parts["drawer_camera_cover"]).union(parts["drawer_esp32_clamps"]).union(parts["drawer_led_clamps"])] + [v[0] for v in inside.values()]
+        moving = [parts["drawer"].union(parts["drawer_camera_cover"]).union(parts["drawer_esp32_clamps"]).union(parts["drawer_led_clamps"])
+                  .union(parts["drawer_radio_clamp"])] + [v[0] for v in inside.values()]
         worst = 0.0
+        still = [body] + held_fixed                               # the pigtail is unplugged from the radio first
         for dz in (0, 20, 60, 100, 150, 200, 300):
-            worst = max(worst, sum(solid(body).intersect(solid(m.translate((0, 0, dz)))).Volume() for m in moving))
+            worst = max(worst, sum(solid(f).intersect(solid(m.translate((0, 0, dz)))).Volume() for m in moving for f in still))
         p["checks"]["drawer slides out with everything on it, a plug on every pin"] = worst < 1.0
         y0, zc = esp32_frame(p)
         plug_top = y0 + BOARD["spacer"][0] + ESP_MOUNT["plug"][1]   # the plug's body; its wire leaves from the middle
@@ -925,6 +1200,22 @@ def main():
                            floor_left_under_board=round(y0 - BOARD["lowest"] - ESP_MOUNT["pocket"][1] - p["floor"], 2),
                            floor_left_under_ribbon=round(ribbon_dip_floor(p) - p["floor"], 2))
         p["checks"]["ribbon reaches the socket"] = p["mounts"]["ribbon_path"] <= 67.0
+        y_r, z_r = radio_frame(p)
+        y_top, y_s, y_base = antenna_frame(p)
+        _, bow, straight = cable_path(p)
+        p["radio"] = dict(RADIO, pcb_y=round(y_r, 2), z=[round(z_r, 2), round(z_r + RADIO["pcb"][0], 2)], bar_y=round(radio_bar_y(p), 2),
+                          plug_top=round(y_r + RADIO["pcb"][2] + RADIO["header"]["body"] + RADIO["plug"][1], 2),
+                          model="vendor/SX1262LoRaNode.STEP" if RADIO_STEP.exists() else "boxes (vendor/SX1262LoRaNode.STEP missing)")
+        p["antenna"] = dict(ANTENNA, sma=SMA, boss_top=round(y_top, 2), shoulder=round(y_s, 2), whip_base=round(y_base, 2),
+                            whip_top=round(y_base + WHIP[-1][0], 2), to_eye=round(ANTENNA["at"], 1),
+                            thread_left_for_whip=round(y_s + SMA["thread"][1] - (y_top + 0.25 + SMA["washer"][1] + SMA["nut"][1]), 2),
+                            pigtail=dict(length=SMA["cable_len"], straight=round(straight, 1), bow=round(bow, 1),
+                                         slide_with_it_on=round(pigtail_slide(p), 1),
+                                         ufl_past_the_hood_at=round(p["length"] / 2 - (radio_frame(p)[1] + RADIO["ipex"][0]), 1)))
+        p["checks"]["the whip is a quarter wavelength from the eye"] = ANTENNA["at"] - EYE["base"] / 2 >= 0 and ANTENNA["at"] >= 82.0
+        p["checks"]["the pigtail reaches"] = straight + 8 <= SMA["cable_len"]
+        pig = p["antenna"]["pigtail"]
+        p["checks"]["the drawer slides out far enough to unplug the pigtail"] = pig["slide_with_it_on"] >= pig["ufl_past_the_hood_at"] + 5
     if "drawer_esp32_clamps" in parts:
         one = esp32_clamps(p)[0]
         cq.exporters.export(one, str(out / "esp32_clamp.step"))
@@ -932,6 +1223,9 @@ def main():
         one = led_clamps(p)[0]
         cq.exporters.export(one, str(out / "led_clamp.step"))
         cq.exporters.export(one, str(out / "led_clamp.stl"), tolerance=0.05, angularTolerance=0.2)
+        one = radio_clamp(p)
+        cq.exporters.export(one, str(out / "radio_clamp.step"))
+        cq.exporters.export(one, str(out / "radio_clamp.stl"), tolerance=0.05, angularTolerance=0.2)
     cq.exporters.export(body, str(out / "housing.step"))
     cq.exporters.export(body, str(out / "housing.stl"), tolerance=0.05, angularTolerance=0.2)
     scene = trimesh.Scene()
@@ -947,8 +1241,16 @@ def main():
     for name, (shape, rgb) in (inside.items() if p["floor_rise"] > 0.01 else ()):   # shown on the page, not printed
         v, f = shape.val().tessellate(0.05, 0.2) if len(shape.vals()) == 1 else cq.Compound.makeCompound(shape.vals()).tessellate(0.05, 0.2)
         m = trimesh.Trimesh(np.array([(q.x, q.y, q.z) for q in v]), np.array(f), process=True)
+        if len(m.faces) > 20_000:                             # the radio's printing: glyphs of tiny facets
+            m = m.simplify_quadric_decimation(face_count=12_000)
         m.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(baseColorFactor=[*rgb, 255]))
         node = f"content_{name}|{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+        scene.add_geometry(m, node_name=node, geom_name=node)
+    for name, (shape, rgb) in (fixed.items() if p["floor_rise"] > 0.01 else ()):   # the cap's: antenna, bulkhead, pigtail
+        v, f = shape.val().tessellate(0.05, 0.2) if len(shape.vals()) == 1 else cq.Compound.makeCompound(shape.vals()).tessellate(0.05, 0.2)
+        m = trimesh.Trimesh(np.array([(q.x, q.y, q.z) for q in v]), np.array(f), process=True)
+        m.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(baseColorFactor=[*rgb, 255]))
+        node = f"fixed_{name}|{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
         scene.add_geometry(m, node_name=node, geom_name=node)
     scene.export(out / "housing.glb", include_normals=False)
     (out / "housing.json").write_text(json.dumps(p, indent=1) + "\n")

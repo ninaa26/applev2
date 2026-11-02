@@ -93,8 +93,33 @@ The camera and the ESP32 are mounted on the drawer:
   enough for short shadows does that. Diffuse the strips (a frosted cover), set the exposure so the stripe doesn't
   clip, or for none at all, cross-polarise: polariser film over the strips and a crossed one over the lens hole.
 
-The build checks that nothing overlaps (the camera, the ESP32's stand-in, the mounts and the clamps) and that the
-drawer slides out 300 mm with all of it on it.
+- Radio (added 2026-11-02; the plan is in [../../docs/radio-range.md](../../docs/radio-range.md)): a Waveshare
+  Core1262-HF (SX1262, 900 MHz), modelled from Waveshare's own STEP (`vendor/SX1262LoRaNode.STEP`, not in git: put
+  the file there and rebuild; without it the radio shows as boxes). A 22 × 19 × 1.6 mm board with a shield can to
+  3.27 mm (3.37 over its printing), an IPEX socket in one corner and 2 × 8 holes at 2.54 mm in rows 15.24 mm apart. It
+  lies flat on the drawer's floor on the hatch's side of the camera (the ESP32 is at the far end), from
+  69.0 to 91.0 mm along the trap, its IPEX toward the hatch. Solder a 2 × 8 header in from the top, plastic
+  on the board, so its 6 mm pins point up and its stubs stick 1.4 mm out below: the jumpers to the ESP32 plug on from
+  above, like the LED strips' (their tops reach 167.9 mm, through the ESP32's column in the hatch). It stands
+  on a 2.5 mm pedestal between the stubs, with stops along its sides and at its ends, and a bar
+  (`radio_clamp.stl`) along the middle of its shield, clear of the IPEX and the headers, holds it down: two M2 × 6
+  self-tapping screws into bosses past its ends, the bar resting on the can's printing.
+- Antenna: the 915 MHz soft whip it's planned with (Slinkdsco, "17 cm", SMA male, 2 for $17.95), its profile traced
+  off the listing's dimension photo (17 cm overall, a 13 mm knurled base, a boot tapering to a 4 mm whip, a 5.2 mm tip
+  cap). It stands upright on the ridge 93.0 mm along from the eye (more than a quarter wavelength from the hook,
+  82 mm), on the SMA female bulkhead of the 10 cm u.FL pigtail that comes with it, through a Ø16 mm boss
+  that rises straight out of the roof to a flat top 3.0 mm above the ridge: a 2.0 mm plate with a
+  Ø6.6 mm hole, a Ø10.5 mm bore underneath for the connector's body, and a face groove (Ø7.0 to
+  9.4, 0.75 deep) for an O-ring (7 mm ID × 1.2 mm) under the washer and nut. That leaves
+  3.95 mm of thread for the whip's nut. The whip's top is 382 mm above the card.
+  The SMA's sizes are standard (1/4-36 thread, 8 mm nut), its lengths traced from the photo: check them on the part.
+- Pigtail: from the radio's IPEX up to the bulkhead, 31.0 mm apart, so its 81 mm of cable bows
+  back over the radio between the header rows. To take the drawer out, slide it out about 55 mm (the u.FL is then past
+  the hood; the pigtail allows 65.1 mm), unplug the u.FL, and slide it the rest of the way.
+
+The build checks that nothing overlaps (the camera, the ESP32's stand-in, the radio, the mounts and the clamps), that
+the bulkhead, whip and pigtail clear the cap and everything on the drawer, and that the drawer slides out 300 mm with
+all of it on it (the pigtail unplugged).
 
 The shape so far (2026-11-01): the cap's body, clips and hole, sized for the ESP32. No mounts yet. (Earlier versions
 are in git history: the small cap of its own 83° slope, commit a77e579; a gambrel that held the battery, 04930da.)
@@ -123,10 +148,12 @@ calculator shows other values.
   `--margin`, or `--apex-angle` and `--lens` for a separate cap; it stops if the contents, sightline, view or drawer
   don't fit) writes the cap (`housing.step`, `housing.stl`), the drawer (`drawer.step`, `drawer.stl`), `housing.glb`
   (both, with stand-ins for the camera, ribbon, ESP32 and LED strips), the camera's cover and the ESP32's and LED strips' clamps (`camera_cover.step/.stl`, `led_clamp.step/.stl`,
-  `esp32_clamp.step/.stl`) and `housing.json` (the numbers).
+  `esp32_clamp.step/.stl`), the radio's bar (`radio_clamp.step/.stl`) and `housing.json` (the numbers). The radio,
+  antenna, bulkhead and pigtail go in `housing.glb` too (`content_radio_*` ride on the drawer; `fixed_*` are the cap's).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator; its
-  Parts panel shows or hides the whole housing or each part (cap, drawer, clamps, camera, ribbon, ESP32).
+  Parts panel shows or hides the whole housing or each part (cap, drawer, clamps, camera, ribbon, ESP32, radio,
+  antenna).
   Its LEDs button switches the strips on at night, as when the camera takes its photo: the LEDs glow and light the
   card and the trap through an area light along each strip (soft, the right spread and fall-off; no shadows), and the
   daylight goes.
@@ -208,6 +235,9 @@ print fine. Every screw and insert hole is there and open, with this much plasti
 | Drawer: the ESP32's four posts | M2 pilot, Ø1.6 × 5 deep (0.8 mm of floor left under) | 1.3 mm |
 | Camera cover, ESP32 tabs | Ø2.4 clearance | 1.0 mm or more |
 | LED clamp bar | Ø3.4 clearance | 2.4 mm |
+| Drawer: the radio bar's two bosses | M2 pilot, Ø1.6 (0.8 mm of floor left under) | 2.0 mm |
+| Radio bar | Ø2.4 clearance | 1.6 mm |
+| Cap: the antenna's boss | Ø6.6 through a 2 mm plate, Ø10.5 bore below, O-ring groove on top | 2.75 mm round the bore |
 | Clips: bolt holes, 5 a side | Ø3.4, through both legs and the drilled panel | |
 
 To make that so, on 2026-11-01: the drawer's floor is thickened by 1 mm underneath where the ribbon's groove runs (it
@@ -220,11 +250,12 @@ slivers where it nears the plate's edge (along the sloped sides it runs out to t
 
 | Part | File | Print it | Supports | Size on the bed × height |
 |---|---|---|---|---|
-| Cap | `housing.stl` | standing on its closed far end | tree supports, ~1,400 mm² (drip edges, the eye's hole, the clips' lead-ins) | 104 × 126, 278 mm tall |
+| Cap | `housing.stl` | standing on its closed far end | tree supports, ~1,400 mm² (drip edges, the eye's hole, the clips' lead-ins), plus a little under the antenna boss's lower side (not re-measured since it was added) | 104 × 126, 278 mm tall |
 | Drawer | `drawer.stl` | standing on its end plate's outer face | tree supports under the plate round the pull tab (10 mm high) | 64 × 56, 272 mm tall |
 | Camera cover | `camera_cover.stl` | plate side down | none (the ribbon slot bridges 7.6 mm) | 25 × 12 × 6 |
 | ESP32 clamp tab | `esp32_clamp.stl`, print 4 (they are flat, so a tab turned over fits the other side) | flat | none | 6 × 6 × 2 |
 | LED clamp bar | `led_clamp.stl` | flat | none | 37 × 8 × 2.5 |
+| Radio bar | `radio_clamp.stl` | flat | none | 37 × 5.6 × 2 |
 
 - The cap and the drawer need about 280 mm of build height (a Prusa XL, Bambu H2D, Creality K1 Max or similar). On a
   256 mm printer, split them across the middle (dovetail or pins, and glue), or shorten the trap's run.
@@ -237,7 +268,9 @@ slivers where it nears the plate's edge (along the sloped sides it runs out to t
 Hardware:
 - 4 M3 heat-set inserts (M3 × 5.7, for a Ø4.0 hole): 3 in the cap for the hatch, 1 in the drawer for the LED clamp.
 - 3 M3 × 8 screws for the hatch; 1 M3 × 6–8 for the LED clamp.
-- 6 M2 × 6 self-tapping screws: 2 for the camera cover, 4 for the ESP32's tabs.
+- 8 M2 × 6 self-tapping screws: 2 for the camera cover, 4 for the ESP32's tabs, 2 for the radio's bar.
+- The radio: a Waveshare Core1262-HF and a 2 × 8 straight pin header (2.54 mm); the antenna: the Slinkdsco 915 MHz whip
+  with its u.FL-to-SMA pigtail, and a 7 mm ID × 1.2 mm nitrile O-ring for the bulkhead.
 - 10 M3 bolts (about M3 × 12) with nuts and sealing washers for the clips.
 - A 2 mm gasket cord (TPU or closed-cell foam) for the hatch's groove; silicone for the LED cutouts.
 
