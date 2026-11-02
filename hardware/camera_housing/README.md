@@ -63,10 +63,11 @@ The camera and the ESP32 are mounted on the drawer:
   camera keeps each moth's shadow short and under it (the 2026-10-06 bench test, [../CAMERAS.md](../CAMERAS.md)),
   and two sides fill each other's: a 3 mm moth's shadow is a fraction of a millimetre at the card's middle and about
   1.5 mm at its edge before the other strip fills it. Across the card the light falls off toward the long edges (the white-card
-  calibration evens that out); along it 15 LEDs face the card, from −127 to +106 mm (the card is ±99). Each strip lies
-  in a channel: an outer wall and, more than 20 mm from the camera, an inner one (nearer, it would show at the image's
-  corners), each with a 0.8 mm lip just under the dome's side near the strip's edge, besides the strip's own tape. (If
-  your strip measures differently, change it in `../led_strip/tools/build_led_strip.py`, rebuild that, then this.)
+  calibration evens that out); along it 15 LEDs face the card, from −127 to +106 mm (the card is ±99). Each strip lies in a curved channel: a 1 mm sleeve whose inside follows the silicone's dome, 0.2 mm off it,
+  wrapping from the floor down each side to 2 mm from the strip's back (just behind the LEDs' faces, so it holds the
+  strip without shading any light). Its arms taper back to the floor over the last 5 mm at each end, so the strip
+  slides in, and within 20 mm of the camera the inner arm is left out (it would show at the image's corners). The
+  strip's own tape helps.
   At the drawer's far end each strip goes up through a cutout in the floor, wrapping round a rounded nose (3.4 mm
   radius at the strip's back; the bend falls in the gap between two LEDs), and its input end (Din, +5 V, GND) lies on
   a pedestal on top, pads facing up, so the wires can be soldered on later, with the drawer out. One bar
