@@ -34,7 +34,6 @@ PARTS = {
     "led_clamp": None,
     "radio_clamp": None,
     "pull_tab": None,
-    "sensor_cover": (0, -1, 0),   # on its flat roof
 }
 
 

@@ -8,9 +8,10 @@ runs up its own line to the cap's floor, solid to the wall, so the outline is on
 30 mm down the panel and 2.6 mm thick, three ratchet teeth on the inner leg that ramp so the panel slides in and drop
 square so the plastic's flutes (which run along the trap, like the teeth) catch if it is pulled out, and M3 holes
 through both legs every 50 mm (five a side): drill the panels through them and bolt or pin them.
+The sheet is 2.0 mm thick, so the clip's slit is 2.5 mm wall to wall and 1.75 mm at the teeth's tips, which pinch the sheet by 0.25 mm and hold it snug.
 Along each side, just above the clips, a drip edge (a lip 16 mm long, angled 15° down, with a 2 mm downturn at its
 tip) sheds the water running down the roof: drops fall from its tip and land on the clip about 30 mm down the slope,
-below the bolts (18 mm down), so the roof's run-off never runs over a bolt head. The trap hangs from a solid eye on the cap's ridge, in the middle of its length: a fin 8 mm thick and 60 mm long at
+below the bolts (18 mm down), so the roof's run-off never runs over a bolt head. The trap hangs from a solid eye on the cap's ridge, in the middle of its length: a fin 8 mm thick and 54 mm long at
 the ridge, rising 22 mm, with a Ø10 mm hole across the trap for a hook, carabiner or wire; its root goes down to where the roof
 is as wide as the fin, so its sides rise straight out of the walls with no ledge to drip from or print over. Under the ridge the apex is
 solid 12 mm down the full length, a beam that spreads the pull into both walls and on to the clips. The cap's walls carry on at the panels' slope, so the trap becomes one taller triangle. The cap's floor is
@@ -42,13 +43,15 @@ front end ramps up over 4 mm so the drawer finds its way in. Checked by sliding 
 
 The camera and the ESP32 are mounted on the drawer:
 
-- Camera: the OV5640 module sits lens down with its face on the floor, so the lens is at 147.3 mm. It looks down
-  through a countersunk hole, Ø4.6 at the top and widening at 62° off vertical, so its sides stay outside the 120°
-  view. Over it goes a cover (`camera_cover.stl`), after the "OV5640 FPC camera module cover" (a sleeve round the
-  module, a plate and round lobes at the sides). Its sleeve hugs the module, with crush ribs on three walls that
-  bite 0.15 mm, and keys 0.6 mm into a groove in the floor. Its plate presses 0.2 mm on the module's back. The ribbon
-  leaves under the plate through a slot in the +z wall. Two lobes take M2 × 6 self-tapping screws into bosses on the
-  floor. So the camera can't slide, turn or lift. Print the cover plate-down.
+- Camera: the OV5640 module, measured: a base 8.7 × 8.7 × 4.1 mm with a Ø4.5 mm lens centred on it, 4.7 mm overall. It sits
+  lens down with its base on the floor, at 147.3 mm, and its lens 0.6 mm down in a countersunk hole, Ø5.2 at the top and
+  widening at 62° off vertical, so its sides stay outside the 120° view. Round it goes a cover (`camera_cover.stl`) on
+  three sides only: it's open on the ribbon's side and open at the back, so a heatsink can go on the module. There's room
+  for one with plenty of height, 43 mm to the ridge. The walls stop 0.2 mm short of the module's back, so a heatsink wider
+  than the module can sit on it. They hug the module, with crush ribs on all three that bite 0.15 mm, and key 0.6 mm into
+  a groove in the floor. Two lobes take M2 × 5 self-tapping screws into bosses on the floor. So the camera can't slide or
+  turn. Only the crush ribs keep it from lifting, so a heatsink's thermal tape doesn't need to hold it, but add a dab of
+  silicone where the base meets the walls if it's loose. Print the cover with its lobes flat on the bed.
 - ESP32 (the Freenove ESP32-S3 WROOM CAM, its dimensions from Freenove's STEP on the trap-camera branch): it lies on
   the camera's far side, toward the drawer's far end, about 28 mm from where the LED strips come up through the floor,
   so their wires to its pins are short. It lies upside down, components down and header pins up into the cap, so
@@ -61,7 +64,7 @@ The camera and the ESP32 are mounted on the drawer:
   the hatch's frame by 0.18 mm, so bend their wires flat and use only the pins you need. The USB-C ports face the
   far end and sit below the floor's top, so a cable can't go in: update the firmware over the air, or unscrew the
   four tabs and lift the board out. Hold the board when pushing plugs on.
-- Ribbon: the camera socket faces down, toward the camera, so the ribbon runs low: out of the camera cover's slot
+- Ribbon: the camera socket faces down, toward the camera, so the ribbon runs low: out of the camera cover's open side
   (on the ESP32's side), down into a groove in the floor under the board's module (the floor is thickened underneath
   there, 1.5 mm under the groove) and up into the socket. A 63 mm path for the 67 mm flex (from the listing; check it
   on the real parts). `ESP_MOUNT["at"]` moves the board along the trap and `ESP_MOUNT["dir"]` picks which side of the
@@ -109,7 +112,7 @@ The camera and the ESP32 are mounted on the drawer:
   off the listing's dimension photo (17 cm overall, a 13 mm knurled base, a boot tapering to a 4 mm whip, a 5.2 mm tip
   cap). It stands upright on the ridge 93.0 mm along from the eye (more than a quarter wavelength from the hook,
   82 mm), on the SMA female bulkhead of the 10 cm u.FL pigtail that comes with it, through a Ø16 mm boss
-  that rises straight out of the roof to a flat top 3.0 mm above the ridge: a 2.0 mm plate with a
+  with a 45° flare toward both ends of the trap and a flat round top 3.0 mm above the ridge: a 2.0 mm plate with a
   Ø6.6 mm hole, a Ø10.5 mm bore underneath for the connector's body, and a 45° countersink (Ø9.2 at the top) round
   the hole for an O-ring (6 mm ID × 1.5 mm, stretched onto the thread). The washer rests on the O-ring 0.6 mm above
   the boss and squeezes it into the countersink, so it seals the thread as well as the boss: in the first rain run,
@@ -118,43 +121,28 @@ The camera and the ESP32 are mounted on the drawer:
   The SMA's sizes are standard (1/4-36 thread, 8 mm nut), its lengths traced from the photo: check them on the part.
 - Pigtail: from the radio's IPEX up to the bulkhead, 31.0 mm apart, so its 81 mm of cable bows
   back over the radio between the header rows. To take the drawer out, slide it out about 55 mm (the u.FL is then past
-  the hood; the pigtail allows 65.1 mm), unplug the u.FL, and slide it the rest of the way.
+  the hood; the pigtail allows 64.9 mm), unplug the u.FL, and slide it the rest of the way.
 
-- Air sensors (on the floor since 2026-11-05): an MCP9808 for temperature (±0.25 °C, −40 to 125 °C) and a DHT11 module
-  for humidity, side by side on the drawer's floor between the camera and the radio, under one cover
-  (`sensor_cover.stl`). The space above the floor is sealed and reads the cap's own heat, so the cover walls them off
-  from it, and two slots through the floor under it (107 mm² together, between the LED channels) open onto the trap's air.
-  They read the air through those slots, so expect them to lag the air and to read warmer than it when the sun is on
-  the cap, and they're 112 mm from the ESP32's middle.
-  - DHT11: on two 1.5 mm rails, cage up, header toward the camera. A step in the cover presses on its board's edges, so it
-    needs no screws (its 1.8 mm holes are too small for M2). Its header comes out through a slot in the cover's front wall
-    and the plugs sit in the sealed space. Its size is from a hobby model: **check the real board against the pocket
-    (15 mm wide, 23.7 mm long, room for a 1.6 mm board) before printing.**
-  - MCP9808: a 1 × 8 header soldered in from the top, plastic on the board, pins up, as on the radio, in the row of holes
-    toward the middle. It's held by two M2 × 6 self-tapping screws with washers on two posts, 2 mm off the floor, with a
-    rib under its other side. Its pins come up through a slot in the cover's roof, so the jumpers plug on from above.
-  - The cover takes four M2 × 6 self-tapping screws through its ears into four posts on the floor. Put silicone round
-    its foot and in both slots, so the space above the floor stays sealed.
-- Sensor wires (Dupont F-F): over the camera and between the ESP32's header rows, then each up over its row to its plug.
-  Beside or over the rows they wouldn't clear the frame when the drawer slides out. About 120 mm for the MCP9808's, 90 mm for
-  the DHT11's data.
+- Wiring: Dupont F-F from the ESP32's pins to the radio's header pins, and soldered wire from its pins to the LED strips' pads (22 AWG for
+  5 V and GND, 26 AWG for data). The radio's pins are the radio-link branch's defaults, the LED pin is the one left for it, and none is proven on the
+  real board. The wires run between the ESP32's header rows, as the drawer needs them to, and the radio's are about 19 cm, so 20 cm jumpers just reach.
 
   | Wire | ESP32 | Goes to |
   |---|---|---|
-  | SDA, green | GPIO40 | MCP9808 SDA |
-  | SCL, white | GPIO39 | MCP9808 SCL |
-  | Data, yellow | GPIO38 | DHT11 S |
-  | 3.3 V, red | 3V3 | MCP9808 VCC, and on to DHT11 VCC |
-  | GND, black | GND | MCP9808 GND, and on to DHT11 GND |
+  | 3.3 V, red | 3V3 | Radio 3V3 |
+  | GND, black | GND | Radio GND, and LED strips' GND |
+  | NSS, orange | GPIO41 | Radio CS |
+  | SCK, yellow | GPIO47 | Radio CLK |
+  | MOSI, green | GPIO21 | Radio MOSI |
+  | MISO, blue | GPIO14 | Radio MISO |
+  | RESET, white | GPIO3 | Radio RESET |
+  | BUSY, brown | GPIO42 | Radio BUSY |
+  | DIO1, purple | GPIO1 | Radio DIO1 |
+  | Data, yellow | GPIO2 | DIN on both LED strips, in parallel |
+  | 5 V, red | 5V | 5 V on both LED strips |
 
-  GPIO38 to 40 are the microSD slot's lines, which the firmware doesn't use: keep the slot empty. The radio's tentative pins
-  (docs/radio-range.md, on the radio branches) take seven of the other free ones and GPIO2 is left for the LEDs. The
-  ESP32 and the MCP9808 each have one 3.3 V pin and one GND pin, so each of those needs two wires crimped into one
-  housing, or a Y-splice; the radio and LEDs will need the same. The MCP9808's address is 0x18 with A0 to A2 left alone.
-  Check whether the board has its own pull-ups on SCL and SDA. Firmware doesn't read these sensors yet. Read them first thing
-  after waking, before the camera, LEDs and radio warm anything, and put the MCP9808 in shutdown between readings (200 µA
-  otherwise). The DHT11 hands over the reading it took last time, so read it twice, at least a second apart. It's rated
-  0 to 50 °C and 20 to 90 %RH only.
+  The ESP32 has one GND pin, so the GND needs two wires crimped into one housing or a Y-splice. Add a 100 µF capacitor across the radio's 3V3 and GND,
+  and 1000 µF across the strips' 5 V and GND. Set `LED_PIN` to 2 in the firmware. Two strips at full white draw up to 1.9 A, so power them with care.
 
 The build checks that nothing overlaps (the camera, the ESP32's stand-in, the radio, the mounts and the clamps), that
 the bulkhead, whip and pigtail clear the cap and everything on the drawer, and that the drawer slides out 300 mm with
@@ -175,8 +163,8 @@ are in git history: the small cap of its own 83° slope, commit a77e579; a gambr
   in aiming and the lens, cropped in software. To get it there the floor is raised 13 mm above the clips, with a 14 × 14 mm
   hole under the lens. Each clip's inner leg runs on up its own line to the raised floor, solid between it and the
   wall, tying the clip into the floor; between the clips the cap is open below the floor. The raised floor still fits the ESP32 (67 mm to spare along the trap), so the cap is 75 mm wide and
-  the panels stand at 63.2°, their tops 62.5 mm apart at 131 mm; the apex is at 206 mm, 228 mm to the top of the eye.
-  The camera has 43 mm above it to the solid ridge, and the sightline clears the clips' inner legs by 13.6 mm.
+  the panels stand at 63.5°, their tops 63.9 mm apart at 132 mm; the apex is at 207 mm, 229 mm to the top of the eye.
+  The camera has 43 mm above it to the solid ridge, and the sightline clears the clips' inner legs by 14.3 mm.
 
 All of it follows from `--fit`, `--room` and `--sheet` (or `--apex-angle` and `--lens` for a separate cap); the page's
 calculator shows other values.
@@ -187,7 +175,7 @@ calculator shows other values.
   `--margin`, or `--apex-angle` and `--lens` for a separate cap; it stops if the contents, sightline, view or drawer
   don't fit) writes the cap (`housing.step`, `housing.stl`), the drawer (`drawer.step`, `drawer.stl`), `housing.glb`
   (both, with stand-ins for the camera, ribbon, ESP32 and LED strips), the camera's cover and the ESP32's and LED strips' clamps (`camera_cover.step/.stl`, `led_clamp.step/.stl`,
-  `esp32_clamp.step/.stl`), the radio's bar (`radio_clamp.step/.stl`), the pull tab (`pull_tab.step/.stl`), the sensor cover (`sensor_cover.step/.stl`) and `housing.json` (the numbers); `tools/print_check.py` checks the STLs for printing (`print_check.json`). The radio,
+  `esp32_clamp.step/.stl`), the radio's bar (`radio_clamp.step/.stl`), the pull tab (`pull_tab.step/.stl`) and `housing.json` (the numbers); `tools/print_check.py` checks the STLs for printing (`print_check.json`). The radio,
   antenna, bulkhead and pigtail go in `housing.glb` too (`content_radio_*` ride on the drawer; `fixed_*` are the cap's).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator; its
@@ -288,13 +276,13 @@ edges, the LED sleeves' tips), the camera hole's countersink running down to its
 | Drawer's end plate: the three hatch screws | Ø3.4 clearance | 1.2 mm |
 | Drawer's end plate: the pull tab's two pegs | Ø2.7 × 1.6 deep, blind (outside face) | 1.4 mm of plate left |
 | Drawer: LED clamp insert | M3 heat-set, Ø4.0 × 6 deep | 2.1 mm |
-| Drawer: camera cover's two bosses | M2 pilot, Ø1.6 × 3 deep | 1.9 mm |
+| Drawer: camera cover's two bosses | M2 pilot, Ø1.6 × 3.3 deep | 1.9 mm |
 | Drawer: the ESP32's four posts | M2 pilot, Ø1.6 × 5 deep (0.8 mm of floor left under) | 1.3 mm |
 | Camera cover, ESP32 tabs | Ø2.4 clearance | 1.0 mm or more |
 | LED clamp bar | Ø3.4 clearance | 2.4 mm |
-| Drawer: the radio bar's two bosses | M2 pilot, Ø1.6 (0.8 mm of floor left under) | 2.0 mm |
+| Drawer: the radio bar's two bosses | M2 pilot, Ø1.6 × 7 deep (0.8 mm of floor left under) | 2.0 mm |
 | Radio bar | Ø2.4 clearance | 1.6 mm |
-| Cap: the antenna's boss | Ø6.6 through a 2 mm plate, Ø10.5 bore below (pointed toward +z to print), 45° countersink to Ø9.2 on top for the O-ring | 2.75 mm round the bore, 2.0 at its point |
+| Cap: the antenna's boss | Ø6.6 through a 2 mm plate, Ø10.5 bore below, 45° countersink to Ø9.2 on top for the O-ring | 2.75 mm round the bore |
 | Clips: bolt holes, 5 a side | Ø3.4, through both legs and the drilled panel | |
 
 To make that so, on 2026-11-01: the drawer's floor is thickened by 1 mm underneath where the ribbon's groove runs (it
@@ -314,10 +302,10 @@ On 2026-11-02, so that nothing needs supports:
   - The sill under the floor is gone, along with its notches for the LED channels and the keel. It couldn't be
     stepped: between the LED channels it hangs over open space. The end wall's strip between the clips' inner legs is
     gone too. The plate's skirt closes that end, and its corner screws tie the plate to both rails.
-- **Antenna boss.** It sticks out sideways as the cap prints, so its round side toward the closed end now comes to a
-  45° point, and its bore has 45° sides up to a flat 2 mm short of the boss's outside.
-- **Eye.** The round top comes to a 45° point toward the closed end. The hole is pointed toward the open end; the
-  hook bears on the hole's top, which stays round.
+- **Antenna boss.** Symmetrical: a round top, a 45° flare toward both ends of the trap, and flat sides, so its round
+  doesn't overhang past 45° as it prints. Its bore is round, and the bore's side toward the open end bridges 7 mm.
+- **Eye.** Symmetrical: a round top and a round hole on one centre, with the fin's sides leaving the round at 45°, so
+  nothing overhangs past 45° as it prints. The hole's side toward the open end bridges 7 mm.
 - **Pull tab.** The rounded tab left the 264 mm drawer standing on a 2 mm strip of the tab, with 1,743 mm² of plate
   overhanging 10 mm up. It is now a separate print, glued on with two pegs.
 - **Drawer mounts.** The drawer prints standing on its plate (+z down), so every post, boss, stop and pedestal stood
@@ -329,14 +317,13 @@ On 2026-11-02, so that nothing needs supports:
 
 | Part | File | Print it | Supports | Size on the bed × height |
 |---|---|---|---|---|
-| Cap | `housing.stl` | standing on its closed far end | none | 104 × 126, 278 mm tall |
+| Cap | `housing.stl` | standing on its closed far end | none, but the two corner gussets' lower ends now overhang 2.9 mm (the check's limit is 2.5): look at them on the first print | 103 × 126, 278 mm tall |
 | Drawer | `drawer.stl` | standing on its end plate's outer face (use a brim: the floor is a 2 mm wall that tall) | none | 64 × 56, 264 mm tall |
 | Pull tab | `pull_tab.stl` | on its side, one dimple down | none (the dimple bridges) | 32 × 11 × 8 |
 | Camera cover | `camera_cover.stl` | plate side down | none (the ribbon slot bridges 7.6 mm) | 25 × 12 × 6 |
 | ESP32 clamp tab | `esp32_clamp.stl`, print 4 (they are flat, so a tab turned over fits the other side) | flat | none | 6 × 6 × 2 |
 | LED clamp bar | `led_clamp.stl` | flat | none | 37 × 8 × 2.5 |
 | Radio bar | `radio_clamp.stl` | flat | none | 37 × 5.6 × 2 |
-| Sensor cover | `sensor_cover.stl` | on its flat roof | none | 36 × 36 × 10.4 |
 
 - The cap and the drawer need about 280 mm of build height (a Prusa XL, Bambu H2D, Creality K1 Max or similar). On a
   256 mm printer, split them across the middle (dovetail or pins, and glue), or shorten the trap's run.
@@ -344,19 +331,20 @@ On 2026-11-02, so that nothing needs supports:
   least 4 walls and 5 top and bottom layers so the cap and the end plate keep water out.
 - Holes print a little small: run a drill through the Ø1.6, Ø2.4 and Ø3.4 holes. Set the heat-set inserts with an
   iron and its insert tip.
+- No hole has threads printed in it: M2's 0.4 mm and M3's 0.5 mm pitch are too fine for a 0.4 mm nozzle. The threads come from the
+  hardware: the M2 self-tapping screws cut their own in the Ø1.6 pilots (keep them to that drill size), the M3 hatch and LED
+  clamp screws go into brass heat-set inserts, and the clips' M3 bolts take nuts.
 - The drawer slides in 0.3 mm channels: if it binds, sand the rails' tops and the lips' undersides.
 
 Hardware:
 - 4 M3 heat-set inserts (M3 × 5.7, for a Ø4.0 hole): 3 in the cap for the hatch, 1 in the drawer for the LED clamp.
 - 3 M3 × 8 screws for the hatch; 1 M3 × 6–8 for the LED clamp.
-- 8 M2 × 6 self-tapping screws: 2 for the camera cover, 4 for the ESP32's tabs, 2 for the radio's bar.
+- 2 M2 × 5 self-tapping screws for the camera cover, and 6 M2 × 6: 4 for the ESP32's tabs, 2 for the radio's bar.
 - The radio: a Waveshare Core1262-HF; the antenna: the Slinkdsco 915 MHz whip
   with its u.FL-to-SMA pigtail, and a 6 mm ID × 1.5 mm nitrile O-ring for the bulkhead.
 - 10 M3 bolts (about M3 × 12) with nuts and sealing washers for the clips.
 - A 2 mm gasket cord (TPU or closed-cell foam) for the hatch's groove; silicone for the LED cutouts.
 - Glue for the pull tab's pegs (epoxy, or cyanoacrylate with a PETG primer).
-- For the air sensors: an MCP9808 board, a DHT11 module, a 1 × 8 straight pin header (2.54 mm) for the MCP9808, 6 M2 × 6
-  self-tapping screws (4 for the cover, 2 for the MCP9808), 2 M2 washers, and silicone for the cover's foot and slots.
 - The radio's headers are two 1 × 8 straight pin headers (its rows are 15.24 mm apart, so a 2 × 8 won't fit).
 
 ## Real tests before it goes on a trap
@@ -379,5 +367,5 @@ Hardware:
 
 - The lens angle is an estimate. Take a full-resolution photo of the grid card first (as in
   [../CAMERAS.md](../CAMERAS.md)) and rebuild with the lens height that really covers it.
-- The corrugated sheet's thickness (3 mm here) is a guess: measure it, then rebuild with `--sheet`.
-- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 63.2°: they may not, so the lips may need new tabs or a different lock.
+- The corrugated sheet is 2.0 mm thick. If another batch differs, rebuild with `--sheet`. Print `housing_test_slice.stl` first and push a piece of the sheet into its clips.
+- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 63.5°: they may not, so the lips may need new tabs or a different lock.

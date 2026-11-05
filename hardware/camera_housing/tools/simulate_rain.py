@@ -5,7 +5,7 @@
 (.venv from tools/requirements-sim.txt.) Reads housing.json, housing.stl and housing.glb; writes rain.json and rain.png.
 
 The model: the cap (housing.stl), the drawer with its end plate and what it carries (housing.glb), the antenna on the
-ridge with its bulkhead (housing.glb's fixed_ parts), the two roof panels as 3 mm sheets from the floor's edges up into
+ridge with its bulkhead (housing.glb's fixed_ parts), the two roof panels as sheets from the floor's edges up into
 the clips, the floor, and the sticky card. Two stages:
 1. Rain: parallel rays from straight down to 60° off vertical (wind-driven), from 12 directions around, on a 3 mm
    grid. Each ray wets the first surface it hits. Checked: does any rain reach the inside of the cap (the sealed space:

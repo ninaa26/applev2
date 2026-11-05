@@ -1,7 +1,7 @@
 # The trap: Alpha Scents plastic delta trap (red)
 
 We use the [Alpha Scents plastic delta trap, red](https://alphascents.com/products/plastic-delta-trap-red-complete-includes-sticky-insert-and-hanger)
-(corrugated plastic, sold with a sticky insert and hanger) with the
+(2.0 mm corrugated plastic, sold with a sticky insert and hanger) with the
 [Alpha Scents plastic delta insert card](https://alphascents.com/products/plastic-delta-trap-sticky-insert).
 Alpha Scents doesn't publish the trap's size; everything below was measured with a ruler on a real
 trap and card.
