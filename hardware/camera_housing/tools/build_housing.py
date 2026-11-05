@@ -52,6 +52,7 @@ SENSOR = (2592 * 0.0014, 1944 * 0.0014)
 F = math.hypot(*SENSOR) / 2 / math.radians(60)
 HALF_ACROSS = SENSOR[1] / 2 / F    # the short side across the trap
 HALF_ALONG = SENSOR[0] / 2 / F
+SENSOR_HALF = (SENSOR[0] / 2, SENSOR[1] / 2)
 # the cap
 WALL = 2.0                     # walls, floor, end walls
 # the clips carry the whole trap (it hangs from the cap), so: long, thick, toothed, and bolted through
@@ -182,6 +183,31 @@ SMA = dict(thread=(6.35, 8.7), nut=(8.0, 2.0), washer=(9.5, 0.5), hex=(8.0, 3.3)
 # (each: diameter (or across flats), length; cable_len: the bare cable between the bulkhead's heat-shrink and the u.FL)
 WHIP = [(0.0, 13.0), (11.0, 13.0), (11.0, 10.35), (19.6, 10.35), (19.6, 9.87), (34.4, 9.4), (50.3, 5.5), (51.4, 4.0),
         (154.0, 4.0), (154.0, 5.2), (166.8, 5.2), (170.0, 0.0)]   # (height from its base, diameter): knurl, boot, whip, tip
+# The air sensors: an MCP9808 (temperature, ±0.25 C, I2C) and a DHT11 module (humidity, 3 wires), back to back on a fin
+# (`sensor_fin.stl`) that hangs from the drawer's skirt. The sealed space above the floor reads the cap's own heat and
+# none of the outside air's humidity, so they hang in the trap's air below the floor, at the hatch end: as far as the
+# drawer goes from the ESP32 (the hot part), past the card's end (so out of the LEDs' path to it and out of the
+# camera's frame), and low, away from the sun-warmed cap. The fin stands edge-on to the air running through the trap's open
+# ends, so it sweeps both boards. A shield plate on the end's side keeps sun and driven rain off them. Nothing on it
+# reaches past the rails' gussets, so it rides out with the drawer. The fin is one section along y (the trap's up), so it
+# prints standing on its bottom end with nothing to support. Two M2 x 6 self-tapping screws from the skirt's outer face
+# hold it. Five wires go up through one hole in the floor, sealed with silicone, then flat on the floor to the ESP32.
+# (fin: half thickness, its top; shield: half width, thickness; wide: its half width below the gussets, up to this y; rib: x from-to, thickness, for the screws' pilots;
+# gap: the air behind each board; screws: (x, y) through the skirt; hole: the floor's wire hole's (x, z), diameter)
+AIR = dict(bottom=101.0, fin=(1.2, 127.0), shield=(14.0, 2.0), wide=(20.0, 136.0), rib=(10.5, 13.5, 2.0), gap=1.5, top_gap=0.5,
+              screws=(12.0, 141.0), screw=2.4, pilot=1.6, pilot_depth=3.2, hole=(0.0, 118.5, 5.0),
+              z_mid=113.1, y_mcp=112.5, wire=3.2, wire_x=19.5, wire_y=148.9)
+# The DHT11 module's board, from the download's model (Sketchfab, a hobby model: check it on the real board): its frame is
+# (u across, v along, cage end +v, w up). It slides down into two rails from above, its cage away from the fin, onto a
+# stop, and its own weight and a dab of silicone hold it: the holes in the model are 1.8 mm, too small for M2. The rails
+# stop short of the header end, where a resistor sits at the edge.
+DHT = dict(pcb=(14.6, 23.3, 1.0), v=(-13.49, 9.82), w0=-0.52, cage=(6.36, -6.94, 9.26, 6.12), pin_w=5.4, pin_u=2.9, pin_v=(-11.5, -19.3),
+           body=(4.36, -13.19, -10.27, 0.64, 3.64), plug=(2.54, 14.0), fit=0.2, slot=1.8, lip=(1.0, 0.9), wall=1.4, ledge=1.1,
+           rail_len=16.7, stop=1.5)
+# The MCP9808 board, from its STEP (vendor/MCP9808.stp, not in git): (X along, Y across, Z up). Pads along +Y, X = 8.89 (VCC),
+# 6.35 (GND), 3.81 (SCL), 1.27 (SDA), then A0, A1, A2, ALERT; two holes along -Y.
+MCP = dict(pcb=(21.09, 12.9, 1.6), z0=-0.025, holes=(7.94, -3.54), pads_y=4.98, pads=(8.89, 6.35, 3.81, 1.27), rib_a=2.5, rib_b=(1.5, 3.5))
+MCP_STEP = Path(__file__).resolve().parents[1] / "vendor" / "MCP9808.stp"
 
 
 def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0, margin=MARGIN):
@@ -586,6 +612,8 @@ def drawer(p, clear=()):
     for bx, by in g["bosses"] + g["corner_screws"]:
         plate = plate.cut(cq.Workplane("XY").center(bx, by).circle(h["screw"] / 2).extrude(h["plate"] + 1).translate((0, 0, z1 - 0.5)))
     plate = plate.cut(pull_tab(g, floor, z1 + h["plate"])[1])
+    tray = tray.cut(sensor_wire_hole(p))                      # the air sensors: their wires up, and the fin's screws
+    plate = plate.cut(sensor_screws(z1, h["plate"]))
     return tray.union(plate)
 
 
@@ -1151,6 +1179,211 @@ def antenna_parts(p):
     return out
 
 
+def sensor_z_face(p):
+    """Where the drawer's floor ends and its skirt starts, along the trap."""
+    return p["length"] / 2 - HATCH["hood"] - HATCH["plate"]
+
+
+def sensor_wire_hole(p):
+    """The hole the sensors' wires come up through (sealed with silicone): between the LED channels' ends and the skirt."""
+    x, z, d = AIR["hole"]
+    return cq.Workplane("XY").add(cq.Solid.makeCylinder(d / 2, WALL + 2, cq.Vector(x, p["floor"] - 1, z), cq.Vector(0, 1, 0)))
+
+
+def sensor_screws(z1, depth):
+    """The fin's two screws, along the trap at (x, y): from z1 toward +z for `depth` (the skirt's clearance holes)."""
+    x, y = AIR["screws"]
+    out = None
+    for sx in (-1, 1):
+        c = cq.Workplane("XY").add(cq.Solid.makeCylinder(AIR["screw"] / 2, depth + 1, cq.Vector(sx * x, y, z1 - 0.5), cq.Vector(0, 0, 1)))
+        out = c if out is None else out.union(c)
+    return out
+
+
+def dht_to_world(p):
+    """The DHT11's frame (u, v, w) to here, as a function: w out from the fin (+x), its cage down, u along the trap."""
+    s, d = AIR, DHT
+    x0 = s["fin"][0] + s["gap"] - d["w0"]                     # the board's back on the rails' ledges
+    y0 = s["bottom"] + d["stop"] + d["v"][1]                  # v = its cage end on the stop
+    return lambda u, v, w: (x0 + w, y0 - v, s["z_mid"] + u)
+
+
+def mcp_to_world(p):
+    """The MCP9808's frame (X, Y, Z) to here: Z out from the fin (-x), VCC up, its pads toward -z."""
+    s, m = AIR, MCP
+    x0 = -(s["fin"][0] + s["gap"]) + m["z0"]
+    return lambda X, Y, Z: (x0 - Z, s["y_mcp"] + X, s["z_mid"] - Y)
+
+
+def sensor_fin(p):
+    """The printed fin, in place: one section along y, standing on its bottom end to print."""
+    s, d, m = AIR, DHT, MCP
+    z1 = sensor_z_face(p)
+    y0, y_top = s["bottom"], p["floor"] - s["top_gap"]
+    t, y_fin = s["fin"]
+    zm, ym = s["z_mid"], s["y_mcp"]
+    half = d["pcb"][0] / 2 + d["fit"]
+    z_sh = z1 - s["shield"][1]
+    assert zm + half + d["wall"] <= z_sh + 0.01, "the DHT's rails run into the shield"
+    x_board = t + s["gap"]                                    # the DHT's back; the rails' ledges
+    x_lip = x_board + d["slot"]
+    x_out = x_lip + d["lip"][0]
+    y_rail = y0 + d["stop"] + d["rail_len"]
+    z_back = zm - half - d["wall"]
+    fin = zbox(-t, t, y0, y_fin, z_back, z_sh + 0.01).union(zbox(-s["shield"][0], s["shield"][0], y0, y_top, z_sh, z1))
+    fin = fin.union(zbox(-s["wide"][0], s["wide"][0], y0, s["wide"][1], z_sh, z1))   # wider below the rails' gussets
+    for sx in (-1, 1):
+        fin = fin.union(zbox(sx * s["rib"][0], sx * s["rib"][1], y0, y_top, z_sh - s["rib"][2], z_sh + 0.01))
+    for sz in (-1, 1):                                        # the DHT's rails: a wall, the ledge behind the board, the lip over its edge
+        Z = lambda a, b, sz=sz: (zm + sz * a, zm + sz * b)    # noqa: E731
+        fin = fin.union(zbox(t - 0.01, x_out, y0, y_rail, *Z(half, half + d["wall"])))
+        fin = fin.union(zbox(t - 0.01, x_board, y0, y_rail, *Z(half - d["ledge"], half)))
+        fin = fin.union(zbox(x_lip, x_out, y0, y_rail, *Z(half - d["lip"][1], half)))
+    fin = fin.union(zbox(t - 0.01, x_out, y0, y0 + d["stop"], zm - half, zm + half))   # the stop it slides down onto
+    to = mcp_to_world(p)                                      # the MCP's two ribs: one under its holes, one past its chip
+    zh = to(0, m["holes"][1], 0)[2]
+    y_m0, y_m1 = ym - m["pcb"][0] / 2, ym + m["pcb"][0] / 2
+    fin = fin.union(zbox(-x_board, -t + 0.01, y_m0, y_m1, zh - m["rib_a"], zh + m["rib_a"]))
+    fin = fin.union(zbox(-x_board, -t + 0.01, y_m0, y_m1, zm + m["rib_b"][0], zm + m["rib_b"][1]))
+    for sy in (-1, 1):                                        # its screws' pilots, through the fin
+        fin = fin.cut(cq.Workplane("XY").add(cq.Solid.makeCylinder(s["pilot"] / 2, 2 * x_board + 2, cq.Vector(-x_board - 1, ym + sy * m["holes"][0], zh), cq.Vector(1, 0, 0))))
+    x, y = s["screws"]
+    for sx in (-1, 1):                                        # the pilots for the screws from the skirt
+        fin = fin.cut(cq.Workplane("XY").add(cq.Solid.makeCylinder(s["pilot"] / 2, s["pilot_depth"] + 0.01, cq.Vector(sx * x, y, z1 - s["pilot_depth"]), cq.Vector(0, 0, 1))))
+    return fin
+
+
+def tube(pts, d):
+    """A round wire bundle through the points (x, y, z), a straight piece for each leg."""
+    out = None
+    for a, b in zip(pts, pts[1:]):
+        va, vb = cq.Vector(*a), cq.Vector(*b)
+        c = cq.Solid.makeCylinder(d / 2, (vb - va).Length, va, vb - va)
+        ball = cq.Solid.makeSphere(d / 2, vb, cq.Vector(0, 1, 0))
+        w = cq.Workplane("XY").add(c).union(cq.Workplane("XY").add(ball))
+        out = w if out is None else out.union(w)
+    return out
+
+
+def sensor_wire_paths(p):
+    """The routes, from the floor's hole: name -> points. Above the floor the bundle lies on the floor at x = +-wire_x,
+    outside everything on it, climbs past the ESP32's end posts and runs between the header rows, over the board. Beside
+    the rows there's 0.18 mm to the hatch's frame and over them the opening narrows, so that's the one way that still
+    slides out; each wire then comes up over the row to its plug. The signals and GND take +x (J2's side), 3.3 V -x
+    (J1's). Under the floor one leg goes to each board."""
+    s = AIR
+    hx, hz, _ = s["hole"]
+    y, x = s["wire_y"], s["wire_x"]
+    y0, zc = esp32_frame(p)
+    y_top = y0 + BOARD["spacer"][0] + ESP_MOUNT["plug"][1] + 0.6
+    row, lane, y_lane = BOARD["row"], 8.0, 160.0
+    z_end = zc + 34.0                                         # just past the ESP32's end posts, toward the camera
+    climb = lambda sx: [(sx * x, y, z_end + 14), (sx * 14.0, 153.5, z_end + 6), (sx * lane, y_lane, z_end)]   # noqa: E731
+    z_sig, z_gnd, z_3v3 = zc + 8.89, zc - BOARD["last_pin"], zc + BOARD["last_pin"]   # GPIO40, GND, 3V3
+    over = lambda sx, z: [(sx * lane, y_lane, z), (sx * 10.2, 165.5, z), (sx * row, y_top, z)]   # noqa: E731
+    start = [(hx, p["floor"] - 1.0, hz), (hx, y, hz)]
+    to_d = dht_to_world(p)
+    plug_top = to_d(0, DHT["body"][1] - DHT["plug"][1], DHT["pin_w"])
+    to_m = mcp_to_world(p)
+    pad = to_m(MCP["pads"][0], MCP["pads_y"], 2.0)
+    return dict(
+        signals=start + [(x, y, hz - 8)] + climb(1) + [(lane, y_lane, z_sig)],
+        gnd=[(lane, y_lane, z_sig), (lane, y_lane, z_gnd)],
+        power=start + [(-x, y, hz - 8)] + climb(-1) + [(-lane, y_lane, z_3v3)],
+        to_signals=over(1, z_sig),
+        to_gnd=over(1, z_gnd),
+        to_power=over(-1, z_3v3),
+        dht=[(hx, p["floor"] - 1.0, hz), (3.0, 143.5, hz), (plug_top[0], 141.0, 116.8), (plug_top[0], plug_top[1] + 1.3, s["z_mid"])],
+        mcp=[(hx, p["floor"] - 1.0, hz), (-2.5, 143.8, hz), (-3.8, 142.5, 110.0), (pad[0], pad[1] + 2, pad[2])],
+    )
+
+
+def sensor_wire_d(name):
+    """The bundle's diameter on each route: 4 wires, 1, or the 3 or 4 going to a board."""
+    return AIR["wire"] if name == "signals" else 1.6 if name in ("gnd", "power", "to_signals", "to_gnd", "to_power") else 2.2
+
+
+def sensor_contents(p):
+    """The two boards and their wires: name -> (solid, colour); the DHT's Dupont plugs apart."""
+    s, d, m = AIR, DHT, MCP
+    to_d, to_m = dht_to_world(p), mcp_to_world(p)
+    def dbox(u0, u1, v0, v1, w0, w1):
+        a, b = to_d(u0, v0, w0), to_d(u1, v1, w1)
+        return zbox(a[0], b[0], a[1], b[1], a[2], b[2])
+    def mbox(X0, X1, Y0, Y1, Z0, Z1):
+        a, b = to_m(X0, Y0, Z0), to_m(X1, Y1, Z1)
+        return zbox(a[0], b[0], a[1], b[1], a[2], b[2])
+    hw = d["pcb"][0] / 2
+    c = d["cage"]
+    out = dict(sensor_dht_pcb=(dbox(-hw, hw, d["v"][0], d["v"][1], d["w0"], d["w0"] + d["pcb"][2]), (20, 20, 20)),
+               sensor_dht_cage=(dbox(-c[0], c[0], c[1], c[2], d["w0"] + d["pcb"][2], c[3]), (1, 128, 229)))
+    b = d["body"]
+    out["sensor_dht_header"] = (dbox(-b[0], b[0], b[1], b[2], b[3], b[4]), (20, 20, 20))
+    plugs, pins = None, None
+    for i in (-1, 0, 1):
+        u = i * d["pin_u"]
+        w_ = d["pin_w"]
+        pin = dbox(u - 0.32, u + 0.32, d["pin_v"][1], d["pin_v"][0], w_ - 0.32, w_ + 0.32)
+        pl = dbox(u - d["plug"][0] / 2 + 0.1, u + d["plug"][0] / 2 - 0.1, b[1] - d["plug"][1], b[1], w_ - d["plug"][0] / 2, w_ + d["plug"][0] / 2)
+        pins = pin if pins is None else pins.union(pin)
+        plugs = pl if plugs is None else plugs.union(pl)
+    out["sensor_dht_pins"] = (pins, (200, 200, 205))
+    if MCP_STEP.exists():
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+        from OCP.gp import gp_Trsf
+        a0, a = to_m(0, 0, 0), None
+        t = gp_Trsf()
+        t.SetValues(0, 0, -1, a0[0], 1, 0, 0, a0[1], 0, -1, 0, a0[2])
+        shape = cq.importers.importStep(str(MCP_STEP))
+        ss = sorted(shape.solids().vals(), key=lambda v: -v.Volume())
+        bake = lambda v: cq.Workplane("XY").add(cq.Shape.cast(BRepBuilderAPI_Transform(v.wrapped, t, True).Shape()))   # noqa: E731
+        out["sensor_mcp_pcb"] = (bake(ss[0]), (10, 70, 200))
+        rest = None
+        for v in ss[1:]:
+            w = bake(v)
+            rest = w if rest is None else rest.union(w)
+        out["sensor_mcp_parts"] = (rest, (40, 40, 44))
+    else:
+        out["sensor_mcp_pcb"] = (mbox(-m["pcb"][0] / 2, m["pcb"][0] / 2, -m["pcb"][1] / 2, m["pcb"][1] / 2, 0, m["pcb"][2]), (10, 70, 200))
+    paths = sensor_wire_paths(p)
+    wires = None
+    for name, pts in paths.items():
+        w = tube(pts, sensor_wire_d(name))
+        wires = w if wires is None else wires.union(w)
+    return out, plugs, wires
+
+
+def in_frame(pts, p):
+    """Which points (x, y, z) the camera's frame sees (the equidistant fisheye the build assumes)."""
+    q = np.asarray(pts, float) - np.array([0.0, p["lens"], p["cam_z"]])
+    down = -q[:, 1]
+    r = np.hypot(q[:, 0], q[:, 2])
+    th = np.arctan2(r, down)
+    k = F * th / np.maximum(r, 1e-9)
+    return (down > 0) & (np.abs(q[:, 0] * k) <= SENSOR_HALF[1]) & (np.abs(q[:, 2] * k) <= SENSOR_HALF[0])
+
+
+def led_rays_blocked(p, lo, hi):
+    """Of the rays from every LED that faces the card to a grid on the card, how many pass through the box lo..hi."""
+    e = LED
+    g = led_geometry(p)
+    y = p["floor"] - e["thick"]
+    leds = [(sx * g["mid"], y, g["z"][1] - 0.7 * e["pitch"] - i * e["pitch"]) for sx in (-1, 1) for i in range(15)]
+    xs, zs = np.meshgrid(np.linspace(-CARD[0], CARD[0], 25), np.linspace(-CARD[1], CARD[1], 35))
+    card = np.stack([xs.ravel(), np.zeros(xs.size), zs.ravel()], 1)
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    bad = total = 0
+    for a in np.array(leds):
+        d = card - a
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t0, t1 = (lo - a) / d, (hi - a) / d
+        tmin = np.nanmax(np.minimum(t0, t1), axis=1)
+        tmax = np.nanmin(np.maximum(t0, t1), axis=1)
+        bad += int(((tmax >= np.maximum(tmin, 0)) & (tmin <= 1)).sum())
+        total += len(card)
+    return bad, total
+
+
 def contents(p):
     """Stand-ins for the camera, its ribbon and the ESP32 (boxes from the boards' dimensions), for the page and the
     checks: name -> (solid, colour)."""
@@ -1253,19 +1486,24 @@ def main():
         inside = contents(p)
         radio, radio_plugs = radio_contents(p)
         inside.update(radio)
+        parts["drawer_sensor_fin"] = sensor_fin(p)
+        air, air_plugs, air_wires = sensor_contents(p)
+        boards = dict(air)
+        inside.update(air)
         fixed = antenna_parts(p)
         solid = lambda w: w.val() if len(w.vals()) == 1 else cq.Compound.makeCompound(w.vals())   # noqa: E731
         held = [inside[k][0] for k in inside if k != "ribbon"]
         # (the camera's cover without its crush ribs, lifted by the squeeze it's meant to put on the camera)
         mounts = (parts["drawer"].union(camera_cover(p, ribs=False).translate((0, CAM_MOUNT["squeeze"], 0))).union(parts["drawer_esp32_clamps"])
-                  .union(parts["drawer_led_clamps"]).union(parts["drawer_radio_clamp"].translate((0, RADIO["bar"][3], 0))))
+                  .union(parts["drawer_led_clamps"]).union(parts["drawer_radio_clamp"].translate((0, RADIO["bar"][3], 0))).union(parts["drawer_sensor_fin"]))
         clash = sum(solid(mounts).intersect(solid(h)).Volume() for h in held)
         p["checks"]["camera and ESP32 sit in their mounts without overlapping them"] = clash < 0.5
         # the LED strips' Dupont plugs, one on every header pin, pointing up: clear of the drawer, its mounts and the cap
-        plugs = dupont_plugs(p).union(radio_plugs)
+        plugs = dupont_plugs(p).union(radio_plugs).union(air_plugs)
         plug_clash = sum(solid(plugs).intersect(solid(w)).Volume() for w in (mounts, body))
         p["checks"]["a Dupont plug fits on every pin"] = plug_clash < 0.5
         inside["dupont_plugs"] = (plugs, (60, 60, 66))
+        inside["sensor_wires"] = (air_wires, (70, 110, 70))
         # the antenna and its bulkhead are the cap's: clear of the cap (but where they're meant to sit), of the drawer
         # and of everything on it; the pigtail runs from the bulkhead to the radio, clear of the rest
         held_fixed = [fixed[k][0] for k in fixed if k != "cable"]
@@ -1276,12 +1514,33 @@ def main():
         p["checks"]["the pigtail clears everything"] = cable_clash < 0.5
         # and the drawer slides out with all of it on, plugs included
         moving = [parts["drawer"].union(parts["drawer_camera_cover"]).union(parts["drawer_esp32_clamps"]).union(parts["drawer_led_clamps"])
-                  .union(parts["drawer_radio_clamp"]).union(parts["drawer_pull_tab"])] + [v[0] for v in inside.values()]
+                  .union(parts["drawer_radio_clamp"]).union(parts["drawer_pull_tab"]).union(parts["drawer_sensor_fin"])] + [v[0] for v in inside.values()] + [air_wires]
         worst = 0.0
         still = [body] + held_fixed                               # the pigtail is unplugged from the radio first
         for dz in (0, 20, 60, 100, 150, 200, 300):
             worst = max(worst, sum(solid(f).intersect(solid(m.translate((0, 0, dz)))).Volume() for m in moving for f in still))
         p["checks"]["drawer slides out with everything on it, a plug on every pin"] = worst < 1.0
+        # the air sensors: nothing they hang from or wear touches the cap or the LEDs' work
+        fin = parts["drawer_sensor_fin"]
+        hung = [fin] + [v[0] for v in boards.values()] + [air_plugs]
+        strip = inside["ledstrip"][0].union(inside["ledbend"][0])
+        run = None                                                # the wires, less the last leg of each into its plug
+        for k_, pts_ in sensor_wire_paths(p).items():
+            if not k_.startswith("to_"):
+                w_ = tube(pts_, sensor_wire_d(k_))
+                run = w_ if run is None else run.union(w_)
+        p["checks"]["the sensors' wires clear the mounts, the LED strips and the cap"] = (sum(solid(air_wires).intersect(solid(w)).Volume() for w in (mounts, body, strip))
+                                                                                          + solid(run).intersect(solid(plugs)).Volume()) < 2.0
+        verts = np.array([(q.x, q.y, q.z) for h in hung for q in (h.val() if len(h.vals()) == 1 else cq.Compound.makeCompound(h.vals())).tessellate(0.2, 0.5)[0]])
+        p["checks"]["the sensors stay out of the camera's frame"] = not in_frame(verts, p).any()
+        led_bad, led_rays = led_rays_blocked(p, verts.min(0), verts.max(0))
+        p["checks"]["the sensors stay out of the LEDs' way to the card"] = led_bad / led_rays < 0.001
+        p["checks"]["the sensors are past the card's end"] = bool(verts[:, 2].min() >= CARD[1])
+        p["sensors"] = dict(AIR, dht=DHT, mcp=MCP, y_range=[round(float(verts[:, 1].min()), 2), round(float(verts[:, 1].max()), 2)],
+                            z_range=[round(float(verts[:, 2].min()), 2), round(float(verts[:, 2].max()), 2)],
+                            x_range=[round(float(verts[:, 0].min()), 2), round(float(verts[:, 0].max()), 2)],
+                            from_esp32_middle=round(AIR["z_mid"] - esp32_frame(p)[1], 1), led_rays_blocked=[led_bad, led_rays],
+                            wire_lengths={k: round(sum(math.dist(a, b) for a, b in zip(v, v[1:])), 1) for k, v in sensor_wire_paths(p).items()})
         y0, zc = esp32_frame(p)
         plug_top = y0 + BOARD["spacer"][0] + ESP_MOUNT["plug"][1]   # the plug's body; its wire leaves from the middle
         plug_x = BOARD["row"] + ESP_MOUNT["plug"][0] / 2
@@ -1321,6 +1580,9 @@ def main():
         one = radio_clamp(p)
         cq.exporters.export(one, str(out / "radio_clamp.step"))
         cq.exporters.export(one, str(out / "radio_clamp.stl"), tolerance=0.05, angularTolerance=0.2)
+        one = parts["drawer_sensor_fin"]
+        cq.exporters.export(one, str(out / "sensor_fin.step"))
+        cq.exporters.export(one, str(out / "sensor_fin.stl"), tolerance=0.05, angularTolerance=0.2)
         one = parts["drawer_pull_tab"]
         cq.exporters.export(one, str(out / "pull_tab.step"))
         cq.exporters.export(one, str(out / "pull_tab.stl"), tolerance=0.05, angularTolerance=0.2)

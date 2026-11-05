@@ -73,6 +73,10 @@
   "the bulkhead and the whip sit in the boss": true,
   "the pigtail clears everything": true,
   "drawer slides out with everything on it, a plug on every pin": true,
+  "the sensors' wires clear the mounts, the LED strips and the cap": true,
+  "the sensors stay out of the camera's frame": true,
+  "the sensors stay out of the LEDs' way to the card": true,
+  "the sensors are past the card's end": true,
   "ribbon reaches the socket": true,
   "the whip is a quarter wavelength from the eye": true,
   "the pigtail reaches": true,
@@ -139,6 +143,141 @@
    ]
   ],
   "band": 158.4
+ },
+ "sensors": {
+  "bottom": 101.0,
+  "fin": [
+   1.2,
+   127.0
+  ],
+  "shield": [
+   14.0,
+   2.0
+  ],
+  "wide": [
+   20.0,
+   136.0
+  ],
+  "rib": [
+   10.5,
+   13.5,
+   2.0
+  ],
+  "gap": 1.5,
+  "top_gap": 0.5,
+  "screws": [
+   12.0,
+   141.0
+  ],
+  "screw": 2.4,
+  "pilot": 1.6,
+  "pilot_depth": 3.2,
+  "hole": [
+   0.0,
+   118.5,
+   5.0
+  ],
+  "z_mid": 113.1,
+  "y_mcp": 112.5,
+  "wire": 3.2,
+  "wire_x": 19.5,
+  "wire_y": 148.9,
+  "dht": {
+   "pcb": [
+    14.6,
+    23.3,
+    1.0
+   ],
+   "v": [
+    -13.49,
+    9.82
+   ],
+   "w0": -0.52,
+   "cage": [
+    6.36,
+    -6.94,
+    9.26,
+    6.12
+   ],
+   "pin_w": 5.4,
+   "pin_u": 2.9,
+   "pin_v": [
+    -11.5,
+    -19.3
+   ],
+   "body": [
+    4.36,
+    -13.19,
+    -10.27,
+    0.64,
+    3.64
+   ],
+   "plug": [
+    2.54,
+    14.0
+   ],
+   "fit": 0.2,
+   "slot": 1.8,
+   "lip": [
+    1.0,
+    0.9
+   ],
+   "wall": 1.4,
+   "ledge": 1.1,
+   "rail_len": 16.7,
+   "stop": 1.5
+  },
+  "mcp": {
+   "pcb": [
+    21.09,
+    12.9,
+    1.6
+   ],
+   "z0": -0.025,
+   "holes": [
+    7.94,
+    -3.54
+   ],
+   "pads_y": 4.98,
+   "pads": [
+    8.89,
+    6.35,
+    3.81,
+    1.27
+   ],
+   "rib_a": 2.5,
+   "rib_b": [
+    1.5,
+    3.5
+   ]
+  },
+  "y_range": [
+   101.0,
+   144.8
+  ],
+  "z_range": [
+   104.2,
+   124.0
+  ],
+  "x_range": [
+   -20.0,
+   20.0
+  ],
+  "from_esp32_middle": 177.1,
+  "led_rays_blocked": [
+   0,
+   26250
+  ],
+  "wire_lengths": {
+   "signals": 198.7,
+   "gnd": 33.0,
+   "power": 183.5,
+   "to_signals": 9.6,
+   "to_gnd": 9.6,
+   "to_power": 9.6,
+   "dht": 13.2,
+   "mcp": 30.5
+  }
  },
  "mounts": {
   "camera": {

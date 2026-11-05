@@ -34,6 +34,7 @@ PARTS = {
     "led_clamp": None,
     "radio_clamp": None,
     "pull_tab": None,
+    "sensor_fin": (0, 1, 0),     # standing on its bottom end
 }
 
 

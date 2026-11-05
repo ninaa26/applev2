@@ -120,6 +120,43 @@ The camera and the ESP32 are mounted on the drawer:
   back over the radio between the header rows. To take the drawer out, slide it out about 55 mm (the u.FL is then past
   the hood; the pigtail allows 65.1 mm), unplug the u.FL, and slide it the rest of the way.
 
+- Air sensors (added 2026-11-05): an MCP9808 for temperature (±0.25 °C, −40 to 125 °C) and a DHT11 module for humidity,
+  back to back on a printed fin (`sensor_fin.stl`) that hangs from the drawer's skirt. The space above the floor is sealed
+  and reads the cap's own heat, so they hang below the floor, in the trap's air:
+  - At the hatch end, 177 mm from the ESP32, which is the hot part; past the card's end (the LEDs lose 0 of 26,250 rays
+    to the card) and out of the camera's frame; and low (101 to 127 mm up), away from the sun-warmed cap.
+  - Boards edge-on to the air running through the trap's open ends, so it sweeps both faces, 1.5 mm off the fin. A plate
+    across the end's side shields them, 28 mm wide past the rails' gussets and 40 mm below them. Rain slanted up to 75°
+    from vertical, 60 directions, reaches neither board (`tools/simulate_sensor_rain.py`, `sensor_rain.json`; straight
+    rays, so no splash or mist). With the plate 28 mm wide all the way down, 55% of the DHT11's cage got wet in the worst wind.
+  - It's one section along y, so it prints standing on its bottom end with no supports. Two M2 × 6 self-tapping
+    screws from the skirt's outer face hold it, and it rides out with the drawer.
+  - MCP9808: on the fin's −x side, chip outward, VCC at the top, two M2 × 6 self-tapping screws with washers through its
+    3.18 mm holes. Solder wires straight to its pads.
+  - DHT11: on the +x side. It slides down into two rails, cage outward, header up, onto a stop; its own weight and a dab of
+    silicone hold it (its 1.8 mm holes are too small for M2). Its size is from a hobby model: **measure the real board
+    against the rails (14.6 mm wide, 1.8 mm slot) before printing.**
+- Sensor wires: five come up through a Ø5 mm hole in the floor at the hatch end (seal it with silicone, like the LED
+  cutouts), lie flat on the floor 19.5 mm out from the middle (tape them down), climb past the ESP32's end and run between its
+  header rows, then come up over the row to the plugs. Beside or over the rows they wouldn't clear the frame when the
+  drawer slides out. About 210 mm from the hole to the pins, 240 mm with the ends.
+
+  | Wire | ESP32 | Goes to |
+  |---|---|---|
+  | SDA, green | GPIO40 | MCP9808 SDA |
+  | SCL, white | GPIO39 | MCP9808 SCL |
+  | Data, yellow | GPIO38 | DHT11 S |
+  | 3.3 V, red | 3V3 | MCP9808 VCC, then on to DHT11 VCC |
+  | GND, black | GND | MCP9808 GND, then on to DHT11 GND |
+
+  GPIO38 to 40 are the microSD slot's lines, which the firmware doesn't use: keep the slot empty. They're the last three
+  pins free in a row: the radio's tentative pins (docs/radio-range.md, on the radio branches) take seven of the others and GPIO2 is left for
+  the LEDs. The board has one 3V3 pin and one GND pin, which is why the MCP9808's pads carry them on, and the radio and LEDs
+  will need a splice to share them. The MCP9808's address is 0x18, with its A0 to A2 left alone. Check whether the board has its own
+  pull-ups on SCL and SDA. Firmware doesn't read these sensors yet. Read them first thing after waking, before the
+  camera, LEDs and radio warm anything, and put the MCP9808 in shutdown between readings (200 µA otherwise). The DHT11 hands over
+  the reading it took last time, so read it twice, at least a second apart. It's rated 0 to 50 °C and 20 to 90 %RH only.
+
 The build checks that nothing overlaps (the camera, the ESP32's stand-in, the radio, the mounts and the clamps), that
 the bulkhead, whip and pigtail clear the cap and everything on the drawer, and that the drawer slides out 300 mm with
 all of it on it (the pigtail unplugged).
@@ -151,7 +188,7 @@ calculator shows other values.
   `--margin`, or `--apex-angle` and `--lens` for a separate cap; it stops if the contents, sightline, view or drawer
   don't fit) writes the cap (`housing.step`, `housing.stl`), the drawer (`drawer.step`, `drawer.stl`), `housing.glb`
   (both, with stand-ins for the camera, ribbon, ESP32 and LED strips), the camera's cover and the ESP32's and LED strips' clamps (`camera_cover.step/.stl`, `led_clamp.step/.stl`,
-  `esp32_clamp.step/.stl`), the radio's bar (`radio_clamp.step/.stl`), the pull tab (`pull_tab.step/.stl`) and `housing.json` (the numbers); `tools/print_check.py` checks the STLs for printing (`print_check.json`). The radio,
+  `esp32_clamp.step/.stl`), the radio's bar (`radio_clamp.step/.stl`), the pull tab (`pull_tab.step/.stl`), the sensor fin (`sensor_fin.step/.stl`) and `housing.json` (the numbers); `tools/print_check.py` checks the STLs for printing (`print_check.json`). The radio,
   antenna, bulkhead and pigtail go in `housing.glb` too (`content_radio_*` ride on the drawer; `fixed_*` are the cap's).
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator; its
@@ -300,6 +337,7 @@ On 2026-11-02, so that nothing needs supports:
 | ESP32 clamp tab | `esp32_clamp.stl`, print 4 (they are flat, so a tab turned over fits the other side) | flat | none | 6 × 6 × 2 |
 | LED clamp bar | `led_clamp.stl` | flat | none | 37 × 8 × 2.5 |
 | Radio bar | `radio_clamp.stl` | flat | none | 37 × 5.6 × 2 |
+| Sensor fin | `sensor_fin.stl` | standing on its bottom end (the wide end down) | none | 40 × 20, 44 mm tall |
 
 - The cap and the drawer need about 280 mm of build height (a Prusa XL, Bambu H2D, Creality K1 Max or similar). On a
   256 mm printer, split them across the middle (dovetail or pins, and glue), or shorten the trap's run.
@@ -318,6 +356,10 @@ Hardware:
 - 10 M3 bolts (about M3 × 12) with nuts and sealing washers for the clips.
 - A 2 mm gasket cord (TPU or closed-cell foam) for the hatch's groove; silicone for the LED cutouts.
 - Glue for the pull tab's pegs (epoxy, or cyanoacrylate with a PETG primer).
+- For the air sensors: an MCP9808 board, a DHT11 module, 4 M2 × 6 self-tapping screws (2 hold the fin to the skirt, 2 the MCP9808 to the fin), 2 M2
+  washers, and silicone for the wire hole and the DHT11.
+- A drawer printed before 2026-11-05 can be drilled to match: Ø5 mm through the floor on the middle line, 5.5 mm from the
+  skirt, and two Ø2.4 mm through the skirt, 12 mm either side of the middle and 4.3 mm below the floor's underside.
 
 ## Real tests before it goes on a trap
 

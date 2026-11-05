@@ -1,0 +1,56 @@
+{
+ "DHT11 cage": {
+  "15 deg from vertical": {
+   "mean": 0.0,
+   "worst": 0.0,
+   "worst_wind_deg": 0
+  },
+  "30 deg from vertical": {
+   "mean": 0.0,
+   "worst": 0.0,
+   "worst_wind_deg": 0
+  },
+  "45 deg from vertical": {
+   "mean": 0.0,
+   "worst": 0.0,
+   "worst_wind_deg": 0
+  },
+  "60 deg from vertical": {
+   "mean": 0.0,
+   "worst": 0.0,
+   "worst_wind_deg": 0
+  },
+  "75 deg from vertical": {
+   "mean": 0.0,
+   "worst": 0.0,
+   "worst_wind_deg": 0
+  }
+ },
+ "MCP9808 chip side": {
+  "15 deg from vertical": {
+   "mean": 0.0,
+   "worst": 0.0,
+   "worst_wind_deg": 0
+  },
+  "30 deg from vertical": {
+   "mean": 0.0,
+   "worst": 0.0,
+   "worst_wind_deg": 0
+  },
+  "45 deg from vertical": {
+   "mean": 0.0,
+   "worst": 0.0,
+   "worst_wind_deg": 0
+  },
+  "60 deg from vertical": {
+   "mean": 0.0,
+   "worst": 0.0,
+   "worst_wind_deg": 0
+  },
+  "75 deg from vertical": {
+   "mean": 0.0,
+   "worst": 0.0,
+   "worst_wind_deg": 0
+  }
+ }
+}
