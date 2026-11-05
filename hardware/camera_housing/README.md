@@ -18,7 +18,7 @@ solid 12 mm down the full length, a beam that spreads the pull into both walls a
 raised a little above the clips and closed except for a hole under the camera; below it the cap is open between the
 clips. The camera sits on the floor, lens down through the hole, and the ESP32 lies on the same floor beside it.
 
-The floor is a drawer: it slides out of the cap's +z end with the camera and the ESP32 on it. Its 3 mm end plate
+The floor is a drawer: it slides out of the cap's +z end with the camera and the ESP32 on it. Its 4 mm end plate
 closes on a 3 mm frame 18 mm in from the end, pressing a soft gasket cord (TPU or foam, in a 2 × 1.2 mm U-shaped
 groove on the plate) against it, held by three M3 screws into heat-set inserts, all outside the gasket's loop so
 their holes can't let water past it: one in an 11 mm bar of frame under the ridge, and one in each bottom corner of
@@ -31,9 +31,9 @@ opening is full width (the walls less the frame) from the floor up past the LED 
 clamps, to 158.4 mm, then a column for the
 ESP32, then the walls' slope up to the top bar. (Until 2026-11-01 there were two more screws in the frame's bottom
 corners, with ribs running the cap's length; the LED ends need that room.) The
-end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 12 mm past the
+end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 11 mm past the
 plate as a hood; water running down the plate drips off the skirt's bottom edge. To pull the drawer out there is a
-tab on the plate to pinch, 32 mm wide and 8 thick, rounded all over, standing 10 mm out (inside the hood), with a
+tab on the plate to pinch, 32 mm wide and 8 thick, rounded all over, standing 9.5 mm out (inside the hood), with a
 shallow dimple top and bottom for the thumb and a finger. It is printed on its own and glued on (two Ø2.5 mm pegs
 into blind holes in the plate), so the drawer can stand flat on its plate to print. The
 drawer rides on the solid rails beside the clips; the seam between them faces down, inside the trap, out of the
@@ -274,7 +274,7 @@ edges, the LED sleeves' tips), the camera hole's countersink running down to its
 | Cap: top hatch insert | M3 heat-set, Ø4.0 × 7 deep, in the frame's steps, 3.6 mm under the ridge's solid | 1.4 mm (to the steps' slope at its bottom) |
 | Cap: the two corner hatch inserts | M3 heat-set, Ø4.0 × 8 deep, in triangular gussets | 1.6 mm |
 | Drawer's end plate: the three hatch screws | Ø3.4 clearance | 1.2 mm |
-| Drawer's end plate: the pull tab's two pegs | Ø2.7 × 1.6 deep, blind (outside face) | 1.4 mm of plate left |
+| Drawer's end plate: the pull tab's two pegs | Ø2.7 × 1.6 deep, blind (outside face) | 2.4 mm of plate left |
 | Drawer: LED clamp insert | M3 heat-set, Ø4.0 × 6 deep | 2.1 mm |
 | Drawer: camera cover's two bosses | M2 pilot, Ø1.6 × 3.3 deep | 1.9 mm |
 | Drawer: the ESP32's four posts | M2 pilot, Ø1.6 × 5 deep (0.8 mm of floor left under) | 1.3 mm |
@@ -318,7 +318,7 @@ On 2026-11-02, so that nothing needs supports:
 | Part | File | Print it | Supports | Size on the bed × height |
 |---|---|---|---|---|
 | Cap | `housing.stl` | standing on its closed far end | none, but the two corner gussets' lower ends now overhang 2.9 mm (the check's limit is 2.5): look at them on the first print | 103 × 126, 278 mm tall |
-| Drawer | `drawer.stl` | standing on its end plate's outer face (use a brim: the floor is a 2 mm wall that tall) | none | 64 × 56, 264 mm tall |
+| Drawer | `drawer.stl` | standing on its end plate's outer face (use a brim: the floor is a 2 mm wall that tall) | none | 64 × 56, 265 mm tall |
 | Pull tab | `pull_tab.stl` | on its side, one dimple down | none (the dimple bridges) | 32 × 11 × 8 |
 | Camera cover | `camera_cover.stl` | plate side down | none (the ribbon slot bridges 7.6 mm) | 25 × 12 × 6 |
 | ESP32 clamp tab | `esp32_clamp.stl`, print 4 (they are flat, so a tab turned over fits the other side) | flat | none | 6 × 6 × 2 |
@@ -338,7 +338,7 @@ On 2026-11-02, so that nothing needs supports:
 
 Hardware:
 - 4 M3 heat-set inserts (M3 × 5.7, for a Ø4.0 hole): 3 in the cap for the hatch, 1 in the drawer for the LED clamp.
-- 3 M3 × 8 screws for the hatch; 1 M3 × 6–8 for the LED clamp.
+- 3 M3 × 10 screws for the hatch; 1 M3 × 6–8 for the LED clamp.
 - 2 M2 × 5 self-tapping screws for the camera cover, and 6 M2 × 6: 4 for the ESP32's tabs, 2 for the radio's bar.
 - The radio: a Waveshare Core1262-HF; the antenna: the Slinkdsco 915 MHz whip
   with its u.FL-to-SMA pigtail, and a 6 mm ID × 1.5 mm nitrile O-ring for the bulkhead.

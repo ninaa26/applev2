@@ -82,8 +82,8 @@
  "hatch": {
   "frame": 3.0,
   "top_bar": 11.0,
-  "hood": 12.0,
-  "plate": 3.0,
+  "hood": 11.0,
+  "plate": 4.0,
   "slide": 0.4,
   "groove": [
    2.0,
