@@ -1,20 +1,37 @@
 {% extends "base.html" %}
 {% set nav = 'overview' %}
 {% block title %}Photo {{ cap.captured_at|local('%b %-d %H:%M') }} · Apple Pi{% endblock %}
+{% from "_photo.html" import photo_viewer %}
 {% block main %}
 <header class="ap-pagehead">
   <div>
     <a class="ap-back" href="/traps/{{ trap.id }}">{{ trap.name or trap.id }}</a>
-    <h1 class="ap-title">Photo, {{ cap.captured_at|local('%B %-d, %Y at %H:%M') }}</h1>
+    <h1 class="ap-title">Photo, {{ cap.captured_at|local('%b %-d at %-I:%M %p') }}</h1>
     <div class="ap-meta"><span>Liner {{ cap.card_id }}</span>
-      {% if cap.status != 'processed' %}<span class="ap-badge {{ 'warn' if cap.status == 'failed' }}">{{ {'new': 'Waiting to be processed', 'failed': 'Not used'}.get(cap.status, cap.status|capitalize) }}</span>{% endif %}
       {% if cap.model_version %}<span class="ap-faint">Models {{ cap.model_version }}</span>{% endif %}</div>
   </div>
+  <nav class="ap-pager" aria-label="Photos from this trap">
+    {% if cc.prev %}<a class="ap-btn sm" href="/captures/{{ cc.prev.id }}" rel="prev">Previous</a>{% endif %}
+    <span>{{ cc.index }} of {{ cc.total }}</span>
+    {% if cc.next %}<a class="ap-btn sm" href="/captures/{{ cc.next.id }}" rel="next">Next</a>{% endif %}
+  </nav>
 </header>
-{% if cap.error %}<div class="ap-callout warn">{{ icon('info') }}<p>{{ cap.error[0]|upper ~ cap.error[1:] }}</p></div>{% endif %}
 <div class="ap-grid">
-  <section class="span-8 ap-card">{% include "_photo.html" %}</section>
+  <section class="span-8 ap-card ap-stack" aria-label="The photo">
+    {{ photo_viewer(cap, boxes, cc.species, cc.prev, before_boxes) }}
+  </section>
   <div class="span-4 ap-stack">
+    <section class="ap-card ap-stack" style="gap:var(--space-4)" aria-labelledby="about">
+      <h2 class="ap-subheading" id="about">About this photo</h2>
+      <dl class="ap-kv">
+        <dt>Trap</dt><dd>{{ trap.name or trap.id }}{% if trap.name %} <span class="ap-faint">{{ trap.id }}</span>{% endif %}</dd>
+        <dt>Taken</dt><dd>{{ cap.captured_at|local('%b %-d at %-I:%M %p') }} <span class="ap-caption">{{ cap.captured_at|ago }}</span></dd>
+        <dt>Count</dt><dd>{% if cap.status != 'processed' %}–{% else %}{{ cc.lure.n }} {{ SPECIES_LABELS[trap.lure]|lower }}{{ 's' if cc.lure.n != 1 }} on the liner{% if cc.lure.new %}, {{ cc.lure.new }} new{% endif %}{% for s in cc.species if s.label != trap.lure %}<br><span class="ap-caption">and {{ s.n }} {{ SPECIES_LABELS.get(s.label, s.label)|lower }}</span>{% endfor %}{% endif %}</dd>
+        <dt>How full</dt><dd>{% if cap.status != 'processed' %}–{% else %}{{ cc.full.n }} thing{{ 's' if cc.full.n != 1 }} stuck on it, {{ '%.0f'|format(cc.full.share * 100) }}% of the {{ cc.full.limit }} a liner can be counted with{% endif %}</dd>
+        <dt>Quality</dt><dd>{% set q = cc.quality %}{% if q[0] == 'ok' %}{{ q[1] }}{% else %}<span class="ap-badge {{ 'warn' if q[0] == 'warn' }}">{{ q[1] }}</span>{% endif %}</dd>
+        <dt>Since the last</dt><dd>{% if cc.since %}{{ cc.since }} since the last photo{% else %}The trap's first photo{% endif %}</dd>
+      </dl>
+    </section>
     <section class="ap-card flush">
       <div class="ap-card-head" style="padding:var(--space-5) var(--space-5) 0;margin-bottom:var(--space-2)"><h2 class="ap-subheading">Insects in this photo</h2></div>
       <div class="ap-tablewrap"><table class="ap-table">
@@ -48,4 +65,5 @@
     </section>
   </div>
 </div>
+<script src="/static/photo.js?v={{ JS_V }}" defer></script>
 {% endblock %}

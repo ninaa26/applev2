@@ -4,6 +4,7 @@
 {% set nav = 'overview' %}
 {% block title %}{{ trap.name or trap.id }} · Apple Pi{% endblock %}
 {% block head %}<meta http-equiv="refresh" content="120">{% endblock %}
+{% from "_photo.html" import photo_viewer %}
 {% block main %}
 {% set ol = pheno.outlook if pheno else none %}
 <header class="ap-pagehead">
@@ -83,8 +84,7 @@
       {% if latest %}<span class="ap-caption">{{ latest.captured_at|local('%b %-d, %H:%M') }}{% if latest.status != 'processed' %} <span class="ap-badge">{{ latest.status|capitalize }}</span>{% endif %} · <a href="/captures/{{ latest.id }}">Details</a></span>{% endif %}
     </div>
     {% if latest %}
-      {% set cap = latest %}{% include "_photo.html" %}
-      <p class="ap-caption" style="margin-top:var(--space-3)">Solid boxes are counted. Dashed boxes have been seen in one photo so far and count once they show up in a second.</p>
+      {{ photo_viewer(latest, boxes, species) }}
     {% else %}
       <div class="ap-empty"><h3 class="ap-subheading">No photos from this trap yet</h3><p class="ap-body">The first one shows up here a few minutes after the camera sends it.</p></div>
     {% endif %}
@@ -308,4 +308,5 @@ document.querySelectorAll('.ap-tlegend button').forEach(function (b) {
   </div>
   {% else %}<p class="ap-body ap-muted">No photos yet.</p>{% endif %}
 </section>
+<script src="/static/photo.js?v={{ JS_V }}" defer></script>
 {% endblock %}
