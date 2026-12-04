@@ -4,11 +4,16 @@ The plan for turning the team dashboard into a website growers log in to, on a p
 Written Dec 4 2026. Each stage below is one pull request that passes `make check` and can be deployed
 by itself. Tick a stage off here when it merges.
 
-Sources for the features: `docs/competitor-apps.md` and `docs/commercial-trap-cameras.md` (Trapview,
-Semios, iSCOUT, DTN, FarmSense and others), `docs/cornell-ipm-delta-traps.md` and
-`docs/delta-trap-data-catalog.md` (what Cornell and NEWA say a delta trap record needs). Those four
-files are on their own branches until their pull requests merge. The look comes from the Apple Pi design
-system v2 (palette v3, locked Dec 4 2026).
+Sources for the features:
+
+- `docs/competitor-apps/README.md`: what 12 commercial trap-camera apps show, page by page, with the
+  features worth copying and the mistakes to avoid (its `features/` folder lists about 1,100 features
+  with sources). `docs/commercial-trap-cameras.md` has the vendors and prices.
+- `docs/cornell-ipm-delta-traps.md` and `docs/delta-trap-data-catalog.md`: what Cornell and NEWA say a
+  delta trap record needs.
+
+Those files are on their own branches until their pull requests merge. The look comes from the Apple Pi
+design system v2 (palette v3, locked Dec 4 2026).
 
 ## What exists today
 
@@ -71,6 +76,18 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 - Plain button names ("Record a new liner").
 - A person who is not logged in to a farm never sees its data, and a view-only person never sees a
   button they cannot use.
+- Never show 0 when the answer is unknown: "–" for no photo, "?" and the last date for a silent trap.
+  Old data never looks live.
+- One way of writing dates and times, in words ("Jun 3 at 6:15 am"), with how long ago beside it
+  ("3 h ago"). US units. A column header names its window ("Past 7 days").
+- Common name with the Latin name ("Codling moth · *Cydia pomonella*").
+- An empty page says what to do next ("No traps yet. Add a trap").
+- The trap's name stays visible on every dialog opened from it.
+- The species and how sure the model is are on every box. In one field study up to 67% of a commercial
+  trap's automatic codling moth count was other moths, mostly oriental fruit moth.
+- No product names in advice, no advertising, and nothing a grower needs is behind a payment.
+- Changes save where they are made. No "Refresh or lose your changes", no settings that must be deleted
+  and made again to edit.
 
 ## Stages
 
@@ -144,6 +161,16 @@ Blocks become a thing of their own, since every Cornell and audit record is kept
   glue stops catching (20 to 30 moths on a small trap, scaled to our liner's area). "Liner is full"
   becomes a to-do. A nudge to change weekly at peak flight and after petal-fall debris.
 - Lure and liner shown on the trap card on the Orchard page and on the trap page.
+- **One change for many traps**: "Record a new lure for all 4 codling moth traps in Block A", with the
+  count and pest spelled out (DTN). A small chart of lures: overdue, under a week left, fine, not entered.
+- **Liner**: each one has a start and end date and its lure species; "Record a new liner" closes one and
+  opens the next, so a chart can cover one liner or the season (iSCOUT).
+- **Events on a trap**, with an "Add" button: new lure, new liner, spray, note. A note has a category,
+  an author, and can cover several traps at once (Trapview, RapidAIM).
+- **Swap a camera, keep the trap**: a dead camera is replaced and the trap keeps its name, catches and
+  biofix (DTN).
+- A name beside the serial everywhere; a star to keep favourite traps at the top (iSCOUT).
+- **Pre-season list** to print: which cameras need charging, which traps need a lure or a liner (Trapview).
 
 Done when: a trap with a 9-week-old 1X lure shows red on the Orchard page with a "Record a new lure"
 link, and a block's page lists its cultivar, acres, disruption status and traps.
@@ -165,6 +192,18 @@ Moths per trap per week is the number every threshold, biofix rule and network t
 - Download as CSV and Excel: per trap per day; per trap per week in the network's layout (site, species,
   week ending, count, with "–" kept apart from 0); and the biofix sheet (block, trap, first capture,
   sustained capture per species).
+- **Count table on the Orchard page** (Semios): block in bold, its traps under it, columns Today, Past 7
+  days, Past 14 days, Season, the Today column tinted and each header naming its window. A silent trap
+  shows "?" and the date it was last heard, never 0.
+- **Top of the trap page**: "18 new" large, "56 on this liner" small, and "last photo 15 minutes ago"
+  beside the count it gave (Trapview, Scoutlabs).
+- **Finding a trap**: sort by name, block, last photo or catch; search by name or id; chips with counts
+  for "needs review", "needs a lure or liner", "silent", "over threshold" (Trapview, Scoutlabs).
+- **Grouping**: by block with an average chip ("avg 7 in 7 days"), or by pest with a bar of how many traps
+  are fine, soon, act now and silent (Scoutlabs, FMC Arc).
+- A line saying what is included ("6 of 8 traps sent a photo in the last 24 hours · show all") and when
+  the page's numbers were last updated. No Refresh button to remember.
+- Downloads can be limited to a date range or one liner. A chart can be switched to its table.
 
 Done when: the weekly numbers in the download match the page for the demo orchard, and a trap that was
 offline for a week shows a dash for it.
@@ -194,6 +233,25 @@ One chart per trap, and one per pest for the orchard:
 - **Coming events**: Cornell's expected dates for each flight and peak (mean plus or minus spread, in DD
   and as a date) next to where this orchard is now.
 - **Ahead or behind**: this year's DD against the same date last year and against normal.
+- **Two numbers per pest colour everything** (xFarm, Trapview): a "watch" and an "act" threshold. Every
+  pin, count, table cell, badge and chart bar takes its colour from them (green, pink, red). The form
+  checks watch is below act. Set on one page, not buried in set-up.
+- **On the same chart** (Trapview's is the model):
+  - a band for each day's low and high temperature on the second axis;
+  - dashed vertical lines for a new liner, a new lure and a spray;
+  - a strip above naming the stage ("1st generation, flight", "egg hatch");
+  - today's bar greyed, since the day is not over; bars from unreviewed counts drawn lighter;
+  - a count on each bar, coloured by threshold.
+- **Controls**: 7 days, 30 days, season or chosen dates; daily, running total or 7-day average; tap a
+  legend entry to hide that series; tap a bar to open that day's photo.
+- **Numbers with the chart**: "165 new in this period" above; total, average, least and most below; the
+  exact dates as a subtitle; download as CSV or picture.
+- **DD table** also gives % of flight and % of egg hatch as whole percentages.
+- **Biofix for the whole farm on one page**: one row per block and pest across the year, so a block with
+  no biofix stands out; set several blocks at once (Semios).
+- **A trap hung after biofix** can be given a starting DD value (Trapview).
+- **Compared with a real place**: the nearest NEWA station's DD as a second line (Semios).
+- After a biofix or threshold change the page says if numbers are still being worked out.
 
 Done when: the chart reads at 390 px, and every number on it can also be read as text below it.
 
@@ -224,6 +282,21 @@ This changes what a trap tells a grower to do, so the other person looks at it b
 - A person with the scout role can relabel, add, remove and resize a box. Each change is saved as a
   review, so it also becomes training data.
 - The close-up shown for review is the earliest clear photo of that insect, since glue darkens a moth.
+- **Colours with a legend**: one colour for new since the last photo, another for already counted; the
+  species named on every box with how sure the model is. Tap a species in the legend to show only its
+  boxes (DTN, iSCOUT). A liner with both CM and OFM on it counts for both.
+- **Caption on the photo**: trap, date, count, how full, photo quality, "3 days since the last photo",
+  and "56 of 56" with Previous and Next (CropVue, FMC Arc).
+- **Looking closer**: zoom with the level shown; this photo beside the one before it (Trapview).
+- **Editor**: move, resize, delete, new, duplicate, undo and redo, with keyboard shortcuts on a computer
+  and previous and next day buttons. A fix made once stays on later photos of the same liner.
+- **Quick fix**: type the right count for a photo when boxes are too slow. Per-box review stays the main
+  way, since a bare number loses which insect was wrong.
+- **Photos with a problem**: "Fixed" or "Ignore", with an Ignored list to bring one back; a junk photo can
+  be removed from the counts.
+- **"Waiting for review"** is a visible state. Reports and alerts use reviewed counts where they exist.
+- **All photos page**: the count on every thumbnail; group by week, month or liner.
+- Honest wording on the page: the model can miss insects, so look at the whole photo.
 
 Done when: a corrected box changes the count on the Orchard page and shows who changed it.
 
@@ -236,6 +309,16 @@ Done when: a corrected box changes the count on the Orchard page and shows who c
 - A weekly email on Monday morning: the sentence for each trap, catches by week against threshold, DD
   and coming events, what needs doing.
 - Quiet by default: one message per thing, never repeated daily.
+- **More things to hear about**: degree days passing a milestone (egg hatch), no photo today, battery
+  low and still falling (not one cloudy day).
+- **One digest a day at an hour the person picks**, instead of a message per event (Trapview).
+- **Wording that fits the size**: details when one or two traps trip, one summary when many do.
+- The email address is confirmed before anything is sent to it.
+- **Alerts page**: each alert can be marked "seen"; repeats of the same thing are grouped. Vendor demos
+  with 1,421 open alerts show what happens otherwise.
+- **Weekly report**: highlights first, then each trap with a link back to its page; says when it is sent
+  ("Mondays at 7 am"); can also go to the grower's extension contact; available as a PDF. It doubles as
+  the record of why a spray was made.
 
 Done when: an alert is sent once when the demo trap crosses its threshold and not again the next day.
 
@@ -247,6 +330,15 @@ Done when: an alert is sent once when the demo trap crosses its threshold and no
 - Placing a trap: "Use my location" on a phone, or drag the pin.
 - **Compare**: one chart per species with a line per trap or per block, weekly counts May to September,
   gaps where a week was missed, with filters for year, block and species.
+- **Pins shaped like a trap with the number inside** (Semios, DTN). Pins that overlap are clustered.
+- **Popup card**: name, pest, latest boxed photo and its time, new and total, "last heard 3 h ago", links
+  to the trap and the photo.
+- **What the map shows** can be switched: catches today, catches in 7 days, degree days, days since the
+  lure was changed (iSCOUT, Semios).
+- **Reach of each trap** as a circle tinted by pressure, to show gaps in cover (xFarm).
+- **Walking the orchard**: a "where am I" button and the list sorted by nearest trap.
+- Later: a layer for the region, starting with NEWA stations' degree days (Trapview and CropVue show
+  other farms' pressure; ours would need other farms to agree).
 
 Done when: the map works on a phone with the list of traps still one tap away for anyone who cannot use it.
 
@@ -278,6 +370,13 @@ One page for the person who looks after the hardware, and honest marks on the co
   failed photo, catches not yet reviewed.
 - Rain and wind per day from the weather station, so a zero night can read "cold" or "rain" rather than
   "no moths".
+- **Summary tiles, each opening the traps it counts** (CropVue): battery good, low, dead; signal strong,
+  weak, none; last photo within 24 h, 48 h, 96 h or never; photos blurry, dark or unusable.
+- **Said in words**: "Battery full", "Weak signal". "Low" only when it is also falling (Trapview).
+- **History behind each icon**: battery and signal charts; share of due photos received over 30 days.
+- **"Heard from" and "last photo" are two different times**, so "awake but no photo" is visible, with a
+  hint for fixing each case (xFarm).
+- Short explanations where people ask: why photos are taken at night, what dew on the lens looks like.
 
 Done when: a camera that has missed two photos stands out before it goes fully silent.
 
@@ -306,6 +405,11 @@ Done when: a camera that has missed two photos stands out before it goes fully s
   chart and justifying the spray, not the legal pesticide record (rates, re-entry and pre-harvest
   intervals, applicator stay in the grower's own system).
 - Records are kept, not deleted, when a trap is removed.
+- A spray note also holds how many days the product lasts, drawn as a bar on the timing chart (Semios,
+  Trapview).
+- **What if**: pick a spray date and how long it lasts, and see which stage of the pest it covers; the
+  same view at season's end shows what each spray covered (Trapview).
+- **Spray weather by hour**: fine, possible or not advised, from wind, rain and temperature (xFarm, FMC).
 
 ### 14. What only a camera can tell
 
@@ -327,15 +431,59 @@ Things a weekly hand check cannot give. Each is shown as extra context and never
 A manifest and icons so it installs from the browser, the last-seen Orchard page when there is no signal
 in the orchard, sampling counts saved on the phone until there is signal, and push alerts.
 
+- **Count an ordinary card with the phone**: photograph a sticky liner from a trap with no camera and get
+  the same count, so every trap on the farm can be in one record (Trapview).
+
 ### 16. Set-up walkthrough
 
 Add a hub, then a camera, one step per screen: type or scan the code on the sticker, name it, pick its
 block and lure, place it on the map (with the placement help from stage 3), see its first photo arrive.
 
+- The walkthrough finishes only when the camera reports in ("heard from 1 minute ago") (DTN).
+- A picture of where the code is on the box; scan it or type it.
+- The Add button stays off until the form is complete; removing something asks in words and says it
+  cannot be undone.
+
 ### 17. Own address, backups, error reports
 
 A domain, a Cloudflare Tunnel in place of Funnel, nightly database copies off the Pi with a restore that
 has been tried, Sentry, and an outside check that the site is up.
+
+## Competitor apps checklist
+
+Every group in "Everything worth copying, page by page" of `docs/competitor-apps/README.md`, and the
+stage that covers it. The bullets are in the stages above.
+
+| Their page | What we copy | Stage |
+|---|---|---|
+| Overview | count table (Today, 7, 14 days, Season), "–" and "?" for unknown, group by block or pest, filter chips, sort and search, scope and freshness lines, favourites | 4 |
+| Overview | watch and act thresholds colouring everything | 5 |
+| Map | trap-shaped pins with the count, popup card, metric switch, clusters, reach circles, block outlines, locate me, regional layer later | 9 |
+| Trap page | header with block, pest, lure and last photo; "18 new, 56 on this liner"; last-check stamp | 4 |
+| Trap page | lure and liner bars, events list, camera swap that keeps history | 3 |
+| Trap page | health in words, separate "heard from" and "last photo" | 11 |
+| Trap page | forecast in one plain sentence | exists; dates from the forecast in 5 |
+| Catch chart | one combined chart: bars, temperature band, DD with dashed forecast, Biofix and Today lines, event lines, threshold lines, stage strip, range chips, totals, toggles, greyed today, tap a bar, export | 5 |
+| Catch chart | evening temperature against codling moth catches | 14 |
+| Degree days and biofix | DD table with forecast rows and %, biofix for all blocks on one page, starting DD value, comparison with a NEWA station | 5 |
+| Degree days and biofix | generation reset | 6 |
+| Degree days and biofix | spray what-if, spray weather by hour | 13 |
+| Photo viewer and review | caption, new and counted colours, species legend that filters, zoom, compare with previous, editor with shortcuts, fixes carry forward, typed count, resolve or ignore, waiting-for-review state, counts on thumbnails, gallery groups | 7 |
+| Photo viewer and review | time-lapse of a liner | 12 |
+| Lures, liners and sprays | lure change for many traps, countdown, liner dates, fullness, notes | 3 |
+| Lures, liners and sprays | spray log drawn on the chart | 13 |
+| Alerts and reports | alert types, daily digest hour, grouped wording, confirmed address, seen and grouped alerts, weekly report with links | 8 |
+| Alerts and reports | CSV and Excel by date range or liner | 4 |
+| Set up traps and health | health tiles, 30-day delivery share, battery and signal history, "low" only when falling, plain explanations | 11 |
+| Set up traps and health | walkthrough ending when the camera reports in, scan or type the code, safe buttons | 16 |
+| Set up traps and health | pre-season printable list, name beside serial | 3 |
+| Set up traps and health | version in the footer | exists |
+| Settings and small touches | one date format, relative and absolute time, named windows, no developer screens | rules for every page |
+| Settings and small touches | named view-only people | 2 |
+| Honourable mentions | weekly email to grower and consultant | 8 |
+| Honourable mentions | count an ordinary card with the phone | 15 |
+| Honourable mentions | pressure on neighbouring farms | 9, later |
+| Mistakes to avoid | look-alike over-counting, unlabeled boxes, one model per trap, selling in advice, stale data looking live, alert fatigue, fixed thresholds, uneditable settings, refresh-or-lose, paywalls | rules for every page, 5, 7, 8 |
 
 ## Cornell IPM checklist
 
