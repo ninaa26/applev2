@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import __version__, auth, catches, chart, exports, fleet, health, mail, services, thresholds, weather
+from . import __version__, auth, catches, chart, exports, fleet, fleetchart, health, mail, services, thresholds, weather
 from .db import get_session, init_db, session_scope
 from .models import (
     ACTOR,
@@ -912,6 +912,17 @@ def create_app(start_worker: bool = False) -> FastAPI:
             **f, "shown": rows, "tile": tile, "now": utcnow(), "late_after": health.LATE_AFTER,
             "need_look": sum(h.rank < 9 for h in f["rows"]),
         })
+
+    @app.get("/fleet/{trap_id}", response_class=HTMLResponse)
+    def fleet_camera(request: Request, trap_id: str, db: Session = Depends(get_session)):
+        """The history behind one camera's health words: 30 days of photos received, battery and signal."""
+        if viewer(request).public:
+            raise HTTPException(403, "This public page is view-only.")
+        trap = own_trap(db, request, trap_id, "no such camera")
+        if trap.kind == "hub":
+            raise HTTPException(404, "no such camera")
+        h, rows = fleetchart.days_of(db, trap, utcnow())
+        return templates.TemplateResponse(request, "fleet_camera.html", {"h": h, "rows": rows, "charts": fleetchart.charts(rows)})
 
     @app.post("/traps/{trap_id}/notes")
     def add_note(trap_id: str, request: Request, kind: str = Form(default="note"), text: str = Form(default=""),

@@ -46,6 +46,7 @@
       <div class="head">
         <div><a class="ap-subheading" href="/traps/{{ h.trap.id }}">{{ h.trap.name or h.trap.id }}</a>
           <span class="ap-caption">{{ h.trap.id }}{% if h.trap.block %} · {{ h.trap.block.name }}{% endif %}{% if h.trap.firmware_version %} · firmware {{ h.trap.firmware_version }}{% endif %}</span></div>
+        <a class="ap-ui" href="/fleet/{{ h.trap.id }}">30-day history</a>
       </div>
       {% if h.problem %}<p class="problem"><strong class="ap-ui">{{ h.problem }}</strong>{% if h.hint %} <span>{{ h.hint }}</span>{% endif %}{% if h.error and h.rank != 3 %} <span>Camera says: “{{ h.error }}”.</span>{% endif %}</p>{% endif %}
       <dl class="facts">

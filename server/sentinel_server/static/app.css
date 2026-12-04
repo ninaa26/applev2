@@ -528,3 +528,14 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-fleetfaq details{border-top:1px solid var(--rule);padding:var(--space-3) 0}
 .ap-fleetfaq summary{cursor:pointer}
 .ap-fleetfaq details p{margin-top:var(--space-2);max-width:68ch}
+.ap-fleetcam .head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3);flex-wrap:wrap}
+.ap-fleetcharts{display:grid;gap:var(--space-4);grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));margin:var(--space-5) 0}
+.ap-hchart .hc-axis{fill:var(--faint);font-size:11px}
+.ap-hchart .hc-grid{stroke:var(--rule);stroke-width:1}
+.ap-hchart .hc-base{stroke:var(--border);stroke-width:1}
+.ap-hchart .hc-line{fill:none;stroke:var(--ink);stroke-width:2}
+.ap-hchart .hc-dot{fill:var(--ink)}
+.ap-hchart .hc-ref{stroke-width:1.5;stroke-dasharray:6 4}.ap-hchart .hc-ref.warn{stroke:var(--rose)}.ap-hchart .hc-ref.crit{stroke:var(--red)}
+.ap-hchart .hc-ref-t{font-size:10px;font-weight:600}.ap-hchart .hc-ref-t.warn{fill:var(--warn)}.ap-hchart .hc-ref-t.crit{fill:var(--crit)}
+.ap-hchart .hc-due{fill:none;stroke:var(--border);stroke-width:1}.ap-hchart .hc-due.short{stroke:var(--crit);stroke-width:1.5}
+.ap-hchart .hc-got{fill:var(--ok)}
