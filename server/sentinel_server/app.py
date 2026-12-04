@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import __version__, auth, catches, chart, exports, fleet, mail, photos, services, thresholds, weather
+from . import __version__, auth, catches, chart, exports, fleet, health, mail, photos, services, thresholds, weather
 from .db import get_session, init_db, session_scope
 from .models import (
     ACTOR,
@@ -66,6 +66,8 @@ class HubPairing(BaseModel):
 
     waiting: list[Any] = Field(default=[], description="cameras asking to be added: {code, fw, rssi}", max_length=200)
     handed: list[Any] = Field(default=[], description="codes of cameras the hub has given their key", max_length=200)
+    heard: list[Any] = Field(default=[], max_length=200,
+                             description="its cameras' last check-ins: {trap_id, at, rssi, battery_v, error}")
 
 
 class HubClaim(BaseModel):
@@ -702,6 +704,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
     @app.post("/api/v1/hub/pairing")
     def api_hub_pairing(body: HubPairing, trap: Trap = Depends(hub_trap), db: Session = Depends(get_session)):
         """Cameras near this hub asking to be added, and keys it has handed over; replies with new keys."""
+        health.note_checkins(db, trap, body.heard)
         return {"assigned": fleet.hub_pairing(db, trap, body.waiting, body.handed)}
 
     @app.post("/api/v1/hub/claim")
@@ -893,6 +896,22 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return templates.TemplateResponse(request, "preseason.html", {
             "rows": rows, "hang_by": services.HANG_BY, "battery_low": services.BATTERY_LOW_V,
             "today": services.local_date(utcnow()), "pests": sorted({r["trap"].lure for r in rows}, key=PESTS.index),
+        })
+
+    @app.get("/fleet", response_class=HTMLResponse)
+    def fleet_page(request: Request, show: str = "", db: Session = Depends(get_session)):
+        """How every camera is doing, for whoever looks after the hardware: tiles that each open the cameras
+        they count (?show=battery:low), then every camera worst first. Not on the public address."""
+        v = viewer(request)
+        if v.public:
+            raise HTTPException(403, "This public page is view-only.")
+        f = health.fleet(db, services.camera_traps(db, v.farms), services.hubs(db, v.farms))
+        group, _, state = show.partition(":")
+        tile = next((t for t in f["tiles"] if t["group"] == group and t["state"] == state), None)
+        rows = [h for h in f["rows"] if h.state(group) == state] if tile else f["rows"]
+        return templates.TemplateResponse(request, "fleet.html", {
+            **f, "shown": rows, "tile": tile, "now": utcnow(), "late_after": health.LATE_AFTER,
+            "need_look": sum(h.rank < 9 for h in f["rows"]),
         })
 
     @app.post("/traps/{trap_id}/notes")
