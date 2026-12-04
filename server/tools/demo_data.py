@@ -7,6 +7,9 @@ One hub and six ESP32 cameras with five weeks of catches, warm made-up weather (
 clocks run whatever the real date is), one camera offline, one with a failed photo, one old liner
 and a few insects waiting for review. Every number is invented. It refuses to run on a folder that
 already has traps in it.
+
+It also makes three made-up accounts on the farm "Demo orchard", one per role, all with the password
+DEMO_PASSWORD: owner@demo.test, scout@demo.test and consultant@demo.test.
 """
 
 from __future__ import annotations
@@ -19,13 +22,14 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from sentinel_server import services
+from sentinel_server import auth, services
 from sentinel_server.db import init_db, session_scope
 from sentinel_server.models import Capture, Card, Detection, Event, Track, Trap, WeatherDay, utcnow
 from sentinel_server.settings import get_settings
 
 W, H = 640, 480
 MODEL = "demo"
+DEMO_PASSWORD = "apple-pi-demo"  # noqa: S105  # a made-up orchard on a laptop, not a secret
 
 # id, name, block, lure, lat, lon, days since first catch (None: too few to set a biofix), catches a week
 TRAPS = [
@@ -129,7 +133,9 @@ def main() -> None:
                     catch(captures[-1], lure, review="review", conf=0.58)
             db.add(Event(trap_id=tid, kind="new_card", payload={"note": ""}, at=cards[-1].installed_at))
         db.add(Event(trap_id="T5", kind="offline", payload={"note": "no photo for 3 days"}, at=now - timedelta(days=2)))
-    print(f"Demo orchard written to {settings.data_dir}")
+        for role in ("owner", "scout", "consultant"):
+            auth.add_user(db, f"{role}@demo.test", DEMO_PASSWORD, name=f"Demo {role}", role=role, farm_name="Demo orchard")
+    print(f"Demo orchard written to {settings.data_dir}; log in as owner@demo.test with {DEMO_PASSWORD!r}")
 
 
 if __name__ == "__main__":

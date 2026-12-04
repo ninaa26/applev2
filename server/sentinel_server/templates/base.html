@@ -16,6 +16,11 @@
 </head>
 <body class="ap">
 <a class="ap-skip" href="#main">Skip to the page</a>
+{% if bare %}
+<main class="ap-main ap-bare" id="main">
+{% block bare %}{% endblock %}
+</main>
+{% else %}
 <div class="ap-shell">
   <aside class="ap-side">
     <a class="ap-brand" href="/" aria-label="Apple Pi, the orchard overview">{{ mark() }}<span>Apple Pi</span></a>
@@ -24,11 +29,17 @@
       <a href="/" {{ 'aria-current="page"' if nav == 'overview' }}>{{ icon('sprout') }}Orchard</a>
       {% if not public %}
       <a href="/review" {{ 'aria-current="page"' if nav == 'review' }}>{{ icon('scan-search') }}Review{% if nav_pending %}<span class="count">{{ nav_pending }}</span>{% endif %}</a>
+      {% if can.manage %}
       <span class="ap-label">Manage</span>
       <a href="/manage" {{ 'aria-current="page"' if nav == 'manage' }}>{{ icon('settings-2') }}Set up traps</a>
       {% endif %}
+      {% if viewer.user_id %}<a class="ap-nav-account" href="/account" {{ 'aria-current="page"' if nav == 'account' }}>{{ icon('circle-user') }}Account</a>{% endif %}
+      {% endif %}
     </nav>
-    <div class="ap-side-foot"><p class="ap-caption">{{ 'View only' if public else 'Version ' ~ version }}</p></div>
+    <div class="ap-side-foot">
+      {% if viewer.user_id %}<p class="ap-ui">{{ viewer.name }}</p><p class="ap-caption">{{ viewer.role|capitalize }}{% if viewer.farm %} · {{ viewer.farm }}{% endif %}</p>
+      {% else %}<p class="ap-caption">{{ 'View only' if public else 'Version ' ~ version }}</p>{% endif %}
+    </div>
   </aside>
   <main class="ap-main" id="main">
     <div class="ap-page">
@@ -36,5 +47,6 @@
     </div>
   </main>
 </div>
+{% endif %}
 </body>
 </html>

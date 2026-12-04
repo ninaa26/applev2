@@ -10,11 +10,11 @@
     <span class="ap-label">{{ today.strftime('%A, %B %-d') }}</span>
     <h1 class="ap-title">{{ headline }}</h1>
     {% if rows %}<p class="ap-lead">{{ o.reporting }} of {{ o.n_traps }} traps reporting, {{ o.photos_24h }} photo{{ 's' if o.photos_24h != 1 }} in the last 24 hours.</p>
-    {% elif not public %}<p class="ap-lead">Add a hub and its cameras to start counting.</p>{% endif %}
+    {% elif can.manage %}<p class="ap-lead">Add a hub and its cameras to start counting.</p>{% endif %}
   </div>
   <div class="ap-actions">
-    {% if not rows and not public %}<a class="ap-btn primary" href="/manage">{{ icon('plus') }}Set up traps</a>
-    {% elif o.pending and not public %}<a class="ap-btn primary" href="/review">Review {{ o.pending }} insect{{ 's' if o.pending != 1 }}</a>{% endif %}
+    {% if not rows and can.manage %}<a class="ap-btn primary" href="/manage">{{ icon('plus') }}Set up traps</a>
+    {% elif o.pending and can.act %}<a class="ap-btn primary" href="/review">Review {{ o.pending }} insect{{ 's' if o.pending != 1 }}</a>{% endif %}
   </div>
 </header>
 
@@ -67,8 +67,8 @@
       {% for h in hubs_down %}<li><i class="ap-sig crit"></i><p class="ap-body">Hub {{ h.trap.name or h.trap.id }} is offline: its {{ h.cameras }} camera{{ 's' if h.cameras != 1 }} can't send photos. Last checked in {{ h.health.seen_at|ago }}.</p><a href="/traps/{{ h.trap.id }}">Open hub</a></li>{% endfor %}
       {% for r in crit %}<li><i class="ap-sig crit"></i><p class="ap-body">{{ r.trap.name or r.trap.id }} hasn't sent a photo since {{ r.health.last.received_at|local('%b %-d, %H:%M') }}. Check its battery and Wi-Fi.</p><a href="/traps/{{ r.trap.id }}">Open trap</a></li>{% endfor %}
       {% for r in errs %}<li><i class="ap-sig warn"></i><p class="ap-body">{{ r.trap.name or r.trap.id }}: {{ r.health.reason }}</p><a href="{{ r.health.reason_url }}">See why</a></li>{% endfor %}
-      {% for r in old %}<li><i class="ap-sig warn"></i><p class="ap-body">The liner in {{ r.trap.name or r.trap.id }} is {{ r.liner_days|round|int }} days old. Old glue catches less and blurs the count.</p>{% if not public %}<a href="/traps/{{ r.trap.id }}">Record a new liner</a>{% endif %}</li>{% endfor %}
-      {% if o.pending %}<li><i class="ap-sig info"></i><p class="ap-body">{{ o.pending }} insect{{ 's' if o.pending != 1 }} waiting for a person to confirm. They aren't counted until then.</p>{% if not public %}<a href="/review">Review them</a>{% endif %}</li>{% endif %}
+      {% for r in old %}<li><i class="ap-sig warn"></i><p class="ap-body">The liner in {{ r.trap.name or r.trap.id }} is {{ r.liner_days|round|int }} days old. Old glue catches less and blurs the count.</p>{% if can.act %}<a href="/traps/{{ r.trap.id }}">Record a new liner</a>{% endif %}</li>{% endfor %}
+      {% if o.pending %}<li><i class="ap-sig info"></i><p class="ap-body">{{ o.pending }} insect{{ 's' if o.pending != 1 }} waiting for a person to confirm. They aren't counted until then.</p>{% if can.act %}<a href="/review">Review them</a>{% endif %}</li>{% endif %}
     </ul>
     {% else %}<p class="ap-body ap-muted">Every trap is reporting and nothing is waiting for review.</p>{% endif %}
   </section>
@@ -96,7 +96,7 @@
 <section class="ap-section">
   <div class="ap-section-head">
     <div><h2 class="ap-heading">Each trap</h2><p class="ap-caption">Catches are from the last 7 days</p></div>
-    {% if not public %}<a class="ap-ui" href="/manage">Add or remove traps</a>{% endif %}
+    {% if can.manage %}<a class="ap-ui" href="/manage">Add or remove traps</a>{% endif %}
   </div>
   <div class="ap-card flush ap-tablewrap">
   <table class="ap-table stack">

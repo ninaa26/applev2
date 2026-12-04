@@ -123,9 +123,10 @@ def test_dashboard_password_guards_pages_but_not_trap_uploads(monkeypatch):
     monkeypatch.setenv("SENTINEL_DASHBOARD_PASSWORD", "orchard")
     settings_mod.reset_settings()
     with TestClient(create_app()) as client:
-        for path in ("/", "/review", "/api/v1/traps", "/static/app.css"):
+        for path in ("/", "/review", "/api/v1/traps", "/media/T1/x.jpg"):
             r = client.get(path)
             assert r.status_code == 401 and r.headers["www-authenticate"].startswith("Basic"), path
+        assert client.get("/static/app.css").status_code == 200  # the login page needs it; nothing private in it
         assert client.post("/traps/T1/new-card", follow_redirects=False).status_code == 401
         assert client.get("/", auth=("anyone", "wrong")).status_code == 401
         assert client.get("/", headers={"Authorization": "Basic not-base64!"}).status_code == 401
@@ -135,7 +136,7 @@ def test_dashboard_password_guards_pages_but_not_trap_uploads(monkeypatch):
 
 
 def test_too_many_wrong_dashboard_passwords_have_to_wait(monkeypatch):
-    from sentinel_server import app as app_mod, settings as settings_mod
+    from sentinel_server import auth, settings as settings_mod
 
     key = add_trap()
     monkeypatch.setenv("SENTINEL_DASHBOARD_PASSWORD", "orchard")
@@ -143,14 +144,14 @@ def test_too_many_wrong_dashboard_passwords_have_to_wait(monkeypatch):
     with TestClient(create_app()) as client:
         for _ in range(5):
             assert client.get("/").status_code == 401  # no password sent yet: not counted
-        for _ in range(app_mod.WRONG_LIMIT):
+        for _ in range(auth.WRONG_LIMIT):
             assert client.get("/", auth=("anyone", "guess")).status_code == 401
         r = client.get("/", auth=("anyone", "orchard"))
         assert r.status_code == 429 and int(r.headers["retry-after"]) > 0  # even the right one, for now
         assert upload(client, key, datetime.now(UTC), MOTHS, "b").status_code == 201  # traps aren't held up
         assert client.get("/healthz").status_code == 200
 
-        monkeypatch.setattr(app_mod, "WRONG_WINDOW_S", 0)  # the window has passed
+        monkeypatch.setattr(auth, "WRONG_WINDOW_S", 0)  # the window has passed
         assert client.get("/", auth=("anyone", "orchard")).status_code == 200
 
 

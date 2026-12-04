@@ -16,20 +16,20 @@
       <span>{{ trap.id }}, {% if trap.kind == 'esp32' %}ESP32 camera via <a href="/traps/{{ trap.hub_id }}">{{ trap.hub_id }}</a>{% else %}Raspberry Pi camera{% endif %}{% if trap.block %}, {{ trap.block }}{% endif %}</span>
     </div>
   </div>
-  {% if not trap.retired_at and not public %}
+  {% if not trap.retired_at and can.act %}
   <div class="ap-actions">
     {% if trap.kind == 'esp32' %}
       {% if trap.photo_requested_at %}
       <span class="ap-badge" title="The camera checks in with its hub between photos and takes it then">Photo asked for {{ trap.photo_requested_at|ago }}, taken at the next check-in</span>
       {% else %}
-      <form method="post" action="/traps/{{ trap.id }}/request-photo">
+      <form method="post" action="/traps/{{ trap.id }}/request-photo">{{ csrf_field }}
         <button class="ap-btn" type="submit" title="The camera takes it at its next check-in with the hub, within about 30 minutes">{{ icon('camera') }}Take a photo now</button>
       </form>
       {% endif %}
     {% endif %}
     <details class="ap-pop">
       <summary class="ap-btn primary">New liner</summary>
-      <form method="post" action="/traps/{{ trap.id }}/new-card">
+      <form method="post" action="/traps/{{ trap.id }}/new-card">{{ csrf_field }}
         <h3 class="ap-subheading">Record a new liner</h3>
         <p class="ap-caption">Do this when you put a fresh sticky liner in the trap. Counting starts again from zero; earlier liners keep their counts.</p>
         <input type="hidden" name="note" value="installed from dashboard">
@@ -43,7 +43,7 @@
   {% endif %}
 </header>
 
-{% if trap.retired_at %}<div class="ap-callout warn">{{ icon('info') }}<p>Taken out of the orchard {{ trap.retired_at|local('%b %-d, %Y') }}.{% if not public %} <a href="/manage">Set up traps</a> to put it back.{% endif %}</p></div>{% endif %}
+{% if trap.retired_at %}<div class="ap-callout warn">{{ icon('info') }}<p>Taken out of the orchard {{ trap.retired_at|local('%b %-d, %Y') }}.{% if can.manage %} <a href="/manage">Set up traps</a> to put it back.{% endif %}</p></div>{% endif %}
 {% if health.device_error %}<div class="ap-callout warn">{{ icon('info') }}<p>The trap reported: {{ health.device_error }}</p></div>{% endif %}
 
 <div class="ap-grid">
@@ -81,18 +81,18 @@
         <p class="ap-caption">{% if pheno.biofix_set %}{% if pheno.biofix == pheno.biofix_auto %}Confirmed by a person.{% else %}Set by a person; from the catches it would be {{ pheno.biofix_auto.strftime('%b %-d') if pheno.biofix_auto else 'not set yet' }}.{% endif %}{% elif pheno.biofix %}From the catches: the first sustained catch.{% endif %}</p>
       </div>
       {% if pheno.biofix and pheno.biofix != pheno.biofix_sure and not pheno.biofix_set %}
-      <div class="ap-callout warn ap-small">{{ icon('info') }}<p>Provisional: it rests on {{ pheno.unsure_catches }} catch{{ 'es' if pheno.unsure_catches != 1 }} the model was unsure of.{% if not public %} <a href="/review">Confirm them</a>{% endif %}{% if pheno.biofix_sure %}; from confirmed catches alone it is {{ pheno.biofix_sure.strftime('%b %-d') }}{% endif %}.</p></div>
+      <div class="ap-callout warn ap-small">{{ icon('info') }}<p>Provisional: it rests on {{ pheno.unsure_catches }} catch{{ 'es' if pheno.unsure_catches != 1 }} the model was unsure of.{% if can.act %} <a href="/review">Confirm them</a>{% endif %}{% if pheno.biofix_sure %}; from confirmed catches alone it is {{ pheno.biofix_sure.strftime('%b %-d') }}{% endif %}.</p></div>
       {% endif %}
-      {% if not public %}
+      {% if can.manage %}
       <div class="ap-btns">
         {% if pheno.biofix and not pheno.biofix_set %}
-        <form method="post" action="/traps/{{ trap.id }}/biofix">
+        <form method="post" action="/traps/{{ trap.id }}/biofix">{{ csrf_field }}
           <input type="hidden" name="date" value="{{ pheno.biofix.isoformat() }}">
           <button type="submit" class="ap-btn sm" title="Lock in this date for the season, whatever later catches say">Confirm biofix</button>
         </form>
         {% endif %}
         {% if pheno.biofix_set %}
-        <form method="post" action="/traps/{{ trap.id }}/biofix">
+        <form method="post" action="/traps/{{ trap.id }}/biofix">{{ csrf_field }}
           <input type="hidden" name="date" value="">
           <button type="submit" class="ap-btn sm ghost">Use the catches again</button>
         </form>
@@ -100,7 +100,7 @@
       </div>
       <details class="ap-more"{{ ' open' if not pheno.biofix }}>
         <summary>{{ 'Change the date' if pheno.biofix else 'Set a biofix date' }}</summary>
-        <form method="post" action="/traps/{{ trap.id }}/biofix" class="ap-inline">
+        <form method="post" action="/traps/{{ trap.id }}/biofix" class="ap-inline">{{ csrf_field }}
           <input type="date" name="date" value="{{ pheno.biofix.isoformat() if pheno.biofix else '' }}" max="{{ today.isoformat() }}" required aria-label="Biofix date">
           <button type="submit" class="ap-btn primary">Save biofix</button>
         </form>
@@ -119,7 +119,7 @@
       <h2 class="ap-subheading" id="rev">Review</h2>
       {% if pending %}
       <p class="ap-body">{{ pending }} insect{{ 's' if pending != 1 }} waiting for a person to confirm. They aren't counted until then.</p>
-      {% if not public %}<div><a class="ap-btn" href="/review">Review them</a></div>{% endif %}
+      {% if can.act %}<div><a class="ap-btn" href="/review">Review them</a></div>{% endif %}
       {% else %}<p class="ap-body ap-muted">Nothing waiting.</p>{% endif %}
       {% if checks.checked %}<p class="ap-caption">Spot checks of labels the model was sure of: {{ checks.agreed }} of {{ checks.checked }} agreed with a person.</p>{% endif %}
     </section>

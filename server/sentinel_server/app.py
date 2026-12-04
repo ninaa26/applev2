@@ -1,4 +1,4 @@
-"""FastAPI app: device upload API + the team dashboard (open unless SENTINEL_DASHBOARD_PASSWORD is set)."""
+"""FastAPI app: device upload API + the dashboard (log in once anyone has an account; see auth.py)."""
 
 from __future__ import annotations
 
@@ -10,31 +10,44 @@ import json
 import re
 import secrets
 import threading
-import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import Cookie, Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from PIL import Image
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import __version__, fleet, services, weather
+from . import __version__, auth, fleet, services, weather
 from .db import get_session, init_db, session_scope
-from .models import PESTS, SPECIES, SPECIES_LABELS, Capture, Detection, Event, Firmware, Review, Track, Trap, utcnow
+from .models import (
+    PESTS,
+    ROLES,
+    SPECIES,
+    SPECIES_LABELS,
+    Capture,
+    Detection,
+    Event,
+    Firmware,
+    Review,
+    Track,
+    Trap,
+    User,
+    utcnow,
+)
 from .settings import get_settings
 
 HERE = Path(__file__).parent
 # A capture uid becomes a file name: letters, digits, "_" and "-" only, so it can't point outside media/.
-WRONG_LIMIT, WRONG_WINDOW_S = 10, 600  # dashboard: 10 wrong passwords per address in 10 minutes
 SAFE_UID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
 
 
@@ -56,14 +69,36 @@ def is_public(request: Request) -> bool:
     return "tailscale-funnel-request" in request.headers
 
 
+def viewer(request: Request) -> auth.Viewer:
+    """Who is asking (set by the login middleware; a request that skipped it sees nothing)."""
+    return getattr(request.state, "viewer", auth.PUBLIC)
+
+
+def safe_next(url: str, default: str = "/") -> str:
+    """Only a path on this site, so a link can't send someone elsewhere after they log in."""
+    return url if url.startswith("/") and url[1:2] not in ("/", "\\") else default
+
+
 def _page_context(request: Request) -> dict:
-    """What every page gets: whether the visitor is view-only, and how many insects wait in the sidebar's
-    Review link (team pages only; a public visitor has no such link)."""
-    public = is_public(request)
-    if public:
-        return {"public": True, "nav_pending": 0}
+    """What every page gets: who is looking and what they may do (`can.act`, `can.manage`), the hidden
+    field every form sends back, and how many insects wait in the sidebar's Review link."""
+    v = viewer(request)
+    ctx = {"viewer": v, "public": v.public, "can": {a: v.can(a) for a in auth.ACTIONS},
+           "csrf_field": Markup('<input type="hidden" name="csrf" value="{}">').format(v.csrf) if v.csrf else ""}
+    if v.public:
+        return {**ctx, "nav_pending": 0}
     with session_scope() as db:
-        return {"public": False, "nav_pending": len(services.pending_reviews(db))}
+        return {**ctx, "nav_pending": len(services.pending_reviews(db))}
+
+
+async def check_form(request: Request) -> None:
+    """Every form a logged-in browser sends carries its session's secret, so a page on another site can't
+    send one in its name (on top of same_site_forms and the cookie's SameSite)."""
+    v = viewer(request)
+    if request.method == "POST" and v.csrf and request.url.path != "/logout":
+        form = await request.form()  # FastAPI keeps the parsed form for the route's own fields
+        if not secrets.compare_digest(str(form.get("csrf", "")), v.csrf):
+            raise HTTPException(403, "This form is out of date. Go back, reload the page and try again.")
 
 
 templates = Jinja2Templates(directory=str(HERE / "templates"), context_processors=[_page_context])
@@ -103,7 +138,7 @@ CSS_V = hashlib.sha256((HERE / "static" / "app.css").read_bytes()).hexdigest()[:
 _icons = templates.env.get_template("_icons.html").module  # the icon and logo macros, for every template
 templates.env.globals.update(icon=_icons.icon, mark=_icons.mark)  # type: ignore[attr-defined]  # macros are attributes mypy can't see
 templates.env.globals.update(SPECIES=SPECIES, SPECIES_LABELS=SPECIES_LABELS, PESTS=PESTS, version=__version__,
-                             EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V)
+                             EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, ROLES=ROLES)
 
 
 def orchard_headline(rows: list[dict], hubs: list[dict]) -> str:
@@ -139,7 +174,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
         yield
         stop.set()
 
-    app = FastAPI(title="Apple Pi", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="Apple Pi", version=__version__, lifespan=lifespan, dependencies=[Depends(check_form)])
     settings = get_settings()
     app.mount("/media", StaticFiles(directory=str(settings.media_dir)), name="media")
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
@@ -162,46 +197,148 @@ def create_app(start_worker: bool = False) -> FastAPI:
         response.headers.setdefault("Referrer-Policy", "same-origin")
         return response
 
-    # ---------------------------------------------------------------- dashboard password
+    # ---------------------------------------------------------------- who is asking
 
     # Traps and hubs sign their requests with their own key (a hub claiming its key has the code on its
-    # sticker), and /healthz says nothing worth hiding.
-    no_password = {"/api/v1/captures", "/healthz"}
-    # Wrong passwords per address in the last WRONG_WINDOW_S; past WRONG_LIMIT that address waits, so the
-    # password can't be guessed by trying many. A browser's first visit, with no password yet, doesn't count.
-    wrong: dict[str, list[float]] = {}
+    # sticker), /healthz says nothing worth hiding, and the login page needs its stylesheet.
+    no_login = {"/api/v1/captures", "/healthz", "/login"}
+    no_login_prefixes = ("/api/v1/hub/", "/static/")
+    # Wrong passwords per address (the old shared password) and per address and account (logging in).
+    throttle = auth.Throttle()
 
     # The internet sees these pages, read-only, with no password. Everything else stays on the tailnet: the
     # forms, /manage, /review, the device API (traps and hubs reach the server over the tailnet) and /docs.
     public_exact = {"/", "/healthz"}
     public_prefixes = ("/traps/", "/captures/", "/crops/", "/media/", "/static/")
 
+    def shared_password(request: Request) -> Response | None:
+        """Before anyone has an account: the old shared password (Basic auth), if one is set."""
+        expected = get_settings().dashboard_password
+        if not expected:
+            return None
+        who = request.client.host if request.client else ""
+        if wait := throttle.wait(who):
+            return Response("Too many wrong passwords. Try again in a few minutes.", status_code=429,
+                            headers={"Retry-After": str(wait)})
+        header = request.headers.get("authorization", "")
+        scheme, _, token = header.partition(" ")
+        try:
+            given = base64.b64decode(token, validate=True).decode().partition(":")[2] if scheme.lower() == "basic" else ""
+        except (binascii.Error, UnicodeDecodeError):
+            given = ""
+        if secrets.compare_digest(given.encode(), expected.encode()):
+            return None
+        if header:  # a browser's first visit, with no password yet, doesn't count
+            throttle.fail(who)
+        return Response("Password needed.", status_code=401,
+                        headers={"WWW-Authenticate": 'Basic realm="Apple Pi", charset="UTF-8"'})
+
     @app.middleware("http")
-    async def dashboard_password(request: Request, call_next):
+    async def who_is_asking(request: Request, call_next):
+        path = request.url.path
         if is_public(request):
-            path = request.url.path
+            request.state.viewer = auth.PUBLIC
             if request.method in ("GET", "HEAD") and (path in public_exact or path.startswith(public_prefixes)):
                 return await call_next(request)
             return Response("This public page is view-only.", status_code=403)
-        expected = get_settings().dashboard_password
-        if expected and request.url.path not in no_password and not request.url.path.startswith("/api/v1/hub/"):
-            who, now = request.client.host if request.client else "", time.monotonic()
-            recent = [t for t in wrong.get(who, ()) if now - t < WRONG_WINDOW_S]
-            if len(recent) >= WRONG_LIMIT:
-                return Response("Too many wrong passwords. Try again in a few minutes.", status_code=429,
-                                headers={"Retry-After": str(int(WRONG_WINDOW_S - (now - recent[0])) + 1)})
-            header = request.headers.get("authorization", "")
-            scheme, _, token = header.partition(" ")
-            try:
-                given = base64.b64decode(token, validate=True).decode().partition(":")[2] if scheme.lower() == "basic" else ""
-            except (binascii.Error, UnicodeDecodeError):
-                given = ""
-            if not secrets.compare_digest(given.encode(), expected.encode()):
-                if header:
-                    wrong[who] = [*recent, now]
-                return Response("Password needed.", status_code=401,
-                                headers={"WWW-Authenticate": 'Basic realm="Apple Pi", charset="UTF-8"'})
+        if path in no_login or path.startswith(no_login_prefixes):
+            return await call_next(request)
+        with session_scope() as db:
+            if not auth.has_users(db):
+                request.state.viewer = auth.TEAM
+                refused = shared_password(request)
+                if refused is not None:
+                    return refused
+            else:
+                s = auth.session_for(db, request.cookies.get(auth.COOKIE, ""))
+                if s is None:
+                    if request.method in ("GET", "HEAD") and not path.startswith("/api/"):
+                        nxt = path + (f"?{request.url.query}" if request.url.query else "")
+                        return RedirectResponse(f"/login?next={quote(nxt)}", status_code=303)
+                    return Response("Log in first.", status_code=401)
+                request.state.viewer = auth.viewer_for(db, s)
         return await call_next(request)
+
+    def need(action: str):
+        def check(request: Request) -> auth.Viewer:
+            v = viewer(request)
+            if not v.can(action):
+                raise HTTPException(403, "Your role on this farm can't do that.")
+            return v
+        return Depends(check)
+
+    def is_https(request: Request) -> bool:
+        return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+
+    # ---------------------------------------------------------------- logging in
+
+    @app.get("/login", response_class=HTMLResponse)
+    def login_page(request: Request, next: str = "/", db: Session = Depends(get_session)):
+        if not auth.has_users(db):
+            return RedirectResponse("/", status_code=303)
+        return templates.TemplateResponse(request, "login.html", {"next": safe_next(next), "email": "", "error": None})
+
+    @app.post("/login", response_class=HTMLResponse)
+    def login(request: Request, email: str = Form(default=""), password: str = Form(default=""),
+              next: str = Form(default="/"), db: Session = Depends(get_session)):
+        who = request.client.host if request.client else ""
+        keys = (f"ip:{who}", f"email:{auth.normal_email(email)}")
+
+        def again(error: str, status: int, headers: dict | None = None):
+            return templates.TemplateResponse(request, "login.html", {"next": safe_next(next), "email": email[:254],
+                                              "error": error}, status_code=status, headers=headers)
+
+        if wait := throttle.wait(*keys):
+            return again(f"Too many wrong passwords. Try again in {max(1, wait // 60)} minutes.", 429,
+                         {"Retry-After": str(wait)})
+        user = auth.authenticate(db, email, password[:auth.MAX_PASSWORD])
+        if user is None:
+            throttle.fail(*keys)
+            return again("That email and password don't match an account.", 401)
+        token = auth.start_session(db, user, who, request.headers.get("user-agent", ""))
+        response = RedirectResponse(safe_next(next), status_code=303)
+        response.set_cookie(auth.COOKIE, token, max_age=int(auth.SESSION_IDLE.total_seconds()), httponly=True,
+                            samesite="lax", secure=is_https(request))
+        return response
+
+    def account_page(request: Request, db: Session, done: str = "", error: str = "", status_code: int = 200):
+        return templates.TemplateResponse(request, "account.html", {
+            "user": db.get(User, viewer(request).user_id), "min_password": auth.MIN_PASSWORD, "done": done,
+            "error": error,
+        }, status_code=status_code)
+
+    @app.get("/account", response_class=HTMLResponse)
+    def account(request: Request, db: Session = Depends(get_session)):
+        if viewer(request).user_id is None:  # no accounts yet: nothing to show
+            return RedirectResponse("/", status_code=303)
+        return account_page(request, db)
+
+    @app.post("/account/password", response_class=HTMLResponse)
+    def change_password(request: Request, current: str = Form(default=""), new: str = Form(default=""),
+                        db: Session = Depends(get_session)):
+        v = viewer(request)
+        user = db.get(User, v.user_id) if v.user_id else None
+        if user is None:
+            raise HTTPException(403, "Log in first.")
+        who = request.client.host if request.client else ""
+        keys = (f"ip:{who}", f"email:{user.email}")
+        if throttle.wait(*keys):
+            return account_page(request, db, error="Too many wrong passwords. Try again in a few minutes.", status_code=429)
+        if auth.authenticate(db, user.email, current[:auth.MAX_PASSWORD]) is None:
+            throttle.fail(*keys)
+            return account_page(request, db, error="Your password now isn't right, so nothing changed.", status_code=422)
+        try:
+            auth.set_password(db, user.email, new, keep=v.session_id)
+        except ValueError as e:
+            return account_page(request, db, error=str(e), status_code=422)
+        return account_page(request, db, done="Password changed. Other phones and computers will need to log in again.")
+
+    @app.post("/logout")
+    def logout(ap_session: str = Cookie(default=""), db: Session = Depends(get_session)):
+        auth.end_session(db, ap_session)
+        response = RedirectResponse("/login", status_code=303)
+        response.delete_cookie(auth.COOKIE)
+        return response
 
     # ---------------------------------------------------------------- device API
 
@@ -344,7 +481,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.post("/traps/{trap_id}/new-card")
     def new_card(trap_id: str, note: str = Form(default="installed from dashboard"), lure: str = Form(default=""),
-                 db: Session = Depends(get_session)):
+                 db: Session = Depends(get_session), _: auth.Viewer = need("act")):
         if db.get(Trap, trap_id) is None:
             raise HTTPException(404, "no such trap")
         try:
@@ -354,7 +491,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return RedirectResponse(f"/traps/{trap_id}", status_code=303)
 
     @app.post("/traps/{trap_id}/biofix")
-    def set_biofix(trap_id: str, date: str = Form(default=""), db: Session = Depends(get_session)):
+    def set_biofix(trap_id: str, date: str = Form(default=""), db: Session = Depends(get_session),
+                   _: auth.Viewer = need("manage")):
         """Confirm the biofix, or set another date (YYYY-MM-DD); empty goes back to the one from the catches."""
         trap = db.get(Trap, trap_id)
         if trap is None:
@@ -373,7 +511,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.post("/traps/{trap_id}/location")
     def set_location(trap_id: str, lat: str = Form(default=""), lon: str = Form(default=""),
-                     db: Session = Depends(get_session)):
+                     db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
         """Where a hub (or Pi trap) is, for the weather on its cameras' photos; both empty forgets it."""
         trap = db.get(Trap, trap_id)
         if trap is None:
@@ -388,7 +526,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return RedirectResponse(f"/traps/{trap_id}", status_code=303)
 
     @app.post("/traps/{trap_id}/request-photo")
-    def request_photo(trap_id: str, db: Session = Depends(get_session)):
+    def request_photo(trap_id: str, db: Session = Depends(get_session), _: auth.Viewer = need("act")):
         trap = db.get(Trap, trap_id)
         if trap is None:
             raise HTTPException(404, "no such trap")
@@ -400,7 +538,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.post("/tracks/{track_id}/review")
     def review(track_id: int, label: str = Form(...), reviewer: str = Form(default=""), next: str = Form(default="/review"),
-               count: int | None = Form(default=None), db: Session = Depends(get_session)):
+               count: int | None = Form(default=None), db: Session = Depends(get_session),
+               v: auth.Viewer = need("act")):
         t = db.get(Track, track_id)
         if t is None:
             raise HTTPException(404, "no such insect")
@@ -413,8 +552,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
                 t.n_insects = max(1, min(50, count))
         else:
             raise HTTPException(422, f"unknown label {label!r}")
-        db.add(Review(track_id=t.id, label=label, reviewer=reviewer[:60]))
-        return RedirectResponse(next if next.startswith("/") and next[1:2] not in ("/", "\\") else "/review", status_code=303)
+        db.add(Review(track_id=t.id, label=label, reviewer=(v.name if v.user_id else reviewer)[:60]))
+        return RedirectResponse(safe_next(next, "/review"), status_code=303)
 
     @app.get("/crops/{detection_id}.jpg")
     def crop_image(detection_id: int, db: Session = Depends(get_session)):
@@ -507,14 +646,14 @@ def create_app(start_worker: bool = False) -> FastAPI:
         }, status_code=status_code)
 
     @app.get("/manage", response_class=HTMLResponse)
-    def manage(request: Request, db: Session = Depends(get_session)):
+    def manage(request: Request, db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
         return manage_page(request, db)
 
     @app.post("/manage/traps", response_class=HTMLResponse)
     def manage_add(request: Request, trap_id: str = Form(...), name: str = Form(default=""), block: str = Form(default=""),
                    lure: str = Form(default="CM"), kind: str = Form(default="esp32"), hub_id: str = Form(default=""),
                    lat: str = Form(default=""), lon: str = Form(default=""), pair_code: str = Form(default=""),
-                   db: Session = Depends(get_session)):
+                   db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
         try:
             # An ESP32 camera goes by its hub's location (see weather.location), so only Pis are asked for one.
             la, lo = weather.parse_location(lat, lon) if kind != "esp32" else (None, None)
@@ -529,7 +668,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.post("/manage/waiting/{code}", response_class=HTMLResponse)
     def manage_add_waiting(code: str, request: Request, trap_id: str = Form(...), name: str = Form(default=""),
-                           block: str = Form(default=""), lure: str = Form(default="CM"), db: Session = Depends(get_session)):
+                           block: str = Form(default=""), lure: str = Form(default="CM"), db: Session = Depends(get_session),
+                           _: auth.Viewer = need("manage")):
         """Add a camera that powered on near a hub and is waiting: its key goes to the camera through the hub."""
         try:
             trap = fleet.add_waiting_camera(db, code, trap_id.strip(), name.strip()[:120], block.strip()[:120], lure)
@@ -539,7 +679,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.post("/manage/firmware", response_class=HTMLResponse)
     def manage_firmware_upload(request: Request, file: UploadFile = File(...), note: str = Form(default=""),
-                               db: Session = Depends(get_session)):
+                               db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
         try:
             fleet.add_firmware(db, file.file.read(fleet.MAX_FIRMWARE + 1), note.strip())
         except ValueError as e:
@@ -548,7 +688,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.post("/manage/firmware/target", response_class=HTMLResponse)
     def manage_firmware_target(request: Request, version: str = Form(default=""), trap_id: str = Form(default="all"),
-                               db: Session = Depends(get_session)):
+                               db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
         """Send a firmware version to one ESP32 camera or all of them (empty version: stop sending one)."""
         ids = [t.id for t in db.scalars(select(Trap).where(Trap.kind == "esp32", Trap.retired_at.is_(None)))] \
             if trap_id == "all" else [trap_id]
@@ -559,7 +699,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return RedirectResponse("/manage#firmware", status_code=303)
 
     @app.post("/manage/traps/{trap_id}/{action}", response_class=HTMLResponse)
-    def manage_action(trap_id: str, action: str, request: Request, db: Session = Depends(get_session)):
+    def manage_action(trap_id: str, action: str, request: Request, db: Session = Depends(get_session),
+                      _: auth.Viewer = need("manage")):
         trap = db.get(Trap, trap_id)
         if trap is None:
             raise HTTPException(404, "no such trap")
