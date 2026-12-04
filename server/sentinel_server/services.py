@@ -658,6 +658,35 @@ def lure_catch_dates(db: Session, trap: Trap, card_ids: set[int] | None = None, 
                   for _ in range(t.n_insects))
 
 
+def first_photo_day(db: Session, trap_id: str, season: int) -> date | None:
+    """The local day of the trap's first photo in that season: when it went out, as far as the server knows."""
+    first = db.scalar(select(func.min(Capture.captured_at)).where(
+        Capture.trap_id == trap_id, Capture.captured_at >= datetime(season, 1, 1) - timedelta(days=1),
+        Capture.captured_at < datetime(season + 1, 1, 2)))
+    if first is None:
+        return None
+    d = local_date(first)
+    return d if d.year == season else None
+
+
+def own_biofix(db: Session, trap: Trap, season: int) -> date | None:
+    """The trap's biofix from its own record alone: a person's date for the season, else its first sustained
+    catch. Not the block's (that would go round in circles between neighbours)."""
+    if trap.biofix_date and trap.biofix_date.year == season:
+        return trap.biofix_date
+    return phenology.sustained_biofix(lure_catch_dates(db, trap, season=season))
+
+
+def block_biofix(db: Session, trap: Trap, season: int, exclude: str | None = None) -> tuple[date, Trap] | None:
+    """The earliest biofix among the other traps with the same lure in the trap's block, and which trap."""
+    if trap.block_id is None:
+        return None
+    found = [(d, t) for t in db.scalars(select(Trap).where(Trap.block_id == trap.block_id, Trap.lure == trap.lure,
+                                                           Trap.kind != "hub", Trap.retired_at.is_(None)))
+             if t.id != exclude and (d := own_biofix(db, t, season))]
+    return min(found, key=lambda x: x[0]) if found else None
+
+
 def phenology_status(db: Session, trap: Trap) -> dict | None:
     model = phenology.MODELS.get(trap.lure)
     if model is None:
@@ -668,10 +697,16 @@ def phenology_status(db: Session, trap: Trap) -> dict | None:
     auto = phenology.sustained_biofix(catch_dates)
     # A person's date wins (one false catch can start the clock early), for the season it was set in.
     by_person = trap.biofix_date if trap.biofix_date and trap.biofix_date.year == today.year else None
-    biofix = by_person or auto
+    # A trap hung after its block's biofix can't find the biofix in its own catches (the flight had already
+    # begun), so it takes the block's date and its degree days start where the block's are.
+    hung = first_photo_day(db, trap.id, today.year)
+    neighbour = block_biofix(db, trap, today.year, exclude=trap.id)
+    inherited = neighbour if neighbour and hung and hung > neighbour[0] else None
+    biofix = by_person or (inherited[0] if inherited else None) or auto
     days, source = weather_days(db, trap.id)
     out: dict[str, Any] = {"model": model, "biofix": biofix, "biofix_auto": auto, "biofix_set": by_person is not None,
-           "catches": len(catch_dates), "weather_source": source}
+           "catches": len(catch_dates), "weather_source": source, "hung": hung,
+           "biofix_from": inherited[1] if inherited and not by_person else None}
     # The biofix starts the season's clock, so say when it rests on catches nobody has confirmed.
     sure = lure_catch_dates(db, trap, sure_only=True, season=today.year)
     out["unsure_catches"] = len(catch_dates) - len(sure)

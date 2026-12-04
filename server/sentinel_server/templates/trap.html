@@ -108,9 +108,9 @@
       <div>
         <span class="ap-label">Biofix</span>
         <p class="ap-body">{% if pheno.biofix %}{{ pheno.biofix.strftime('%B %-d, %Y') }}{% else %}Not set yet{% endif %}</p>
-        <p class="ap-caption">{% if pheno.biofix_set %}{% if pheno.biofix == pheno.biofix_auto %}Confirmed by a person.{% else %}Set by a person; from the catches it would be {{ pheno.biofix_auto.strftime('%b %-d') if pheno.biofix_auto else 'not set yet' }}.{% endif %}{% elif pheno.biofix %}From the catches: the first sustained catch.{% endif %}</p>
+        <p class="ap-caption">{% if pheno.biofix_set %}{% if pheno.biofix == pheno.biofix_auto %}Confirmed by a person.{% else %}Set by a person; from the catches it would be {{ pheno.biofix_auto.strftime('%b %-d') if pheno.biofix_auto else 'not set yet' }}.{% endif %}{% elif pheno.biofix_from %}The block's, from {{ pheno.biofix_from.name or pheno.biofix_from.id }}: this trap went out {{ pheno.hung.strftime('%b %-d') }}, after the flight had begun, so its own catches can't show when it started. Its degree days count from the block's date.{% elif pheno.biofix %}From the catches: the first sustained catch.{% endif %}{% if not public %} <a href="/biofix">Every block's biofix</a>{% endif %}</p>
       </div>
-      {% if pheno.biofix and pheno.biofix != pheno.biofix_sure and not pheno.biofix_set %}
+      {% if pheno.biofix and pheno.biofix != pheno.biofix_sure and not pheno.biofix_set and not pheno.biofix_from %}
       <div class="ap-callout warn ap-small">{{ icon('info') }}<p>Provisional: it rests on {{ pheno.unsure_catches }} catch{{ 'es' if pheno.unsure_catches != 1 }} the model was unsure of.{% if can.act %} <a href="/review">Confirm them</a>{% endif %}{% if pheno.biofix_sure %}; from confirmed catches alone it is {{ pheno.biofix_sure.strftime('%b %-d') }}{% endif %}.</p></div>
       {% endif %}
       {% if can.manage %}

@@ -611,3 +611,15 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-events .when{font-size:13px;color:var(--muted)}
 .ap-events li.reached .what{color:var(--muted)}
 .ap-events li.forecast .when{color:var(--moss);font-weight:600}
+
+/* Farm biofix (biofix.html): a column per pest, a block with a trap but no biofix stands out. */
+.ap-bftable td{vertical-align:top;min-width:84px}
+.ap-bftable td b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ap-bftable .sub{white-space:nowrap}
+.ap-bftable .sub{display:block;font-size:12px;color:var(--muted);line-height:1.35}
+.ap-bftable .sub.how{color:var(--faint)}
+.ap-bftable td.missing{background:var(--warn-soft)}.ap-bftable td.missing .none{color:var(--warn);font-weight:600}
+.ap-bfcell{display:flex;gap:var(--space-2);align-items:flex-start;cursor:pointer}
+.ap-bfcell input{margin-top:3px;flex:none;width:18px;height:18px}
+.ap-bfkey{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--warn-soft);border:1px solid var(--warn);vertical-align:-1px}
+@media (max-width:480px){.ap-bftable th,.ap-bftable td{padding-left:6px;padding-right:6px}.ap-bftable td{min-width:0}.ap-bftable .sub.how{display:none}.ap-bfcell{flex-direction:column;gap:4px}.ap-bfcell input{margin-top:0}}

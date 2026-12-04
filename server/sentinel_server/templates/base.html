@@ -37,6 +37,7 @@
       {% if not public %}
       <a href="/review" {% if nav == 'review' %}aria-current="page"{% endif %}>{{ icon('scan-search') }}Review{% if nav_pending %}<span class="count">{{ nav_pending }}</span>{% endif %}</a>
       <a class="ap-nav-extra" href="/history" {% if nav == 'history' %}aria-current="page"{% endif %}>{{ icon('history') }}History</a>
+      <a class="ap-nav-extra" href="/biofix" {% if nav == 'biofix' %}aria-current="page"{% endif %}>{{ icon('calendar-check') }}Biofix</a>
       <a class="ap-nav-extra" href="/thresholds" {% if nav == 'thresholds' %}aria-current="page"{% endif %}>{{ icon('gauge') }}Thresholds</a>
       <a class="ap-nav-extra" href="/fleet" {% if nav == 'fleet' %}aria-current="page"{% endif %}>{{ icon('radio-tower') }}Fleet health</a>
       {% if can.manage %}
