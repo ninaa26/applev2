@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from . import (
     __version__,
     auth,
+    biofix,
     catches,
     chart,
     corrections,
@@ -1228,6 +1229,39 @@ def create_app(start_worker: bool = False) -> FastAPI:
             db.rollback()
             return thresholds_page(request, db, error=f"{block.name}: {msg}")
         return RedirectResponse(f"/thresholds#block-{block_id}", status_code=303)
+
+    @app.get("/biofix", response_class=HTMLResponse)
+    def biofix_view(request: Request, changed: int | None = None, db: Session = Depends(get_session)):
+        """Every block's biofix for each pest on one page, so a block without one stands out."""
+        done = "" if changed is None else f"{changed} trap{'s' if changed != 1 else ''} changed."
+        return biofix_page(request, db, done=done)
+
+    def biofix_page(request: Request, db: Session, error: str = "", done: str = ""):
+        v = not_public(request)
+        return templates.TemplateResponse(request, "biofix.html", {**biofix.table(db, v.farms), "error": error,
+                                                                   "done": done},
+                                          status_code=422 if error else 200)
+
+    @app.post("/biofix", response_class=HTMLResponse)
+    async def biofix_set(request: Request, db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
+        """Set (or clear) the biofix of the ticked block-and-pest cells at once."""
+        v = viewer(request)
+        form = await request.form()
+        picked = {str(k) for k in form.getlist("cell")}
+        cells = [c for r in biofix.table(db, v.farms)["rows"] for c in r["cells"] if c.key in picked and c.traps]
+        if not cells:
+            return biofix_page(request, db, error="Tick at least one block and pest that has a trap.")
+        when = None
+        if form.get("action") != "clear":
+            raw = str(form.get("date", "")).strip()
+            try:
+                when = date.fromisoformat(raw)
+            except ValueError:
+                return biofix_page(request, db, error="Pick a date for the biofix.")
+            today = services.local_date(utcnow())
+            if when > today or when.year != today.year:
+                return biofix_page(request, db, error="A biofix is a day of this season, up to today.")
+        return RedirectResponse(f"/biofix?changed={biofix.apply(db, cells, when)}", status_code=303)
 
     def timing_chart(db: Session, trap: Trap, period: str, mode: str, start: str, end: str) -> dict:
         """The trap page's timing chart and its controls, from the query string."""
