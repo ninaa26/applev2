@@ -599,3 +599,15 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 /* A count that may be wrong (health.doubts): a mark on the number, the reason under the table. */
 .ap-doubt{color:var(--warn);font-weight:700;text-decoration:none;margin-left:1px;cursor:help}
 .ap-doubts{list-style:none;padding:0;margin:var(--space-3) 0 0;display:flex;flex-direction:column;gap:2px}
+
+.ap-ddt .n{text-align:right;font-variant-numeric:tabular-nums}
+.ap-ddt tr.fc{color:var(--muted);font-style:italic}
+.ap-ddt tr.now{background:var(--sunk)}
+.ap-ddt th .sub{display:block;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--faint)}
+@media (max-width:480px){.ap-ddt th,.ap-ddt td{padding-left:6px;padding-right:6px;font-size:13px}.ap-ddt .ap-badge,.ap-ddt .hl{display:none}}
+.ap-events{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.ap-events li{display:grid;grid-template-columns:72px 1fr;gap:2px var(--space-3);padding-bottom:var(--space-2);border-bottom:1px solid var(--rule)}
+.ap-events .dd{font-variant-numeric:tabular-nums;font-weight:600;grid-row:span 2}
+.ap-events .when{font-size:13px;color:var(--muted)}
+.ap-events li.reached .what{color:var(--muted)}
+.ap-events li.forecast .when{color:var(--moss);font-weight:600}

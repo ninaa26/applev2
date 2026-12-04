@@ -622,7 +622,8 @@ def trap_health(db: Session, trap: Trap) -> dict:
 
 
 def weather_days(db: Session, trap_id: str) -> tuple[dict[date, tuple[float, float]], str]:
-    """Prefer an imported NEWA station file; fall back to the trap's own temperature readings."""
+    """Prefer an imported NEWA station file; then the trap's own temperature readings; then Open-Meteo's
+    past days at the trap's place (an ESP32 camera has no sensor)."""
     rows = list(db.scalars(select(WeatherDay).where(WeatherDay.source.like("newa:%"))))
     if rows:
         return {r.day: (r.tmax_f, r.tmin_f) for r in rows}, rows[0].source
@@ -630,7 +631,17 @@ def weather_days(db: Session, trap_id: str) -> tuple[dict[date, tuple[float, flo
         (local_date(c.captured_at), c.temp_c)
         for c in db.scalars(select(Capture).where(Capture.trap_id == trap_id, Capture.temp_c.is_not(None)))
     ]
-    return phenology.daily_extremes_f(readings), f"trap:{trap_id}"  # type: ignore[arg-type]  # the query keeps only set temp_c
+    own = phenology.daily_extremes_f(readings)  # type: ignore[arg-type]  # the query keeps only set temp_c
+    if own:
+        return own, f"trap:{trap_id}"
+    from . import daily_weather  # it reads traps through this module
+
+    trap = db.get(Trap, trap_id)
+    where = daily_weather.trap_place(db, trap) if trap else None
+    model = daily_weather.past(db, where)
+    if model:
+        return model, daily_weather.past_source(where)  # type: ignore[arg-type]  # set when there are days
+    return own, f"trap:{trap_id}"
 
 
 def lure_catch_dates(db: Session, trap: Trap, card_ids: set[int] | None = None, sure_only: bool = False,
