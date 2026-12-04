@@ -24,7 +24,7 @@
   <div class="span-3"><div class="ap-card ap-stat"><span class="ap-label">Moths this week</span><span class="value">{{ pests_week }}</span>
     <span class="ap-caption">{% for sp in PESTS %}{{ o.week.get(sp, 0) }} {{ sp }}{{ ' · ' if not loop.last }}{% endfor %}, last 7 days, all traps</span></div></div>
   <div class="span-3"><div class="ap-card ap-stat"><span class="ap-label">Traps reporting</span><span class="value">{{ o.reporting }}<small>of {{ o.n_traps }}</small></span>
-    <span class="ap-caption">{% if o.problems %}{{ o.problems }} with a problem{% else %}No problems reported{% endif %}</span></div></div>
+    <span class="ap-caption">{% if o.problems %}{{ o.problems }} with a problem{% else %}No problems reported{% endif %}{% if not public %} · <a href="/fleet">Fleet health</a>{% endif %}</span></div></div>
   <div class="span-3"><div class="ap-card ap-stat"><span class="ap-label">Photos today</span><span class="value">{{ o.photos_24h }}</span>
     <span class="ap-caption">Received in the last 24 hours</span></div></div>
   <div class="span-3"><div class="ap-card ap-stat"><span class="ap-label">To review</span><span class="value">{{ o.pending }}</span>
