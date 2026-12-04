@@ -500,3 +500,15 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-tlegend .k-th{height:0;border-top:2px dashed var(--red)}.ap-tlegend .k-ev{width:0;height:12px;border-left:1px dashed var(--muted)}
 .ap-tlegend .k-band{background:var(--moss-soft)}
 .ap-numbers summary{cursor:pointer}
+
+.ap-ddt .n{text-align:right;font-variant-numeric:tabular-nums}
+.ap-ddt tr.fc{color:var(--muted);font-style:italic}
+.ap-ddt tr.now{background:var(--sunk)}
+.ap-ddt th .sub{display:block;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--faint)}
+@media (max-width:480px){.ap-ddt th,.ap-ddt td{padding-left:6px;padding-right:6px;font-size:13px}.ap-ddt .ap-badge,.ap-ddt .hl{display:none}}
+.ap-events{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.ap-events li{display:grid;grid-template-columns:72px 1fr;gap:2px var(--space-3);padding-bottom:var(--space-2);border-bottom:1px solid var(--rule)}
+.ap-events .dd{font-variant-numeric:tabular-nums;font-weight:600;grid-row:span 2}
+.ap-events .when{font-size:13px;color:var(--muted)}
+.ap-events li.reached .what{color:var(--muted)}
+.ap-events li.forecast .when{color:var(--moss);font-weight:600}

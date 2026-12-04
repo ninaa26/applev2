@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import __version__, auth, catches, chart, exports, fleet, mail, services, thresholds, weather
+from . import __version__, auth, catches, chart, degree_days, exports, fleet, mail, services, thresholds, weather
 from .db import get_session, init_db, session_scope
 from .models import (
     ACTOR,
@@ -162,7 +162,16 @@ _icons = templates.env.get_template("_icons.html").module  # the icon and logo m
 templates.env.globals.update(icon=_icons.icon, mark=_icons.mark)  # type: ignore[attr-defined]  # macros are attributes mypy can't see
 templates.env.globals.update(SPECIES=SPECIES, SPECIES_LABELS=SPECIES_LABELS, PESTS=PESTS, version=__version__,
                              EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, ROLES=ROLES, LURE_TYPES=LURE_TYPES,
-                             HANG_BY=services.HANG_BY, timedelta=timedelta)
+                             HANG_BY=services.HANG_BY, timedelta=timedelta, WEATHER_NAMES=lambda src: weather_name(src))
+
+
+def weather_name(source: str) -> str:
+    """Where a trap's temperatures come from, in words."""
+    if source and source.endswith("+om"):
+        return weather_name(source[:-3]) + ", with Open-Meteo's model for the days it lacks"
+    kind, _, rest = (source or "").partition(":")
+    return {"newa": f"NEWA station {rest}", "trap": f"This trap's own sensor ({rest})",
+            "om": "Open-Meteo's model at the trap's place (no station or sensor)"}.get(kind, source)
 
 
 def orchard_headline(rows: list[dict], hubs: list[dict]) -> str:
@@ -1161,6 +1170,23 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return {"tc": c, "tc_narrow": chart.geometry(c, 360), "tc_wide": chart.geometry(c, 860),
                 "tc_period": "dates" if chosen[0] else period, "tc_periods": chart.PERIODS, "tc_modes": chart.MODES}
 
+    @app.get("/traps/{trap_id}/degree-days.csv")
+    def trap_degree_days(trap_id: str, request: Request, db: Session = Depends(get_session)):
+        """The trap's degree-day table for the season so far and the forecast days, as CSV."""
+        not_public(request)
+        trap = own_trap(db, request, trap_id)
+        today = services.local_date(utcnow())
+        t = degree_days.table(db, trap, date(today.year, 1, 1), today + timedelta(days=degree_days.AFTER))
+        if not t["rows"]:
+            raise HTTPException(404, "No degree-day model for this trap's lure.")
+        head = ["date", "high F", "low F", f"DD{t['model'].base_f:.0f} that day", "DD since Jan 1", "DD since biofix",
+                "forecast"]
+        rows = [[r.day.isoformat(), "" if r.high is None else round(r.high, 1), "" if r.low is None else round(r.low, 1),
+                 "" if r.dd is None else r.dd, "" if r.since_jan1 is None else r.since_jan1,
+                 "" if r.since_biofix is None else r.since_biofix, "yes" if r.forecast else ""] for r in t["rows"]]
+        return Response(exports.as_csv(head, rows), media_type="text/csv; charset=utf-8", headers={
+            "Content-Disposition": f'attachment; filename="apple-pi-{trap_id}-degree-days-{today.year}.csv"'})
+
     @app.get("/traps/{trap_id}/chart.svg")
     def trap_chart_svg(trap_id: str, request: Request, period: str = "30", mode: str = "daily", start: str = "",
                        end: str = "", db: Session = Depends(get_session)):
@@ -1206,6 +1232,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "starred": trap_id in services.starred(db, v.user_id),
             "counts": catches.trap_counts(db, trap), "windows": catches.WINDOWS,
             **threshold_card(db, trap), **timing_chart(db, trap, period, mode, start, end),
+            "ddt": degree_days.table(db, trap), "ahead": degree_days.ahead_behind(db, trap),
+            "coming": degree_days.coming_events(db, trap), "no_curves": degree_days.NO_CURVES,
             "on_liner": catches.liner_catch(db, trap, card.id if (card := services.open_card(db, trap_id)) else None),
             "events": events, "names": {} if v.public else who_names(db, events), "note_kinds": services.NOTE_KINDS,
             "farm_traps": [t for t in services.camera_traps(db, frozenset({trap.farm_id}) if trap.farm_id else None)

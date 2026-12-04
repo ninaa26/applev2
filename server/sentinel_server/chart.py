@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catches, phenology, thresholds
+from . import catches, daily_weather, phenology, thresholds
 from .models import Card, Event, Lure, Trap
 from .services import counted_tracks, local_date, phenology_status, utcnow, weather_days
 
@@ -65,7 +65,8 @@ class Chart:
     lines: list[tuple[float, str]] = field(default_factory=list)  # (moths, watch|act)
     biofix: date | None = None
     model: phenology.PestModel | None = None
-    rate: float | None = None  # DD a day this week, used for the projection
+    rate: float | None = None  # DD a day this week, used for the projection when there is no forecast
+    forecast: bool = False  # the projection follows Open-Meteo's forecast
 
     @property
     def last_day(self) -> date:
@@ -162,7 +163,17 @@ def build(db: Session, trap: Trap, start: date, end: date, mode: str = "daily") 
                 chart.dd[d] = round(total, 1)
             d += timedelta(days=1)
         chart.rate = phenology.recent_dd_per_day(weather, today, model.base_f)
-        if end == today and chart.rate is not None and chart.dd:
+        ahead = daily_weather.forecast(db, daily_weather.trap_place(db, trap))
+        if end == today and chart.dd and ahead:  # the forecast, where there is one
+            chart.forecast = True
+            run = total
+            for i in range(1, PROJECT_DAYS + 1):
+                d = today + timedelta(days=i)
+                if d not in ahead:
+                    break
+                run += phenology.be_degree_days(*ahead[d], model.base_f)
+                chart.dd_projected[d] = round(run, 1)
+        elif end == today and chart.rate is not None and chart.dd:  # else this week's rate carried on
             for i in range(1, PROJECT_DAYS + 1):
                 chart.dd_projected[today + timedelta(days=i)] = round(total + chart.rate * i, 1)
         if trap.lure == "CM" and fig and not rule.masked:

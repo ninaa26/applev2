@@ -42,7 +42,7 @@ def test_next_milestone_cm():
     cm = ph.MODELS["CM"]
     assert ph.next_milestone(cm, 0).dd == 50
     assert ph.next_milestone(cm, 230).dd == 250
-    assert ph.next_milestone(cm, 300) is None
+    assert ph.next_milestone(cm, 300).dd == 1260 and ph.next_milestone(cm, 1300) is None
 
 
 def test_daily_extremes_requires_enough_readings():
@@ -72,7 +72,7 @@ def test_outlook_says_what_is_due_and_when():
     assert o["state"] == "soon" and o["next"].short == "First spray" and o["dd_to_go"] == 20 and o["days_to_go"] == 2
     assert o["headline"] == "First spray in about 2 days"
     o = ph.outlook(cm, date(2026, 6, 1), 262, warm, today)
-    assert o["state"] == "now" and o["headline"] == "First spray due now" and o["next"] is None
+    assert o["state"] == "now" and o["headline"] == "First spray due now" and o["next"].dd == 1260
     assert o["detail"].startswith("First spray for overwintering generation")
     mild = {today - timedelta(days=i): (60, 46) for i in range(10)}  # ~3.6 DD50 a day
     o2 = ph.outlook(cm, date(2026, 6, 1), 60, mild, today)  # next (100) is 12 days off: "now" wins

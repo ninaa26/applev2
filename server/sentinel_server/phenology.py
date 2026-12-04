@@ -46,7 +46,10 @@ MODELS = {
         Milestone(50, "Egg laying begins: apply materials that must be present before egg laying (50–75 DD)", "Egg laying begins"),
         Milestone(100, "Early egg laying: window for materials targeting early egg laying (100–200 DD)", "Early egg laying"),
         Milestone(220, "First eggs hatch", "First eggs hatch"),
-        Milestone(250, "First spray for overwintering generation; second spray 10–14 days later", "First spray"),
+        Milestone(250, "First spray for overwintering generation (about 3% egg hatch); second spray 10–14 days later", "First spray"),
+        # Cornell NYS IPM codling moth fact sheet: "A spray for the second generation should be applied 1260
+        # DD50 after the biofix date." Read Dec 4 2026.
+        Milestone(1260, "Second generation: first spray", "Second-generation spray"),
     )),
     "OFM": PestModel("OFM", "Oriental fruit moth", 45, "biofix (first sustained catch)", (
         # UC IPM OFM phenology models (Croft et al. 1980, validated in Michigan; Rice et al. 1984),

@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import services, weather
+from .. import daily_weather, services, weather
 from ..db import session_scope
 from ..models import Capture, Card, Detection, Event, Track, Trap, utcnow
 from ..settings import get_settings
@@ -350,12 +350,29 @@ def fill_weather() -> int:
         return 0
 
 
+DAILY_WEATHER_EVERY_S = 6 * 3600  # Open-Meteo's daily history and forecast for each place with traps
+
+
+def refresh_daily_weather() -> int:
+    """Each trap place's daily highs and lows: the history once, then the last week and the forecast."""
+    try:
+        with session_scope() as db:
+            return daily_weather.refresh(db)
+    except Exception:
+        log.exception("daily weather refresh failed")
+        return 0
+
+
 def run_forever(stop_flag=None) -> None:
     pipeline = Pipeline()
     log.info("worker started (%s)", pipeline.version)
     poll = get_settings().worker_poll_s
-    weather_at = 0.0
+    weather_at = daily_at = 0.0
     while not (stop_flag and stop_flag.is_set()):
+        if not daily_at or time.monotonic() - daily_at >= DAILY_WEATHER_EVERY_S:
+            daily_at = time.monotonic()
+            if n := refresh_daily_weather():
+                log.info("daily weather: %d days stored", n)
         if time.monotonic() - weather_at >= WEATHER_EVERY_S:
             weather_at = time.monotonic()
             if n := fill_weather():

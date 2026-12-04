@@ -140,7 +140,7 @@
       <dl class="ap-kv ap-small">
         <dt>Degree days</dt><dd>Base {{ '%.0f'|format(pheno.model.base_f) }} °F, Baskerville-Emin{% if pheno.missing_days %}; {{ pheno.missing_days }} day{{ 's' if pheno.missing_days != 1 }} without weather data{% endif %}</dd>
         {% if pheno.dd_jan1 is defined %}<dt>Since Jan 1</dt><dd>{{ '%.0f'|format(pheno.dd_jan1) }} DD (second flight expected at 1000–1400)</dd>{% endif %}
-        <dt>Weather</dt><dd>{{ pheno.weather_source.replace('newa:', 'NEWA station ').replace('trap:', "this trap's own sensor, ") }}</dd>
+        <dt>Weather</dt><dd>{{ WEATHER_NAMES(pheno.weather_source) }}</dd>
       </dl>
       {% else %}<h2 class="ap-subheading" id="timing">Degree days</h2><p class="ap-body ap-muted">No degree-day model for this lure.</p>{% endif %}
     </section>
@@ -233,7 +233,7 @@
     <div><dt>Most</dt><dd>{{ (st.most|round(1)|replace('.0', '')) if st.most is not none else '?' }}</dd></div>
     {% if st.missing %}<div><dt>No photo</dt><dd>{{ st.missing }} {{ tc.unit }}{{ 's' if st.missing != 1 }}</dd></div>{% endif %}
   </dl>
-  {% if tc.dd %}<p class="ap-caption">{{ '%.0f'|format(tc.dd[tc.dd|max]) }} DD since biofix{% if tc.rate %}, about {{ '%.0f'|format(tc.rate) }} a day this week (the dotted line carries that on for {{ tc.dd_projected|length }} days){% endif %}.{% for m in tc_wide.milestones %} {{ m.text }}: {{ m.on.strftime('%b %-d') }}{{ ' (projected)' if m.projected }}.{% endfor %}</p>{% endif %}
+  {% if tc.dd %}<p class="ap-caption">{{ '%.0f'|format(tc.dd[tc.dd|max]) }} DD since biofix{% if tc.forecast %}; the dotted line follows the forecast for {{ tc.dd_projected|length }} days{% elif tc.rate %}, about {{ '%.0f'|format(tc.rate) }} a day this week (with no forecast, the dotted line carries that on for {{ tc.dd_projected|length }} days){% endif %}.{% for m in tc_wide.milestones %} {{ m.text }}: {{ m.on.strftime('%b %-d') }}{{ ' (projected)' if m.projected }}.{% endfor %}</p>{% endif %}
   {% if tc.markers %}<p class="ap-caption">{% for m in tc.markers %}{{ m.text }} {{ m.on.strftime('%b %-d') }}{{ '; ' if not loop.last else '.' }}{% endfor %}{% for b in tc.bands %} {{ b[2] }}: {{ b[0].strftime('%b %-d') }} to {{ b[1].strftime('%b %-d') }}.{% endfor %}</p>{% endif %}
   <details class="ap-numbers"><summary class="ap-ui">Every number in the chart, as a table</summary>
     <div class="ap-tablewrap"><table class="ap-table"><thead><tr><th scope="col">{{ 'Week' if tc.unit == 'week' else 'Day' }}</th><th scope="col" class="n">{{ 'Running total' if tc.mode == 'total' else '7-day average' if tc.mode == 'avg' else 'Moths' }}</th><th scope="col" class="n">Not yet confirmed</th>{% if tc.dd %}<th scope="col" class="n">DD since biofix</th>{% endif %}</tr></thead><tbody>
@@ -252,6 +252,32 @@ document.querySelectorAll('.ap-tlegend button').forEach(function (b) {
   });
 });
 </script>
+
+{% if ddt.rows %}{% set m = ddt.model %}
+<section class="ap-card ap-stack" id="degree-days" aria-labelledby="dd-h" style="gap:var(--space-4)">
+  <div class="ap-card-head" style="margin:0"><div><h2 class="ap-subheading" id="dd-h">Degree days</h2>
+    <p class="ap-caption">Base {{ '%.0f'|format(m.base_f) }} °F for {{ m.name|lower }}, Baskerville-Emin, as NEWA. {{ WEATHER_NAMES(ddt.source) }}{% if ddt.has_forecast %}; forecast days from Open-Meteo{% endif %}.</p></div></div>
+  {% if ahead %}<p class="ap-body">{% set ad = ahead.normal_days %}
+    {% if ahead.normal is not none %}<strong>{% if ad is none %}{{ 'Ahead of' if ahead.this_year > ahead.normal else 'Behind' }} normal{% elif ad > 0 %}About {{ ad }} day{{ 's' if ad != 1 }} ahead of normal{% elif ad < 0 %}About {{ -ad }} day{{ 's' if ad != -1 }} behind normal{% else %}Right on normal{% endif %}</strong>: {{ ahead.this_year }} DD{{ '%.0f'|format(ahead.base) }} since Jan 1, against {{ ahead.normal }} on average over the last {{ ahead.years }} years{% else %}{{ ahead.this_year }} DD{{ '%.0f'|format(ahead.base) }} since Jan 1{% endif %}{% if ahead.last_year is not none %}, and {{ ahead.last_year }} by this date last year{% set ld = ahead.last_year_days %}{% if ld %} ({{ ld|abs }} day{{ 's' if ld|abs != 1 }} {{ 'ahead of' if ld > 0 else 'behind' }} it){% endif %}{% endif %}.</p>
+  <p class="ap-caption">Last year and the normal are Open-Meteo's for this place, so they compare like for like with each other; base 50 °F for all three.</p>{% endif %}
+  {% if coming.events %}
+  <div><h3 class="ap-label" style="margin-bottom:var(--space-2)">Coming events, from biofix {{ coming.biofix.strftime('%b %-d') }} ({{ coming.dd_now }} DD so far)</h3>
+  <ul class="ap-events">{% for e in coming.events %}{% set m = e.milestone %}
+    <li class="{{ e.how }}"><span class="dd">{{ '%.0f'|format(m.dd) }} DD</span><span class="what">{{ m.label }}</span>
+      <span class="when">{% if e.how == 'reached' %}Reached {{ e.on.strftime('%b %-d') }}{% elif e.how == 'forecast' %}Expected {{ e.on.strftime('%a %b %-d') }}, by the forecast{% elif e.how == 'rate' %}About {{ e.on.strftime('%b %-d') }} if the forecast's rate holds{% elif e.how == 'far' %}More than a month away{% else %}Not this week: too cool to build degree days{% endif %}</span></li>{% endfor %}
+  </ul>
+  <p class="ap-caption">From {{ coming.source }}. {{ no_curves }}</p></div>
+  {% endif %}
+  <div class="ap-tablewrap"><table class="ap-table ap-ddt">
+    <thead><tr><th scope="col">Day</th><th scope="col" class="n hl">High, low</th><th scope="col" class="n">DD<span class="sub">that day</span></th><th scope="col" class="n">Total<span class="sub">from Jan 1</span></th><th scope="col" class="n">Total<span class="sub">{{ 'from biofix ' ~ ddt.biofix.strftime('%b %-d') if ddt.biofix else 'from biofix' }}</span></th></tr></thead>
+    <tbody>{% for r in ddt.rows %}
+      <tr class="{{ 'fc' if r.forecast }}{{ ' now' if r.day == ddt.today }}"><th scope="row">{{ r.day.strftime('%a %-d') }}{% if r.day == ddt.today %} <span class="ap-badge plain">Today</span>{% elif r.forecast %} <span class="ap-faint">fcst</span>{% endif %}</th>
+        <td class="n hl">{% if r.high is not none %}{{ '%.0f'|format(r.high) }}°, {{ '%.0f'|format(r.low) }}°{% else %}–{% endif %}</td>
+        <td class="n">{{ r.dd if r.dd is not none else '–' }}</td><td class="n">{{ r.since_jan1 if r.since_jan1 is not none else '–' }}</td><td class="n">{{ r.since_biofix if r.since_biofix is not none else '–' }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  <p class="ap-caption">Temperatures in °F (left out on a narrow screen; they're in the download); "fcst" marks forecast days. A dash is a day with no temperatures{% if ddt.gap %}; the running totals stop at a gap rather than show a short figure{% endif %}.{% if not public %} <a href="/traps/{{ trap.id }}/degree-days.csv">Download the season as CSV</a>{% endif %}</p>
+</section>
+{% endif %}
 
 <section class="ap-card" aria-labelledby="daily">
   <div class="ap-card-head"><div><h2 class="ap-subheading" id="daily">Everything caught, per day</h2><p class="ap-caption">Every species on this trap, last 30 days</p></div></div>
