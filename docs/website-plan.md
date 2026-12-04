@@ -94,7 +94,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | # | Stage | Copied from | Status |
 |---|---|---|---|
 | 1 | Shell and every existing page on the design system | Apple Pi design system | done |
-| 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | logging in, roles and farms kept apart done; invites and audit next |
+| 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | logging in, roles, farms kept apart, people and invites done; who did what next |
 | 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | |
 | 4 | Weekly catch history, tiles and export | Cornell network tables, Trapview, iSCOUT | |
 | 5 | Timing chart with thresholds | Semios, NEWA, CCE | |
@@ -147,7 +147,11 @@ In four pull requests:
    only the viewer's farm (another farm's trap is "not found"), the farm switcher (sidebar and Account
    page), admins see every farm or pick one, only we upload camera firmware, the public sees only farms
    marked public (the first farm is, as the whole dashboard was), and the two-farm test for every route.
-3. **People and invites**: the People page, invites and password resets by email.
+3. **People and invites** (done): the People page (invite, change role, take off the farm, a reset link
+   for someone on that farm alone, never leaving a farm without an owner), invite links that make an
+   account or add the farm to an existing one, Forgot password by email (the same answer whether or not
+   the email has an account, at most 10 a 10 minutes), and links shown on screen while no mail server is
+   set up.
 4. **Who did what, and sharing**: the person on every change, and the per-farm view-only link in place
    of the Funnel copy.
 

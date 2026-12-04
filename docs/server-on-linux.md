@@ -58,6 +58,14 @@ picks the farm in the sidebar or on their Account page. The first farm made take
 the server and stays visible on the public Funnel address, as the dashboard was; a later farm is private.
 Traps added on the dashboard go on the farm being looked at (`add-trap --farm` from the command line).
 
+After the first owner, people join by invite: an owner opens **People**, types their email and a role,
+and the server emails them a link (good for a week, once) to make their account. Forgotten passwords use
+**Forgot your password?** on the login page. Both need email: set `SENTINEL_SMTP_HOST` and the other
+`SENTINEL_SMTP_*` settings in `.env` (see `.env.example`). Without them nothing is sent, and the People
+page shows the invite link, or a **Reset link** for someone on that farm alone, for the owner to pass on.
+Invite and reset links only open where the server is reachable (the tailnet today; the public address
+once stage 17 of `docs/website-plan.md` gives the site its own).
+
 Roles: **owner** does everything, **scout** reviews insects, records liners and asks for photos, and
 **consultant** only looks. A forgotten password is reset with `sentinel-server set-password <email>`,
 which also logs that person out everywhere. Passwords are kept as Argon2id hashes, and 10 wrong ones in

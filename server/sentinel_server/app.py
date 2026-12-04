@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import __version__, auth, fleet, services, weather
+from . import __version__, auth, fleet, mail, services, weather
 from .db import get_session, init_db, session_scope
 from .models import (
     PESTS,
@@ -40,6 +40,7 @@ from .models import (
     Event,
     Firmware,
     LoginSession,
+    Membership,
     Review,
     Track,
     Trap,
@@ -211,6 +212,9 @@ def create_app(start_worker: bool = False) -> FastAPI:
     # sticker), /healthz says nothing worth hiding, and the login page needs its stylesheet.
     no_login = {"/api/v1/captures", "/healthz", "/login"}
     no_login_prefixes = ("/api/v1/hub/", "/static/")
+    # Pages for someone who can't log in yet (an invite, a forgotten password): open, and still know who is
+    # logged in when someone is.
+    login_optional = ("/invite/", "/forgot", "/reset/")
     # Wrong passwords per address (the old shared password) and per address and account (logging in).
     throttle = auth.Throttle()
 
@@ -261,12 +265,15 @@ def create_app(start_worker: bool = False) -> FastAPI:
                     return refused
             else:
                 s = auth.session_for(db, request.cookies.get(auth.COOKIE, ""))
-                if s is None:
+                if s is None and path.startswith(login_optional):
+                    request.state.viewer = auth.ANON
+                elif s is None:
                     if request.method in ("GET", "HEAD") and not path.startswith("/api/"):
                         nxt = path + (f"?{request.url.query}" if request.url.query else "")
                         return RedirectResponse(f"/login?next={quote(nxt)}", status_code=303)
                     return Response("Log in first.", status_code=401)
-                request.state.viewer = auth.viewer_for(db, s)
+                else:
+                    request.state.viewer = auth.viewer_for(db, s)
             if path.startswith("/media/"):  # photos are files under media/<trap id>/: only that trap's farm
                 trap = db.get(Trap, path.split("/")[2])
                 if trap is None or not request.state.viewer.sees(trap.farm_id):
@@ -317,11 +324,169 @@ def create_app(start_worker: bool = False) -> FastAPI:
         if user is None:
             throttle.fail(*keys)
             return again("That email and password don't match an account.", 401)
+        return log_in(request, db, user, safe_next(next))
+
+    def log_in(request: Request, db: Session, user: User, to: str) -> Response:
+        """Start a session for this browser and send it on."""
+        who = request.client.host if request.client else ""
         token = auth.start_session(db, user, who, request.headers.get("user-agent", ""))
-        response = RedirectResponse(safe_next(next), status_code=303)
+        response = RedirectResponse(to, status_code=303)
         response.set_cookie(auth.COOKIE, token, max_age=int(auth.SESSION_IDLE.total_seconds()), httponly=True,
                             samesite="lax", secure=is_https(request))
         return response
+
+    def site_url(request: Request) -> str:
+        return get_settings().public_url or str(request.base_url).rstrip("/")
+
+    # ---------------------------------------------------------------- people on a farm, invites, resets
+
+    sends = auth.Throttle()  # reset emails asked for, per address and per account: no flooding an inbox
+
+    def people_page(request: Request, db: Session, note: dict | None = None, error: str = "", status_code: int = 200):
+        v = viewer(request)
+        assert v.farm_id is not None  # need("people") means an owner on a farm, or an admin who picked one
+        rows = auth.members(db, v.farm_id)
+        on_other = {u.id for u, _ in rows if db.scalar(select(func.count(Membership.id)).where(
+            Membership.user_id == u.id, Membership.farm_id != v.farm_id))}
+        return templates.TemplateResponse(request, "people.html", {
+            "rows": rows, "invites": auth.open_invites(db, v.farm_id), "mail": mail.configured(), "note": note,
+            "error": error, "on_other": on_other,
+        }, status_code=status_code)
+
+    def need_farm(v: auth.Viewer) -> int:
+        if v.farm_id is None:
+            raise HTTPException(409, "Pick a farm first (in the sidebar or on your Account page).")
+        return v.farm_id
+
+    @app.get("/people", response_class=HTMLResponse)
+    def people(request: Request, db: Session = Depends(get_session), v: auth.Viewer = need("people")):
+        need_farm(v)
+        return people_page(request, db)
+
+    @app.post("/people/invite", response_class=HTMLResponse)
+    def invite_person(request: Request, email: str = Form(default=""), role: str = Form(default="scout"),
+                      db: Session = Depends(get_session), v: auth.Viewer = need("people")):
+        farm_id = need_farm(v)
+        try:
+            token = auth.invite(db, farm_id, email, role, by=v.user_id)
+        except ValueError as e:
+            return people_page(request, db, error=str(e), status_code=422)
+        link = f"{site_url(request)}/invite/{token}"
+        sent = mail.send(auth.normal_email(email), f"{v.name} asked you to join {v.farm} on Apple Pi",
+                         f"{v.name} asked you to join {v.farm} on Apple Pi, the orchard trap cameras, as a {role}.\n\n"
+                         f"Open this link to make your account (or join with the one you have):\n{link}\n\n"
+                         f"It works once, for {auth.INVITE_DAYS} days. If you weren't expecting it, ignore it.\n")
+        return people_page(request, db, note={"kind": "invite", "email": auth.normal_email(email), "link": link,
+                                              "sent": sent})
+
+    @app.post("/people/invites/{invite_id}/cancel")
+    def cancel_invite(invite_id: int, db: Session = Depends(get_session), v: auth.Viewer = need("people")):
+        try:
+            auth.cancel_invite(db, need_farm(v), invite_id)
+        except ValueError as e:
+            raise HTTPException(404, str(e)) from e
+        return RedirectResponse("/people", status_code=303)
+
+    @app.post("/people/{user_id}/{action}", response_class=HTMLResponse)
+    def person_action(user_id: int, action: str, request: Request, role: str = Form(default=""),
+                      db: Session = Depends(get_session), v: auth.Viewer = need("people")):
+        farm_id = need_farm(v)
+        person = db.get(User, user_id)
+        if person is None or not db.scalar(select(Membership.id).where(Membership.user_id == user_id,
+                                                                         Membership.farm_id == farm_id)):
+            raise HTTPException(404, "They aren't on this farm.")
+        try:
+            if action == "role":
+                auth.set_role(db, farm_id, user_id, role)
+            elif action == "remove":
+                auth.remove_member(db, farm_id, user_id)
+            elif action == "reset-link":
+                # Only for someone on this farm alone: a reset link takes over the account, and with it any
+                # other farm they are on, which this owner has no say over. An admin may for anyone.
+                if v.role != "admin" and db.scalar(select(Membership.id).where(
+                        Membership.user_id == user_id, Membership.farm_id != farm_id)):
+                    raise ValueError(f"{person.email} is on another farm too: they can use Forgot password.")
+                token = auth.start_reset(db, person, auth.RESET_HANDED)
+                return people_page(request, db, note={"kind": "reset", "email": person.email, "sent": False,
+                                                      "link": f"{site_url(request)}/reset/{token}"})
+            else:
+                raise HTTPException(404, "unknown action")
+        except ValueError as e:
+            return people_page(request, db, error=str(e), status_code=422)
+        return RedirectResponse("/people", status_code=303)
+
+    def bare(request: Request, name: str, ctx: dict, status_code: int = 200):
+        return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+
+    @app.get("/invite/{token}", response_class=HTMLResponse)
+    def invite_page(token: str, request: Request, db: Session = Depends(get_session)):
+        inv = auth.invite_for(db, token)
+        if inv is None:
+            return bare(request, "invite.html", {"inv": None}, 404)
+        return bare(request, "invite.html", {"inv": inv, "token": token, "has_account": auth.user_by_email(db, inv.email),
+                                             "min_password": auth.MIN_PASSWORD, "error": ""})
+
+    @app.post("/invite/{token}", response_class=HTMLResponse)
+    def accept_invite(token: str, request: Request, name: str = Form(default=""), password: str = Form(default=""),
+                      db: Session = Depends(get_session)):
+        inv = auth.invite_for(db, token)
+        if inv is None:
+            return bare(request, "invite.html", {"inv": None}, 404)
+        v = viewer(request)
+        existing = auth.user_by_email(db, inv.email)
+        if existing is not None:  # join with the account they have: only while logged in as it
+            if v.user_id != existing.id:
+                raise HTTPException(403, "Log in as the invited account first.")
+            auth.accept_invite(db, inv, existing)
+            db.get_one(LoginSession, v.session_id).farm_id = inv.farm_id
+            return RedirectResponse("/", status_code=303)
+        try:
+            user = auth.add_user(db, inv.email, password, name=name, role=None)
+        except ValueError as e:
+            return bare(request, "invite.html", {"inv": inv, "token": token, "has_account": None, "name": name,
+                                                 "min_password": auth.MIN_PASSWORD, "error": str(e)}, 422)
+        auth.accept_invite(db, inv, user)
+        return log_in(request, db, user, "/")
+
+    @app.get("/forgot", response_class=HTMLResponse)
+    def forgot_page(request: Request):
+        return bare(request, "forgot.html", {"mail": mail.configured(), "sent_to": None})
+
+    @app.post("/forgot", response_class=HTMLResponse)
+    def forgot(request: Request, email: str = Form(default=""), db: Session = Depends(get_session)):
+        """Always the same answer, so it doesn't tell anyone which emails have an account."""
+        who = request.client.host if request.client else ""
+        keys = (f"ip:{who}", f"email:{auth.normal_email(email)}")
+        user = auth.user_by_email(db, email)
+        if not sends.wait(*keys) and user is not None and user.disabled_at is None and mail.configured():
+            sends.fail(*keys)
+            token = auth.start_reset(db, user)
+            mail.send(user.email, "Set a new password for Apple Pi",
+                      f"Someone (we hope you) asked to set a new password for {user.email} on Apple Pi.\n\n"
+                      f"Open this link to choose one. It works once, for an hour:\n{site_url(request)}/reset/{token}\n\n"
+                      "If it wasn't you, ignore this email: your password stays as it is.\n")
+        return bare(request, "forgot.html", {"mail": mail.configured(), "sent_to": auth.normal_email(email)[:254]})
+
+    @app.get("/reset/{token}", response_class=HTMLResponse)
+    def reset_page(token: str, request: Request, db: Session = Depends(get_session)):
+        r = auth.reset_for(db, token)
+        return bare(request, "reset.html", {"ok": r is not None, "token": token, "min_password": auth.MIN_PASSWORD,
+                                            "email": db.get_one(User, r.user_id).email if r else "", "error": ""},
+                    200 if r else 404)
+
+    @app.post("/reset/{token}", response_class=HTMLResponse)
+    def reset_password(token: str, request: Request, password: str = Form(default=""), db: Session = Depends(get_session)):
+        r = auth.reset_for(db, token)
+        if r is None:
+            return bare(request, "reset.html", {"ok": False}, 404)
+        user = db.get_one(User, r.user_id)
+        try:
+            auth.set_password(db, user.email, password)  # logs out every browser
+        except ValueError as e:
+            return bare(request, "reset.html", {"ok": True, "token": token, "email": user.email, "error": str(e),
+                                                "min_password": auth.MIN_PASSWORD}, 422)
+        r.used_at = utcnow()
+        return log_in(request, db, user, "/")
 
     def account_page(request: Request, db: Session, done: str = "", error: str = "", status_code: int = 200):
         return templates.TemplateResponse(request, "account.html", {

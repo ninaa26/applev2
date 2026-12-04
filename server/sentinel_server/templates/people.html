@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% set nav = 'people' %}
+{% block title %}People · Apple Pi{% endblock %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <h1 class="ap-title">{{ rows|length }} {{ 'person' if rows|length == 1 else 'people' }} on {{ viewer.farm }}.</h1>
+    <p class="ap-lead">Owners do everything and add people. Scouts review insects, record liners and ask for photos. Consultants see everything and change nothing.</p>
+  </div>
+</header>
+{% if error %}<div class="ap-callout crit" role="alert">{{ icon('info') }}<p>{{ error }}</p></div>{% endif %}
+{% if note %}
+<div class="ap-callout {{ 'ok' if note.sent else 'warn' }}" role="status">{{ icon('mail') }}
+  <div class="ap-stack" style="gap:var(--space-2)">
+    {% if note.kind == 'invite' and note.sent %}<p>Invite emailed to {{ note.email }}. The link works once, for a week.</p>
+    {% elif note.kind == 'invite' %}<p>Email isn't set up on this server, so nothing was sent. Send {{ note.email }} this link yourself; it works once, for a week:</p>
+    {% else %}<p>A link for {{ note.email }} to set a new password. Pass it on yourself; it works once, for a day:</p>{% endif %}
+    {% if not note.sent %}<input class="ap-code ap-link" value="{{ note.link }}" readonly onclick="this.select()" aria-label="Link to pass on">{% endif %}
+  </div>
+</div>
+{% endif %}
+<div class="ap-grid">
+  <section class="span-8 ap-card ap-stack">
+    <h2 class="ap-subheading">On this farm</h2>
+    <div class="ap-tablewrap"><table class="ap-table stack">
+      <thead><tr><th>Who</th><th>Role</th><th>Last logged in</th><th></th></tr></thead>
+      <tbody>
+      {% for u, m in rows %}
+      <tr>
+        <td data-label="Who" class="wide"><span class="ap-ui">{{ u.name or u.email }}</span>{% if u.id == viewer.user_id %} <span class="ap-badge">You</span>{% endif %}<br><span class="ap-caption">{{ u.email }}</span></td>
+        <td data-label="Role" class="wide">
+          <form class="ap-inline" method="post" action="/people/{{ u.id }}/role">{{ csrf_field }}
+            <select name="role" aria-label="Role for {{ u.name or u.email }}" onchange="this.form.submit()">{% for r in ROLES %}<option value="{{ r }}"{{ ' selected' if r == m.role }}>{{ r|capitalize }}</option>{% endfor %}</select>
+            <noscript><button class="ap-btn sm" type="submit">Save</button></noscript>
+          </form>
+        </td>
+        <td data-label="Last logged in" class="wide">{{ u.last_login_at|local('%b %-d at %-I:%M %p') if u.last_login_at else 'Not yet' }}</td>
+        <td class="wide acts">
+          {% if u.id not in on_other or viewer.role == 'admin' %}<form method="post" action="/people/{{ u.id }}/reset-link">{{ csrf_field }}<button class="ap-btn sm" type="submit" title="A link for them to set a new password, for you to pass on">Reset link</button></form>{% endif %}
+          {% if u.id != viewer.user_id %}<form method="post" action="/people/{{ u.id }}/remove" onsubmit="return confirm('Take {{ u.name or u.email }} off {{ viewer.farm }}? They keep their account but stop seeing this farm.')">{{ csrf_field }}<button class="ap-btn sm danger" type="submit">Take off farm</button></form>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  <section class="span-4 ap-card ap-stack">
+    <h2 class="ap-subheading">Invite someone</h2>
+    <form class="ap-stack" method="post" action="/people/invite">{{ csrf_field }}
+      <label class="ap-field"><span>Their email</span><input type="email" name="email" required maxlength="254" autocomplete="off"></label>
+      <label class="ap-field"><span>Role</span><select name="role">{% for r, d in ROLES.items() %}<option value="{{ r }}"{{ ' selected' if r == 'scout' }}>{{ r|capitalize }}: {{ d }}</option>{% endfor %}</select></label>
+      <div><button class="ap-btn primary" type="submit">{{ icon('mail') }}Send invite</button></div>
+    </form>
+    {% if not mail %}<p class="ap-caption">Email isn't set up on this server: you'll get a link to send them yourself.</p>{% endif %}
+    {% if invites %}
+    <h3 class="ap-subheading">Waiting to join</h3>
+    <ul class="ap-list ap-farms">
+      {% for i in invites %}<li><p class="ap-body">{{ i.email }}<br><span class="ap-caption">{{ i.role|capitalize }}, until {{ i.expires_at|local('%b %-d') }}</span></p>
+        <form method="post" action="/people/invites/{{ i.id }}/cancel">{{ csrf_field }}<button class="ap-btn sm" type="submit">Cancel</button></form></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

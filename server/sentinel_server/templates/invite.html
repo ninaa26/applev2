@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}Join a farm · Apple Pi{% endblock %}
+{% block bare %}
+<div class="ap-login ap-stack">
+  <a class="ap-brand" href="/">{{ mark(36) }}<span>Apple Pi</span></a>
+  <section class="ap-card ap-stack">
+  {% if not inv %}
+    <h1 class="ap-heading">This invite doesn't work any more</h1>
+    <p class="ap-body">It was used already, cancelled, or more than a week old. Ask the farm's owner to send a new one.</p>
+    <a class="ap-btn" href="/login">Log in</a>
+  {% else %}
+    <h1 class="ap-heading">Join {{ inv.farm.name }}</h1>
+    <p class="ap-body">As a {{ inv.role }}: {{ ROLES[inv.role]|lower }}</p>
+    {% if error %}<div class="ap-callout crit" role="alert">{{ icon('info') }}<p>{{ error }}</p></div>{% endif %}
+    {% if has_account and viewer.user_id == has_account.id %}
+    <form method="post" action="/invite/{{ token }}">{{ csrf_field }}<button class="ap-btn primary" type="submit">Join {{ inv.farm.name }}</button></form>
+    {% elif has_account %}
+    <p class="ap-body">{{ inv.email }} already has an account{% if viewer.user_id %}, and you're logged in as someone else. Log out, then open this link again{% else %}. Log in with it to join{% endif %}.</p>
+    {% if not viewer.user_id %}<a class="ap-btn primary" href="/login?next=/invite/{{ token }}">Log in</a>{% endif %}
+    {% else %}
+    <form class="ap-stack" method="post" action="/invite/{{ token }}">{{ csrf_field }}
+      <input type="text" name="username" value="{{ inv.email }}" autocomplete="username" hidden>
+      <label class="ap-field"><span>Email</span><input value="{{ inv.email }}" disabled></label>
+      <label class="ap-field"><span>Your name</span><input name="name" value="{{ name or '' }}" maxlength="80" autocomplete="name" required autofocus></label>
+      <label class="ap-field"><span>Choose a password</span><input type="password" name="password" autocomplete="new-password" required minlength="{{ min_password }}" maxlength="200"><small>At least {{ min_password }} characters. A few words in a row is easy to remember and hard to guess.</small></label>
+      <button class="ap-btn primary" type="submit">Make my account and join</button>
+    </form>
+    {% endif %}
+  {% endif %}
+  </section>
+</div>
+{% endblock %}
