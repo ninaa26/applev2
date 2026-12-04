@@ -16,7 +16,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .models import ROLES, Farm, Invite, LoginSession, Membership, PasswordReset, Trap, User, utcnow
+from .models import ROLES, Event, Farm, Invite, LoginSession, Membership, PasswordReset, Trap, User, utcnow
 
 COOKIE = "ap_session"
 SESSION_IDLE = timedelta(days=30)  # a browser not used for this long is logged out
@@ -101,6 +101,7 @@ def new_farm(db: Session, name: str) -> Farm:
     db.flush()
     if first:
         db.execute(update(Trap).where(Trap.farm_id.is_(None)).values(farm_id=farm.id))
+        db.execute(update(Event).where(Event.farm_id.is_(None), Event.trap_id.is_not(None)).values(farm_id=farm.id))
     return farm
 
 
@@ -279,6 +280,7 @@ def invite(db: Session, farm_id: int, email: str, role: str, by: int | None = No
     token, token_hash = _new_token()
     db.add(Invite(token_hash=token_hash, farm_id=farm_id, email=email, role=role, invited_by=by,
                   expires_at=utcnow() + timedelta(days=INVITE_DAYS)))
+    db.add(Event(kind="person_invited", farm_id=farm_id, payload={"note": f"{email}, {role}"}))
     db.flush()
     return token
 
@@ -301,6 +303,7 @@ def accept_invite(db: Session, inv: Invite, user: User) -> None:
     if not db.scalar(select(Membership.id).where(Membership.user_id == user.id, Membership.farm_id == inv.farm_id)):
         db.add(Membership(user_id=user.id, farm_id=inv.farm_id, role=inv.role))
     inv.accepted_at = utcnow()
+    db.add(Event(kind="person_joined", farm_id=inv.farm_id, user_id=user.id, payload={"note": f"{user.email}, {inv.role}"}))
     db.flush()
 
 
@@ -309,6 +312,7 @@ def cancel_invite(db: Session, farm_id: int, invite_id: int) -> None:
     if inv is None or inv.farm_id != farm_id:
         raise ValueError("No such invite.")
     inv.expires_at = utcnow()
+    db.add(Event(kind="invite_cancelled", farm_id=farm_id, payload={"note": inv.email}))
 
 
 def start_reset(db: Session, user: User, good_for: timedelta = RESET_SENT) -> str:
@@ -338,6 +342,18 @@ def members(db: Session, farm_id: int) -> list[tuple[User, Membership]]:
     return [(u, m) for u, m in rows]
 
 
+def _email(db: Session, user_id: int) -> str:
+    return db.get_one(User, user_id).email
+
+
+def set_public(db: Session, farm_id: int, public: bool) -> None:
+    """Show the farm, view-only, to visitors from the internet (the Funnel address), or stop."""
+    farm = db.get_one(Farm, farm_id)
+    if farm.public != public:
+        farm.public = public
+        db.add(Event(kind="shared" if public else "unshared", farm_id=farm_id, payload={"note": ""}))
+
+
 def _owners_left(db: Session, farm_id: int, without: int) -> int:
     return len([m for _, m in members(db, farm_id) if m.role == "owner" and m.user_id != without])
 
@@ -350,6 +366,8 @@ def set_role(db: Session, farm_id: int, user_id: int, role: str) -> None:
         raise ValueError("They aren't on this farm.")
     if m.role == "owner" and role != "owner" and not _owners_left(db, farm_id, user_id):
         raise ValueError("A farm needs an owner: make someone else owner first.")
+    if m.role != role:
+        db.add(Event(kind="role_changed", farm_id=farm_id, payload={"note": f"{_email(db, user_id)}: {m.role} to {role}"}))
     m.role = role
 
 
@@ -359,6 +377,7 @@ def remove_member(db: Session, farm_id: int, user_id: int) -> None:
         raise ValueError("They aren't on this farm.")
     if m.role == "owner" and not _owners_left(db, farm_id, user_id):
         raise ValueError("A farm needs an owner: make someone else owner first.")
+    db.add(Event(kind="person_removed", farm_id=farm_id, payload={"note": _email(db, user_id)}))
     db.delete(m)
     for s in db.scalars(select(LoginSession).where(LoginSession.user_id == user_id, LoginSession.farm_id == farm_id)):
         s.farm_id = None  # their browser falls back to another farm of theirs, if any

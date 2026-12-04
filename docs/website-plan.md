@@ -94,7 +94,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | # | Stage | Copied from | Status |
 |---|---|---|---|
 | 1 | Shell and every existing page on the design system | Apple Pi design system | done |
-| 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | logging in, roles, farms kept apart, people and invites done; who did what next |
+| 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | done |
 | 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | |
 | 4 | Weekly catch history, tiles and export | Cornell network tables, Trapview, iSCOUT | |
 | 5 | Timing chart with thresholds | Semios, NEWA, CCE | |
@@ -152,8 +152,9 @@ In four pull requests:
    account or add the farm to an existing one, Forgot password by email (the same answer whether or not
    the email has an account, at most 10 a 10 minutes), and links shown on screen while no mail server is
    set up.
-4. **Who did what, and sharing**: the person on every change, and the per-farm view-only link in place
-   of the Funnel copy.
+4. **Who did what, and sharing** (done): every change records the person and the farm, the History
+   page (filter by person or "Apple Pi" for what the server did), and an owner's switch on People
+   that shows or hides the farm on the public address. The public never sees names or people events.
 
 ### 3. Blocks, and lure and liner on every trap
 

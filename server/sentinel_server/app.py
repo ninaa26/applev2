@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from . import __version__, auth, fleet, mail, services, weather
 from .db import get_session, init_db, session_scope
 from .models import (
+    ACTOR,
     PESTS,
     ROLES,
     SPECIES,
@@ -38,6 +39,7 @@ from .models import (
     Card,
     Detection,
     Event,
+    Farm,
     Firmware,
     LoginSession,
     Membership,
@@ -104,6 +106,7 @@ async def check_form(request: Request) -> None:
     """Every form a logged-in browser sends carries its session's secret, so a page on another site can't
     send one in its name (on top of same_site_forms and the cookie's SameSite)."""
     v = viewer(request)
+    ACTOR.set(v.user_id)  # events and reviews this request makes record who made them
     if request.method == "POST" and v.csrf and request.url.path != "/logout":
         form = await request.form()  # FastAPI keeps the parsed form for the route's own fields
         if not secrets.compare_digest(str(form.get("csrf", "")), v.csrf):
@@ -141,6 +144,11 @@ EVENT_LABELS = {
     "card_full": "Liner is getting full", "card_old": "Liner is old", "glare": "Glare on the liner",
     "trap_added": "Trap added", "trap_changed": "Trap changed", "trap_removed": "Trap taken out", "trap_restored": "Trap put back",
     "firmware_asked": "Camera update sent", "firmware_updated": "Camera updated",
+    "biofix_set": "Biofix set", "location_set": "Location set", "photo_asked": "Photo asked for",
+    "key_replaced": "New key made", "person_invited": "Invited", "person_joined": "Joined the farm",
+    "invite_cancelled": "Invite cancelled", "role_changed": "Role changed", "person_removed": "Taken off the farm",
+    "reset_link_made": "Password reset link made", "shared": "Shown on the public address",
+    "unshared": "No longer on the public address",
 }
 # The stylesheet's URL carries a hash of its contents, so a deploy never leaves a browser on a cached old copy.
 CSS_V = hashlib.sha256((HERE / "static" / "app.css").read_bytes()).hexdigest()[:12]
@@ -280,6 +288,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
                     return Response("No such photo.", status_code=404)
         return await call_next(request)
 
+    def who_names(db: Session, rows) -> dict[int, str]:
+        """The names of the people who made these events or reviews."""
+        ids = {r.user_id for r in rows if r.user_id is not None}
+        return {u.id: u.name or u.email for u in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+
     def own_trap(db: Session, request: Request, trap_id: str, what: str = "no such trap") -> Trap:
         """The trap, if it is on one of the viewer's farms. Another farm's trap is "not found", as if it
         weren't there, so its id says nothing either."""
@@ -349,7 +362,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
         on_other = {u.id for u, _ in rows if db.scalar(select(func.count(Membership.id)).where(
             Membership.user_id == u.id, Membership.farm_id != v.farm_id))}
         return templates.TemplateResponse(request, "people.html", {
-            "rows": rows, "invites": auth.open_invites(db, v.farm_id), "mail": mail.configured(), "note": note,
+            "farm": db.get_one(Farm, v.farm_id), "rows": rows, "invites": auth.open_invites(db, v.farm_id), "mail": mail.configured(), "note": note,
             "error": error, "on_other": on_other,
         }, status_code=status_code)
 
@@ -379,6 +392,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return people_page(request, db, note={"kind": "invite", "email": auth.normal_email(email), "link": link,
                                               "sent": sent})
 
+    @app.post("/people/share")
+    def share_farm(on: str = Form(default=""), db: Session = Depends(get_session), v: auth.Viewer = need("people")):
+        auth.set_public(db, need_farm(v), on == "1")
+        return RedirectResponse("/people#sharing", status_code=303)
+
     @app.post("/people/invites/{invite_id}/cancel")
     def cancel_invite(invite_id: int, db: Session = Depends(get_session), v: auth.Viewer = need("people")):
         try:
@@ -407,6 +425,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
                         Membership.user_id == user_id, Membership.farm_id != farm_id)):
                     raise ValueError(f"{person.email} is on another farm too: they can use Forgot password.")
                 token = auth.start_reset(db, person, auth.RESET_HANDED)
+                db.add(Event(kind="reset_link_made", farm_id=farm_id, payload={"note": person.email}))
                 return people_page(request, db, note={"kind": "reset", "email": person.email, "sent": False,
                                                       "link": f"{site_url(request)}/reset/{token}"})
             else:
@@ -698,6 +717,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
         trap = own_trap(db, request, trap_id)
         if not date.strip():
             trap.biofix_date = None
+            db.add(Event(trap_id=trap.id, kind="biofix_set", payload={"note": "back to the date from the catches"}))
         else:
             try:
                 when = datetime.strptime(date.strip(), "%Y-%m-%d").date()
@@ -706,6 +726,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
             if when > services.local_date(services.utcnow()):
                 raise HTTPException(422, "the biofix can't be in the future")
             trap.biofix_date = when
+            db.add(Event(trap_id=trap.id, kind="biofix_set", payload={"note": when.strftime("%b %-d, %Y")}))
         return RedirectResponse(f"/traps/{trap_id}", status_code=303)
 
     @app.post("/traps/{trap_id}/location")
@@ -720,6 +741,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
         if where != (trap.lat, trap.lon):
             trap.lat, trap.lon = where
             weather.forget(db, trap)
+            db.add(Event(trap_id=trap.id, kind="location_set",
+                         payload={"note": f"{where[0]:.4f}, {where[1]:.4f}" if where[0] is not None else "cleared"}))
         return RedirectResponse(f"/traps/{trap_id}", status_code=303)
 
     @app.post("/traps/{trap_id}/request-photo")
@@ -728,6 +751,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
         trap = own_trap(db, request, trap_id)
         try:
             services.request_photo(trap)
+            db.add(Event(trap_id=trap.id, kind="photo_asked", payload={"note": ""}))
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         return RedirectResponse(f"/traps/{trap_id}", status_code=303)
@@ -785,14 +809,14 @@ def create_app(start_worker: bool = False) -> FastAPI:
                 "liner_days": (now - card.installed_at).total_seconds() / 86400 if card else 0,
                 "pheno": services.phenology_status(db, t),
             })
-        events_q = select(Event)
-        if v.farms is not None:  # events about one of the viewer's traps (none about the whole server)
-            events_q = events_q.join(Trap, Event.trap_id == Trap.id).where(Trap.farm_id.in_(v.farms))
+        events_q = services.on_farms(select(Event), v.farms, Event.farm_id)
+        if v.public:  # the internet sees what happened to the traps, not who did it or who was invited
+            events_q = events_q.where(Event.trap_id.is_not(None))
         events = list(db.scalars(events_q.order_by(Event.at.desc()).limit(12)))
         hubs = [{"trap": h, "health": services.hub_health(h),
                  "cameras": sum(t.hub_id == h.id for t in traps)} for h in services.hubs(db, v.farms)]
         return templates.TemplateResponse(request, "overview.html", {
-            "rows": rows, "hubs": hubs, "events": events, "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
+            "rows": rows, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
             "today": services.local_date(now), "liner_max_days": get_settings().liner_max_days,
         })
 
@@ -910,6 +934,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
             key = services.new_api_key()
             trap.api_key_hash = services.hash_key(key)
             fleet.hub_key_used(db, trap)  # a hub's pairing claim would still hand out the old key
+            db.add(Event(trap_id=trap.id, kind="key_replaced", payload={"note": "the old one stops working"}))
             return manage_page(request, db, new_key={"trap": trap, "key": key, "why": "new key"})
         else:
             raise HTTPException(404, "unknown action")
@@ -927,6 +952,36 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "cap": cap, "tracks": tracks, "trap": trap, "located": weather.location(db, trap) is not None,
             "wx_pending": cap.captured_at >= utcnow() - weather.LOOK_BACK,
             "hub": db.get(Trap, trap.hub_id) if trap.hub_id else None,
+        })
+
+    @app.get("/history", response_class=HTMLResponse)
+    def history(request: Request, who: str = "", db: Session = Depends(get_session)):
+        """Every change on the farm, newest first, with who made it: what the dashboard and the server did
+        (events) and every insect a person labelled (reviews). `who`: a person's id, or "server"."""
+        v = viewer(request)
+        if v.public:
+            raise HTTPException(403, "This public page is view-only.")
+        limit = 300
+        ev_q = services.on_farms(select(Event), v.farms, Event.farm_id)
+        rv_q = services.on_farms(
+            select(Review, Card.trap_id).join(Track, Review.track_id == Track.id).join(Card, Track.card_id == Card.id)
+            .join(Trap, Card.trap_id == Trap.id), v.farms)
+        if who == "server":
+            ev_q, rv_q = ev_q.where(Event.user_id.is_(None)), rv_q.where(Review.user_id.is_(None))
+        elif who.isdigit():
+            ev_q, rv_q = ev_q.where(Event.user_id == int(who)), rv_q.where(Review.user_id == int(who))
+        events = list(db.scalars(ev_q.order_by(Event.at.desc()).limit(limit)))
+        reviews = [(r, trap_id) for r, trap_id in db.execute(rv_q.order_by(Review.created_at.desc()).limit(limit))]
+        rows = [{"at": e.at, "user_id": e.user_id, "what": EVENT_LABELS.get(e.kind, e.kind.replace("_", " ").capitalize()),
+                 "trap_id": e.trap_id, "note": (e.payload or {}).get("note") or ""} for e in events]
+        rows += [{"at": r.created_at, "user_id": r.user_id, "trap_id": trap_id, "track_id": r.track_id,
+                  "what": "Marked not an insect" if r.label == "reject" else f"Labelled {SPECIES_LABELS.get(r.label, r.label).lower()}",
+                  "note": "" if r.user_id else r.reviewer} for r, trap_id in reviews]
+        rows.sort(key=lambda r: r["at"], reverse=True)
+        people = [(u.id, u.name or u.email) for u, _ in auth.members(db, v.farm_id)] if v.farm_id else []
+        return templates.TemplateResponse(request, "history.html", {
+            "rows": rows[:limit], "names": who_names(db, events + [r for r, _ in reviews]), "who": who,
+            "people": people, "limit": limit,
         })
 
     @app.get("/review", response_class=HTMLResponse)

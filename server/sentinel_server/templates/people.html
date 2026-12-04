@@ -60,5 +60,15 @@
     </ul>
     {% endif %}
   </section>
+  <section class="span-12 ap-card ap-stack" id="sharing">
+    <h2 class="ap-subheading">Public view</h2>
+    {% if farm.public %}
+    <p class="ap-body">{{ farm.name }} is shown, view-only, on the public address: anyone with the link sees its traps, counts and photos, but not who is on the farm or who changed what.</p>
+    <form method="post" action="/people/share">{{ csrf_field }}<input type="hidden" name="on" value="0"><button class="ap-btn" type="submit">Stop showing it</button></form>
+    {% else %}
+    <p class="ap-body">Only people on {{ farm.name }} see it. Turn this on to show its traps, counts and photos, view-only, to anyone with the public address (for a buyer, an extension agent or a class).</p>
+    <form method="post" action="/people/share">{{ csrf_field }}<input type="hidden" name="on" value="1"><button class="ap-btn" type="submit">Show it on the public address</button></form>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

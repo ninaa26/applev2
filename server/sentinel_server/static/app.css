@@ -96,6 +96,8 @@
 .ap-nav a:hover{background:var(--sunk);color:var(--ink)}
 .ap-nav a[aria-current="page"]{background:var(--sunk);color:var(--ink)}
 .ap-nav a[aria-current="page"] svg{color:var(--moss)}
+.ap-nav .ap-short{display:none}
+@media (max-width:480px){.ap-nav .ap-short{display:inline}}
 .ap-nav .count{margin-left:auto;font:600 12px/1 var(--font-sans);color:var(--moss-ink);background:var(--moss);padding:3px 7px;border-radius:var(--radius-full)}
 .ap-side-foot{margin-top:auto;display:flex;flex-direction:column;gap:2px;padding:var(--space-3);border-radius:var(--radius-md);background:var(--ground)}
 .ap-main{padding:var(--space-8) var(--space-6) var(--space-8);min-width:0}
@@ -253,6 +255,9 @@
 .ap-farm{margin-top:var(--space-2)}
 .ap-farm select{width:100%}
 .ap-farms li{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+nav.ap-seg{flex-wrap:wrap;align-self:flex-start;max-width:100%}
+.ap-seg a{color:var(--muted);font:500 13px/1 var(--font-sans);padding:9px 12px;border-radius:4px;text-decoration:none}
+.ap-seg a[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--rule)}
 .ap-link{width:100%;font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink)}
 .ap-table td.acts form{display:inline-block;margin-left:var(--space-2)}
 
@@ -362,6 +367,7 @@ button.ap-btn{font-family:var(--font-sans);appearance:none}
   .ap .ap-brand{font-size:19px;padding:0}.ap .ap-brand span{display:none}
   .ap-nav{flex:1;justify-content:space-between;gap:0}
   .ap-nav a{white-space:nowrap;min-height:44px;gap:var(--space-2);padding:var(--space-2)}
+  .ap-nav a svg{display:none}
   .ap-pagehead .ap-actions{justify-content:flex-start}
   .ap-pop > form{left:0;right:auto}
   .ap-card{padding:var(--space-4)}
@@ -382,7 +388,10 @@ button.ap-btn{font-family:var(--font-sans);appearance:none}
   .ap-table.stack td:first-child .sub{display:block;margin-left:0}
 }
 @media (max-width:480px){
-  .ap-nav a svg{display:none}
+  .ap-side{gap:var(--space-2)}
+  .ap-nav a{padding:var(--space-2) 5px}
+  .ap-nav .ap-nav-history{display:none}
+  .ap-nav .ap-long{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} /* on a phone History opens from the overview and Account */
   .ap-main{padding:var(--space-5) var(--space-3) var(--space-7)}
   .ap-review .ap-btns .ap-btn{flex:1 1 100%}
 }

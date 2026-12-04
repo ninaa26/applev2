@@ -21,6 +21,7 @@
       <dt>Last logged in</dt><dd>{{ user.last_login_at|local('%b %-d at %-I:%M %p') }}</dd>
       <dt>Account made</dt><dd>{{ user.created_at|local('%b %-d, %Y') }}</dd>
     </dl>
+    <a class="ap-ui" href="/history?who={{ user.id }}">See everything you've changed</a>
   </section>
   {% if viewer.choices %}
   <section class="span-6 ap-card ap-stack">
