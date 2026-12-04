@@ -33,6 +33,7 @@ from . import (
     auth,
     catches,
     chart,
+    corrections,
     exports,
     fleet,
     fleetchart,
@@ -54,6 +55,7 @@ from .models import (
     Block,
     Capture,
     Card,
+    Correction,
     Detection,
     Event,
     Farm,
@@ -172,6 +174,22 @@ EVENT_LABELS = {
     "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed",
     "camera_swapped": "Camera swapped", "note_note": "Note", "note_spray": "Spray", "note_upkeep": "Trap fixed or moved",
 }
+CORRECTION_LABELS = {"add": "Added a box", "move": "Moved a box", "delete": "Removed a box", "label": "Relabelled a box",
+                     "count": "Typed in the count", "ignore": "Left a photo out of the counts",
+                     "unignore": "Brought a photo back into the counts", "fixed": "Marked a photo's problem fixed",
+                     "checked": "Checked every box on a photo"}
+
+
+def correction_note(c: Correction) -> str:
+    after = c.after or {}
+    if c.action == "add":
+        return f"{SPECIES_LABELS.get(after.get('label', ''), after.get('label', ''))}" + (
+            f", {after['n']} insects" if after.get("n", 1) > 1 else "")
+    if c.action == "count":
+        return ", ".join(f"{SPECIES_LABELS.get(k, k)} {v}" for k, v in after.items()) or "cleared"
+    return ""
+
+
 # The stylesheet's URL carries a hash of its contents, so a deploy never leaves a browser on a cached old copy.
 CSS_V = hashlib.sha256((HERE / "static" / "app.css").read_bytes()).hexdigest()[:12]
 JS_V = hashlib.sha256((HERE / "static" / "photo.js").read_bytes()).hexdigest()[:12]
@@ -338,6 +356,12 @@ def create_app(start_worker: bool = False) -> FastAPI:
         """The names of the people who made these events or reviews."""
         ids = {r.user_id for r in rows if r.user_id is not None}
         return {u.id: u.name or u.email for u in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+
+    def fixed_by(db: Session, trap_ids: list[str], now: datetime) -> dict[str, tuple[str, datetime]]:
+        """Who last corrected each trap's counts this season, by name, and when."""
+        last = corrections.last_fixes(db, trap_ids, datetime(services.local_date(now).year, 1, 1))
+        names = {u.id: u.name or u.email for u in db.scalars(select(User).where(User.id.in_({u for u, _ in last.values()})))}
+        return {t: (names.get(u, "Someone no longer here"), at) for t, (u, at) in last.items()}
 
     def own_trap(db: Session, request: Request, trap_id: str, what: str = "no such trap") -> Trap:
         """The trap, if it is on one of the viewer's farms. Another farm's trap is "not found", as if it
@@ -1135,6 +1159,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "rows": rows, "doubt": doubt, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
             "today": services.local_date(now), "liner_max_days": max_days, "stars": stars,
             "counts": catches.count_table(db, [r["trap"] for r in rows], services.local_date(now)), "windows": catches.WINDOWS,
+            "fixed_by": {} if v.public else fixed_by(db, [r["trap"].id for r in rows], now),
             "window_starts": catches.window_starts(services.local_date(now)), "now": now, "heard_24h": heard_24h,
             "shown": shown, "chips": chips, "q": q, "sort": sort if sort in TRAP_SORTS else "", "only": only if only in chips else "",
             "sorts": TRAP_SORTS, "by_pest": by_pest, "levels": {r["trap"].id: r["level"] for r in rows},
@@ -1397,12 +1422,32 @@ def create_app(start_worker: bool = False) -> FastAPI:
         trap = db.get_one(Trap, cap.trap_id)
         boxes = photos.photo_boxes(db, cap)
         cc = photos.caption(db, cap, trap, boxes)
+        fixes = [] if viewer(request).public else corrections.photo_fixes(db, cap)
         return templates.TemplateResponse(request, "capture.html", {
+            "fixes": fixes, "names": who_names(db, fixes), "CORRECTION_LABELS": CORRECTION_LABELS,
             "cap": cap, "tracks": tracks, "trap": trap, "boxes": boxes, "cc": cc,
             "before_boxes": photos.photo_boxes(db, cc["prev"]) if cc["prev"] else [], "located": weather.location(db, trap) is not None,
             "wx_pending": cap.captured_at >= utcnow() - weather.LOOK_BACK,
             "hub": db.get(Trap, trap.hub_id) if trap.hub_id else None,
         })
+
+    @app.post("/captures/{capture_id}/boxes")
+    def fix_boxes(capture_id: int, request: Request, edits: str = Form(default=""), db: Session = Depends(get_session),
+                  v: auth.Viewer = need("act")):
+        """The box editor's changes to a photo, as a JSON list (corrections.apply_edits)."""
+        cap = db.get(Capture, capture_id)
+        if cap is None:
+            raise HTTPException(404, "no such photo")
+        own_trap(db, request, cap.trap_id, "no such photo")
+        try:
+            changes = json.loads(edits)
+            if not isinstance(changes, list):
+                raise ValueError("The changes are a list.")
+            n = corrections.apply_edits(db, cap, changes, reviewer=v.name[:60] if v.user_id else "")
+        except (ValueError, json.JSONDecodeError) as e:
+            db.rollback()
+            raise HTTPException(422, str(e)) from e
+        return {"saved": n}
 
     @app.get("/history", response_class=HTMLResponse)
     def history(request: Request, who: str = "", db: Session = Depends(get_session)):
@@ -1427,10 +1472,22 @@ def create_app(start_worker: bool = False) -> FastAPI:
         rows += [{"at": r.created_at, "user_id": r.user_id, "trap_id": trap_id, "track_id": r.track_id,
                   "what": "Marked not an insect" if r.label == "reject" else f"Labelled {SPECIES_LABELS.get(r.label, r.label).lower()}",
                   "note": "" if r.user_id else r.reviewer} for r, trap_id in reviews]
+        cr_q = services.on_farms(select(Correction, Capture.trap_id).join(Capture, Correction.capture_id == Capture.id)
+                                 .join(Trap, Capture.trap_id == Trap.id)
+                                 .where(Correction.action != "label",  # labels and removals are reviews, above
+                                        ~((Correction.action == "delete") & Correction.track_id.is_not(None))), v.farms)
+        if who == "server":
+            cr_q = cr_q.where(Correction.user_id.is_(None))
+        elif who.isdigit():
+            cr_q = cr_q.where(Correction.user_id == int(who))
+        fixes = [(c, trap_id) for c, trap_id in db.execute(cr_q.order_by(Correction.created_at.desc()).limit(limit))]
+        rows += [{"at": c.created_at, "user_id": c.user_id, "trap_id": trap_id, "capture_id": c.capture_id,
+                  "what": CORRECTION_LABELS.get(c.action, c.action.capitalize()), "note": correction_note(c)}
+                 for c, trap_id in fixes]
         rows.sort(key=lambda r: r["at"], reverse=True)
         people = [(u.id, u.name or u.email) for u, _ in auth.members(db, v.farm_id)] if v.farm_id else []
         return templates.TemplateResponse(request, "history.html", {
-            "rows": rows[:limit], "names": who_names(db, events + [r for r, _ in reviews]), "who": who,
+            "rows": rows[:limit], "names": who_names(db, events + [r for r, _ in reviews] + [c for c, _ in fixes]), "who": who,
             "people": people, "limit": limit,
         })
 
