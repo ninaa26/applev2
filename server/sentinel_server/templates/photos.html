@@ -1,29 +1,29 @@
 {% extends "base.html" %}
 {% set nav = 'overview' %}
-{% block title %}Photos from {{ trap.name or trap.id }} · Orchard Sentinel{% endblock %}
+{% block title %}Photos from {{ trap.name or trap.id }} · Apple Pi{% endblock %}
 {% block main %}
-<div class="page-head">
+<header class="ap-pagehead">
   <div>
-    <a class="back" href="/traps/{{ trap.id }}">{{ trap.name or trap.id }}</a>
-    <h1>All photos</h1>
-    <p class="sub">{{ total }} photo{{ 's' if total != 1 }}, newest first</p>
+    <a class="ap-back" href="/traps/{{ trap.id }}">{{ trap.name or trap.id }}</a>
+    <h1 class="ap-title">All photos</h1>
+    <p class="ap-lead">{{ total }} photo{{ 's' if total != 1 }}, newest first.</p>
   </div>
-</div>
+</header>
 {% if caps %}
-<div class="gallery">
+<div class="ap-thumbs">
   {% for c in caps %}
   <a href="/captures/{{ c.id }}"><img src="/media/{{ c.image_path }}" alt="Liner photo from {{ c.captured_at|local }}" loading="lazy">
-    <span>{{ c.captured_at|local('%b %-d, %H:%M') }}, {{ c.detections|length }} insect{{ 's' if c.detections|length != 1 }}{% if c.status != 'processed' %} <span class="pill {{ c.status }}">{{ {'new': 'Waiting', 'failed': 'Not used'}.get(c.status, c.status) }}</span>{% endif %}</span></a>
+    <span>{{ c.captured_at|local('%b %-d, %H:%M') }}, {{ c.detections|length }} insect{{ 's' if c.detections|length != 1 }}{% if c.status != 'processed' %} <span class="ap-badge plain">{{ {'new': 'Waiting', 'failed': 'Not used'}.get(c.status, c.status) }}</span>{% endif %}</span></a>
   {% endfor %}
 </div>
 {% if pages > 1 %}
-<nav class="pager" aria-label="Pages">
-  {% if page > 1 %}<a class="btn small" href="?page={{ page - 1 }}">Newer</a>{% endif %}
-  <span class="muted">page {{ page }} of {{ pages }}</span>
-  {% if page < pages %}<a class="btn small" href="?page={{ page + 1 }}">Older</a>{% endif %}
+<nav class="ap-pager" aria-label="Pages">
+  {% if page > 1 %}<a class="ap-btn sm" href="?page={{ page - 1 }}">Newer</a>{% endif %}
+  <span>page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a class="ap-btn sm" href="?page={{ page + 1 }}">Older</a>{% endif %}
 </nav>
 {% endif %}
 {% else %}
-<p class="muted">No photos from this trap yet.</p>
+<div class="ap-card ap-empty"><h2 class="ap-subheading">No photos from this trap yet</h2></div>
 {% endif %}
 {% endblock %}

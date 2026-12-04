@@ -1,44 +1,43 @@
 {% extends "base.html" %}
 {% set nav = 'review' %}
-{% block title %}Review insects · Orchard Sentinel{% endblock %}
+{% block title %}Review insects · Apple Pi{% endblock %}
 {% block main %}
-<div class="page-head">
+<header class="ap-pagehead">
   <div>
-    <h1>Review insects</h1>
-    <p class="lede">Insects the model wasn't sure about, plus one in ten it was sure about as a spot check. Your answer counts right away and teaches the next model version.</p>
+    <h1 class="ap-title">{% if items %}{{ items|length }} insect{{ 's' if items|length != 1 }} waiting for you.{% else %}Nothing to review.{% endif %}</h1>
+    <p class="ap-lead">Insects the model wasn't sure about, plus one in ten it was sure about as a spot check. Your answer counts right away and teaches the next model version.</p>
   </div>
-  {% if items %}<p class="muted">{{ items|length }} waiting</p>{% endif %}
-</div>
+</header>
 {% if items %}
-<div class="review-grid">
+<div class="ap-grid">
   {% for it in items %}{% set t = it.track %}{% set guess = SPECIES_LABELS.get(t.species, t.species) %}
-  <article class="ritem" aria-label="Insect {{ t.id }}">
-    {% if it.det %}<a href="/captures/{{ it.det.capture_id }}" title="Open the photo it is in"><img src="/crops/{{ it.det.id }}.jpg" alt="Close-up of insect {{ t.id }}" loading="lazy"></a>{% endif %}
-    <div>
-      {% if t.species in SPECIES %}<p class="guess">The model thinks <b>{{ guess }}</b>{% if t.species_conf %}, {{ '%.0f'|format(100 * t.species_conf) }}% sure{% endif %}</p>
-      {% else %}<p class="guess"><b>Not classified yet</b></p>{% endif %}
-      <p class="meta">{% if it.trap %}{{ it.trap.name or it.trap.id }}, {% endif %}first seen {{ t.first_seen_at|local('%b %-d, %H:%M') }}, in {{ t.n_seen }} photo{{ 's' if t.n_seen != 1 }}{% if t.review_status == 'auto' %}. Spot check of a label the model was sure of.{% endif %}</p>
-      {% if t.n_insects > 1 %}<p class="notice warn small" style="margin-top:8px"><b>Looks like {{ t.n_insects }} insects touching.</b> Counted as {{ t.n_insects }}; change the number if that's wrong.</p>{% endif %}
+  <div class="span-4"><article class="ap-card ap-review" aria-label="Insect {{ t.id }}">
+    {% if it.det %}<a class="crop" href="/captures/{{ it.det.capture_id }}" title="Open the photo it is in"><img src="/crops/{{ it.det.id }}.jpg" alt="Close-up of insect {{ t.id }}" loading="lazy"></a>{% endif %}
+    <div class="guess">
+      {% if t.species in SPECIES %}<span class="ap-subheading">{{ guess }}?</span>{% if t.species_conf %}<span class="ap-caption">{{ '%.0f'|format(100 * t.species_conf) }}% sure</span>{% endif %}
+      {% else %}<span class="ap-subheading">Not classified yet</span>{% endif %}
     </div>
-    <form method="post" action="/tracks/{{ t.id }}/review">
+    <p class="ap-caption">{% if it.trap %}{{ it.trap.name or it.trap.id }}, {% endif %}first seen {{ t.first_seen_at|local('%b %-d, %H:%M') }}, in {{ t.n_seen }} photo{{ 's' if t.n_seen != 1 }}{% if t.review_status == 'auto' %}. Spot check of a label the model was sure of.{% endif %}</p>
+    {% if t.n_insects > 1 %}<div class="ap-callout warn ap-small">{{ icon('info') }}<p>Looks like {{ t.n_insects }} insects touching. Counted as {{ t.n_insects }}; change the number if that's wrong.</p></div>{% endif %}
+    <form method="post" action="/tracks/{{ t.id }}/review" class="ap-stack" style="gap:var(--space-3);margin-top:auto">
       <input type="hidden" name="next" value="/review">
-      {% if t.n_insects > 1 %}<label class="field">How many insects?<input type="number" name="count" min="1" max="50" value="{{ t.n_insects }}" style="width:6em"></label>{% endif %}
-      {% if t.species in SPECIES %}
-      <button type="submit" name="label" value="{{ t.species }}" class="primary">Yes, {{ guess[0].lower() ~ guess[1:] }}</button>
-      {% endif %}
-      <details{{ ' open' if t.species not in SPECIES }}>
+      {% if t.n_insects > 1 %}<label class="ap-field"><span>How many insects?</span><input type="number" name="count" min="1" max="50" value="{{ t.n_insects }}"></label>{% endif %}
+      <div class="ap-btns">
+        {% if t.species in SPECIES %}<button type="submit" name="label" value="{{ t.species }}" class="ap-btn primary">{{ icon('check') }}Yes, {{ guess[0].lower() ~ guess[1:] }}</button>{% endif %}
+        <button type="submit" name="label" value="reject" class="ap-btn" title="Not an insect, or not on the liner: it won't be counted">Not an insect</button>
+      </div>
+      <details class="ap-more"{{ ' open' if t.species not in SPECIES }}>
         <summary>{{ 'No, it is something else' if t.species in SPECIES else 'What is it?' }}</summary>
-        <div class="others">
-          {% for sp in SPECIES if sp != t.species and sp != 'debris' %}<button type="submit" name="label" value="{{ sp }}" class="small"><i class="dot c-{{ sp }}"></i>{{ SPECIES_LABELS[sp].split(' (')[0] }}</button>{% endfor %}
-          {% if t.species != 'debris' %}<button type="submit" name="label" value="debris" class="small"><i class="dot c-debris"></i>Debris</button>{% endif %}
+        <div class="ap-btns">
+          {% for sp in SPECIES if sp != t.species and sp != 'debris' %}<button type="submit" name="label" value="{{ sp }}" class="ap-btn sm"><i class="ap-dot sp-{{ sp }}"></i>{{ SPECIES_LABELS[sp].split(' (')[0] }}</button>{% endfor %}
+          {% if t.species != 'debris' %}<button type="submit" name="label" value="debris" class="ap-btn sm"><i class="ap-dot sp-debris"></i>Debris</button>{% endif %}
         </div>
       </details>
-      <button type="submit" name="label" value="reject" class="quiet" title="Not an insect, or not on the liner: it won't be counted">Not an insect, don't count it</button>
     </form>
-  </article>
+  </article></div>
   {% endfor %}
 </div>
 {% else %}
-<div class="notice">Nothing to review right now. New insects the model is unsure of will show up here.</div>
+<div class="ap-card ap-empty"><h2 class="ap-subheading">You're all caught up</h2><p class="ap-body">New insects the model is unsure of will show up here.</p><a class="ap-btn" href="/">Back to the orchard</a></div>
 {% endif %}
 {% endblock %}

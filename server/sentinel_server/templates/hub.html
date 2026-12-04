@@ -1,45 +1,47 @@
 {% extends "base.html" %}
-{% from "_status.html" import camera_status %}
+{% from "_status.html" import camera_status, hub_status %}
 {% from "_location.html" import location_fields, location_script %}
 {% set nav = 'overview' %}
-{% block title %}{{ trap.name or trap.id }} · Orchard Sentinel{% endblock %}
+{% block title %}{{ trap.name or trap.id }} · Apple Pi{% endblock %}
 {% block head %}<meta http-equiv="refresh" content="60">{% endblock %}
 {% block main %}
-<div class="page-head">
+<header class="ap-pagehead">
   <div>
-    <a class="back" href="/">Orchard</a>
-    <h1>{{ trap.name or trap.id }}</h1>
-    <p class="sub"><span>{{ trap.id }}, hub with no camera{% if trap.block %}, {{ trap.block }}{% endif %}</span>
-      <span class="pill {{ health.state }}">{% if health.state == 'never' %}Not heard from yet{% else %}{{ health.state|capitalize }}, checked in {{ health.seen_at|ago }}{% endif %}</span></p>
-    <p class="lede">It takes the photos from the ESP32 cameras below and sends them here, and checks in every minute or so.</p>
-    {% if trap.retired_at %}<p class="notice warn" style="margin-top:12px">Taken out of the orchard {{ trap.retired_at|local('%b %-d, %Y') }}.{% if not public %} <a href="/manage">Set up traps</a> to put it back.{% endif %}</p>{% endif %}
+    <a class="ap-back" href="/">Orchard</a>
+    <h1 class="ap-title">{{ trap.name or trap.id }}</h1>
+    <p class="ap-lead">This hub takes the photos from the cameras below and sends them here. It checks in every minute or so.</p>
+    <div class="ap-meta">{{ hub_status(health) }}<span>{{ trap.id }}, hub with no camera{% if trap.block %}, {{ trap.block }}{% endif %}</span></div>
   </div>
+</header>
+
+{% if trap.retired_at %}<div class="ap-callout warn">{{ icon('info') }}<p>Taken out of the orchard {{ trap.retired_at|local('%b %-d, %Y') }}.{% if not public %} <a href="/manage">Set up traps</a> to put it back.{% endif %}</p></div>{% endif %}
+
+<div class="ap-grid">
+  <section class="span-8 ap-section">
+    <div class="ap-section-head"><h2 class="ap-heading">Its cameras</h2>{% if not public %}<a class="ap-ui" href="/manage">Add a camera</a>{% endif %}</div>
+    {% if cameras %}
+    <div class="ap-card flush ap-tablewrap"><table class="ap-table"><tbody>
+    {% for c in cameras %}
+    <tr>
+      <td><a class="name" href="/traps/{{ c.trap.id }}">{{ c.trap.name or c.trap.id }}</a><span class="sub">{{ c.trap.id }}, {{ SPECIES_LABELS[c.trap.lure] }} lure</span></td>
+      <td>{{ camera_status(c.health, 'last photo ') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>
+    {% else %}<div class="ap-card ap-empty"><h3 class="ap-subheading">No cameras use this hub yet</h3>{% if not public %}<a class="ap-btn" href="/manage">Add one</a>{% endif %}</div>{% endif %}
+  </section>
+
+  {% if not public %}
+  <section class="span-4 ap-card ap-stack" id="location" style="gap:var(--space-3)">
+    <h2 class="ap-subheading">Location</h2>
+    {% if trap.lat is not none %}<p class="ap-body">{{ '%.4f, %.4f'|format(trap.lat, trap.lon) }}</p><p class="ap-caption">Its cameras' photos get the temperature and humidity from the nearest National Weather Service station, since the ESP32s have no sensor.</p>
+    {% else %}<p class="ap-body ap-muted">Not set.</p><p class="ap-caption">Set it and its cameras' photos get the temperature and humidity from the nearest National Weather Service station (US only), since the ESP32s have no sensor.</p>{% endif %}
+    <form class="ap-form" method="post" action="/traps/{{ trap.id }}/location">
+      {{ location_fields(trap.lat, trap.lon) }}
+      <div class="wide"><button class="ap-btn primary" type="submit">Save location</button></div>
+    </form>
+  </section>
+  {% endif %}
 </div>
-
-<section class="section">
-  <div class="section-head"><h2>Its cameras</h2>{% if not public %}<a href="/manage">Add a camera</a>{% endif %}</div>
-  {% if cameras %}
-  <div class="tbl"><table><tbody>
-  {% for c in cameras %}{% set h = c.health %}
-  <tr>
-    <td><a class="name" href="/traps/{{ c.trap.id }}">{{ c.trap.name or c.trap.id }}</a><span class="sub">{{ c.trap.id }}, {{ SPECIES_LABELS[c.trap.lure] }} lure</span></td>
-    <td>{{ camera_status(h, 'last photo ') }}</td>
-  </tr>
-  {% endfor %}
-  </tbody></table></div>
-  {% else %}<p class="muted">No cameras use this hub yet.{% if not public %} <a href="/manage">Add one</a>.{% endif %}</p>{% endif %}
-</section>
-
-{% if not public %}
-<section class="section card" id="location">
-  <h2>Location</h2>
-  {% if trap.lat is not none %}<p>{{ '%.4f, %.4f'|format(trap.lat, trap.lon) }}. Its cameras' photos get the temperature and humidity from the nearest National Weather Service station, since the ESP32s have no sensor.</p>
-  {% else %}<p class="muted">Not set. Set it and its cameras' photos get the temperature and humidity from the nearest National Weather Service station (US only), since the ESP32s have no sensor.</p>{% endif %}
-  <form class="add" method="post" action="/traps/{{ trap.id }}/location" style="margin-top:12px">
-    {{ location_fields(trap.lat, trap.lon) }}
-    <div><button class="primary" type="submit">Save location</button></div>
-  </form>
-</section>
-{{ location_script() }}
-{% endif %}
+{% if not public %}{{ location_script() }}{% endif %}
 {% endblock %}

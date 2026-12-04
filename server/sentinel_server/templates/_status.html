@@ -1,9 +1,19 @@
-{# A camera trap's status pill. "Error" says why on hover and links to the photo (or trap) that explains it. #}
+{# A camera trap's status badge. "Error" says why on hover and links to the photo (or trap) that explains it. #}
 {% macro camera_status(h, photo='') -%}
-{% if h.state == 'never' %}<span class="pill never">No photos yet</span>
-{%- elif h.state == 'error' %}<a class="pill error" href="{{ h.reason_url }}" title="{{ h.reason }}">Error: {{ 'newest photo failed' if h.last and h.last.status == 'failed' else 'trap reported a problem' }}</a>
-{%- elif h.state == 'offline' %}<span class="pill offline" title="Last photo {{ h.last.received_at|local }}">Offline, last photo {{ h.last.received_at|ago }}</span>
-{%- else %}<span class="pill {{ h.state }}" title="Last photo {{ h.last.received_at|local }}">Online, {{ photo }}{{ h.last.received_at|ago }}</span>{% endif %}
+{% if h.state == 'never' %}<span class="ap-badge">No photos yet</span>
+{%- elif h.state == 'error' %}<a class="ap-badge warn" href="{{ h.reason_url }}" title="{{ h.reason }}">Error: {{ 'newest photo failed' if h.last and h.last.status == 'failed' else 'trap reported a problem' }}</a>
+{%- elif h.state == 'offline' %}<span class="ap-badge crit" title="Last photo {{ h.last.received_at|local }}">Offline, last photo {{ h.last.received_at|ago }}</span>
+{%- else %}<span class="ap-badge ok" title="Last photo {{ h.last.received_at|local }}">Online, {{ photo }}{{ h.last.received_at|ago }}</span>{% endif %}
+{%- endmacro %}
+
+{# A hub's status badge: it has no photos, so it is online while it keeps checking in. #}
+{% macro hub_status(h) -%}
+<span class="ap-badge {{ {'online': 'ok', 'offline': 'crit'}.get(h.state, '') }}">{% if h.state == 'never' %}Not heard from yet{% else %}{{ h.state|capitalize }}, checked in {{ h.seen_at|ago }}{% endif %}</span>
+{%- endmacro %}
+
+{# What is due for a trap, in a word. Needs: an outlook (phenology.outlook) #}
+{% macro outlook_badge(ol) -%}
+<span class="ap-badge {{ {'now': 'crit', 'soon': 'warn', 'later': 'info', 'done': 'ok'}.get(ol.state, '') }}">{{ {'now': 'Due now', 'soon': 'Soon', 'later': 'Coming up', 'done': 'Done', 'waiting': 'Waiting'}[ol.state] }}</span>
 {%- endmacro %}
 
 {# Degree-day progress from biofix to the last milestone. Needs: pheno (phenology_status) #}
@@ -11,11 +21,31 @@
 {% set ms = pheno.model.milestones %}
 {% set top = ms[-1].dd if ms else 1 %}
 {% set dd = pheno.dd or 0 %}
-<div class="ddtrack" role="img" aria-label="{{ '%.0f'|format(dd) }} of {{ '%.0f'|format(top) }} degree days since biofix">
-  <div class="line">
-    <span class="fill" style="width:{{ [100, 100 * dd / top]|min }}%"></span>
-    {% for m in ms %}<span class="tick {{ 'passed' if dd >= m.dd }}" style="left:{{ 100 * m.dd / top }}%" title="{{ '%.0f'|format(m.dd) }} DD: {{ m.short }}"></span>{% endfor %}
+<div class="ap-track" role="img" aria-label="{{ '%.0f'|format(dd) }} of {{ '%.0f'|format(top) }} degree days since biofix">
+  <div class="bar">
+    <div class="fill" style="width:{{ [100, 100 * dd / top]|min }}%"></div>
+    {% for m in ms %}<i class="mark {{ 'passed' if dd >= m.dd }}" style="left:{{ 100 * m.dd / top }}%" title="{{ '%.0f'|format(m.dd) }} DD: {{ m.short }}"></i>{% endfor %}
   </div>
-  <div class="legend"><span><b>{{ '%.0f'|format(dd) }} DD</b> since biofix {{ pheno.biofix.strftime('%b %-d') }}</span><span>{{ '%.0f'|format(top) }}</span></div>
+  <div class="ends"><span>Biofix {{ pheno.biofix.strftime('%b %-d') }}</span><span><b>{{ '%.0f'|format(dd) }}</b> of {{ '%.0f'|format(top) }} DD</span></div>
 </div>
+{%- endmacro %}
+
+{# New catches per day as stacked bars. Needs: daily (services.daily_counts rows), peak (the tallest day) #}
+{% set CHART_SPECIES = ['CM', 'OFM', 'OBLR', 'other_moth', 'unclassified'] %}
+{% macro catch_chart(daily, peak, label) -%}
+<div class="ap-chart">
+  <div class="y" aria-hidden="true"><span>{{ peak }}</span><span>{{ (peak // 2) if peak >= 4 and peak is even else '' }}</span><span>0</span></div>
+  <div class="plot" role="img" aria-label="{{ label }}, peak {{ peak }} a day">
+    {% for r in daily %}
+    <div class="col" title="{{ r.date.strftime('%b %-d') }}: {% for k, v in r.counts.items() %}{{ v }} {{ SPECIES_LABELS.get(k, k) }}{{ ', ' if not loop.last }}{% else %}none{% endfor %}">
+      {% for sp in CHART_SPECIES %}{% if r.counts.get(sp) %}<i class="sp-{{ sp }}" style="height:{{ 158 * r.counts[sp] / peak }}px"></i>{% endif %}{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="x"><span>{{ daily[0].date.strftime('%b %-d') }}</span><span>{{ daily[-1].date.strftime('%b %-d') }}</span></div>
+</div>
+{%- endmacro %}
+
+{% macro species_key() -%}
+<div class="ap-key">{% for sp in CHART_SPECIES %}<span class="ap-sp"><i class="ap-dot sp-{{ sp }}"></i>{{ SPECIES_LABELS[sp] }}</span>{% endfor %}</div>
 {%- endmacro %}
