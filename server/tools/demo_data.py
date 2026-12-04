@@ -135,7 +135,7 @@ def main() -> None:
         db.add(Event(trap_id="T5", kind="offline", payload={"note": "no photo for 3 days"}, at=now - timedelta(days=2)))
         for role in ("owner", "scout", "consultant"):
             auth.add_user(db, f"{role}@demo.test", DEMO_PASSWORD, name=f"Demo {role}", role=role, farm_name="Demo orchard")
-    print(f"Demo orchard written to {settings.data_dir}; log in as owner@demo.test with {DEMO_PASSWORD!r}")
+    print(f"Demo orchard written to {settings.data_dir}; log in as owner@demo.test (password: DEMO_PASSWORD in this file)")
 
 
 if __name__ == "__main__":

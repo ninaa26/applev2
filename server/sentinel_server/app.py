@@ -75,8 +75,14 @@ def viewer(request: Request) -> auth.Viewer:
 
 
 def safe_next(url: str, default: str = "/") -> str:
-    """Only a path on this site, so a link can't send someone elsewhere after they log in."""
-    return url if url.startswith("/") and url[1:2] not in ("/", "\\") else default
+    """Only a path on this site, so a link can't send someone elsewhere after they log in. Browsers read a
+    backslash as a slash ("/\\evil.example" is another site), so those go first; then no host and no scheme,
+    and not "//" (browsers read "///evil.example" as another site too)."""
+    url = url.replace("\\", "")
+    parts = urlsplit(url)
+    if url.startswith("/") and not url.startswith("//") and not parts.netloc and not parts.scheme:
+        return url
+    return default
 
 
 def _page_context(request: Request) -> dict:

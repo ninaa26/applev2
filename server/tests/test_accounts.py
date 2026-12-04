@@ -70,8 +70,11 @@ def test_every_page_asks_for_a_login_once_there_are_accounts():
 def test_login_only_sends_you_to_this_site():
     _people(("owner@farm.test", "owner"))
     with TestClient(create_app()) as client:
-        for bad in ("//evil.example", "https://evil.example", "/\\evil.example"):
-            assert _login(client, "owner@farm.test", next=bad).headers["location"] == "/"
+        for bad in ("//evil.example", "https://evil.example", "/\\evil.example", "\\\\evil.example", "/\\/evil.example",
+                    "///evil.example", "/\\\\evil.example"):
+            assert not _login(client, "owner@farm.test", next=bad).headers["location"].startswith(("//", "http", "\\"))
+        assert _login(client, "owner@farm.test", next="https://evil.example").headers["location"] == "/"
+        assert _login(client, "owner@farm.test", next="/traps/T1?a=b").headers["location"] == "/traps/T1?a=b"
 
 
 def test_a_view_only_link_from_the_internet_needs_no_login():
