@@ -70,3 +70,10 @@
     const sync = () => s.form.species.value = s.selectedOptions[0].dataset.species; s.addEventListener('change', sync); sync(); });
 </script>
 {%- endmacro %}
+
+{% macro level_badge(l) -%}
+{% if l.state == 'act' %}<span class="ap-badge lvl-act" title="{{ l.text }}">Over threshold</span>
+{% elif l.state == 'disrupted' %}<span class="ap-badge lvl-act" title="{{ l.text }}">Disruption may be failing</span>
+{% elif l.state == 'watch' %}<span class="ap-badge lvl-watch" title="{{ l.text }}">Watch</span>
+{% elif l.state == 'ok' %}<span class="ap-badge lvl-ok">Under</span>{% endif %}
+{%- endmacro %}

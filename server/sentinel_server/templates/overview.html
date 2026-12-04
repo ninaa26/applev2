@@ -38,6 +38,13 @@
     <p class="ap-caption">Counts are of the pest a trap's lure draws. {{ heard_24h }} of {{ rows|length }} traps sent a photo in the last 24 hours. Numbers as of {{ now|local('%H:%M') }}; the page updates itself every minute.</p></div>
     <div class="ap-links"><a class="ap-ui" href="/weeks">Week by week</a></div>
   </div>
+  <div class="ap-pestbars">{% for p in by_pest %}
+    <div class="ap-card ap-pestbar"><span class="ap-sp"><i class="ap-dot sp-{{ p.pest }}"></i>{{ SPECIES_LABELS[p.pest] }}, past 7 days</span>
+      {% if p.none %}<p class="ap-caption">{{ p.n }} trap{{ 's' if p.n != 1 }}; no trap threshold, decide from sampling terminals.</p>
+      {% else %}<div class="bar" role="img" aria-label="{{ p.ok }} fine, {{ p.watch }} watch, {{ p.act }} act now, {{ p.silent }} silent">{% for k in ('ok', 'watch', 'act', 'silent') %}{% if p[k] %}<i class="{{ k }}" style="width:{{ (p[k] / p.n * 100)|round(1) }}%"></i>{% endif %}{% endfor %}</div>
+      <p class="ap-caption">{{ p.ok }} fine · {{ p.watch }} watch · {{ p.act }} act now{% if p.silent %} · {{ p.silent }} silent{% endif %}</p>{% endif %}
+    </div>{% endfor %}
+  </div>
   <div class="ap-card flush ap-tablewrap ap-weeks-wrap">
   <table class="ap-table ap-weeks ap-counts">
     <thead><tr><th scope="col">Trap</th>
@@ -48,13 +55,13 @@
         {% for key, _ in windows %}<td class="n{{ ' now' if key == 'today' }}">{% for sp, a in g.avg[key] %}<span class="ap-avg"><i class="ap-dot sp-{{ sp }}" title="{{ SPECIES_LABELS[sp] }}"></i>{% if a.value is none %}?{% else %}{{ '%.1f'|format(a.value) }}{% if a.traps != a.of %}<span class="ap-of" title="Average of the {{ a.traps }} traps with a photo"> of {{ a.traps }}</span>{% endif %}{% endif %}</span>{% endfor %}</td>{% endfor %}</tr>
       {% for r in g.rows %}
       <tr><th scope="row"><a href="/traps/{{ r.trap.id }}"><i class="ap-dot sp-{{ r.trap.lure }}" title="{{ SPECIES_LABELS[r.trap.lure] }} lure"></i>{{ r.trap.name or r.trap.id }}</a></th>
-        {% for key, _ in windows %}{% set n = r.counts[key] %}<td class="n{{ ' now' if key == 'today' }}{{ ' zero' if n == 0 }}">{% if n is none %}<span class="ap-silent" title="No usable photo {{ 'today' if key == 'today' else 'in this window' }}{% if r.last_heard %}; last heard {{ r.last_heard.strftime('%b %-d') }}{% endif %}">?{% if r.last_heard and key == 'today' %} <span class="sub">last {{ r.last_heard.strftime('%b %-d') }}</span>{% endif %}</span>{% else %}{{ n }}{% endif %}</td>{% endfor %}</tr>
+        {% for key, _ in windows %}{% set n = r.counts[key] %}{% set lv = levels[r.trap.id].state if key == 'd7' and n is not none else '' %}<td class="n{{ ' now' if key == 'today' }}{{ ' zero' if n == 0 and not lv in ('watch', 'act', 'disrupted') }}{{ ' lvl-' ~ lv if lv in ('watch', 'act', 'disrupted') }}"{% if lv in ('watch', 'act', 'disrupted') %} title="{{ levels[r.trap.id].text }}"{% endif %}>{% if n is none %}<span class="ap-silent" title="No usable photo {{ 'today' if key == 'today' else 'in this window' }}{% if r.last_heard %}; last heard {{ r.last_heard.strftime('%b %-d') }}{% endif %}">?{% if r.last_heard and key == 'today' %} <span class="sub">last {{ r.last_heard.strftime('%b %-d') }}</span>{% endif %}</span>{% else %}{{ n }}{% endif %}</td>{% endfor %}</tr>
       {% endfor %}
     </tbody>
     {% endfor %}
   </table>
   </div>
-  <p class="ap-caption">"?" means the trap sent no usable photo in that window, so its catch is unknown, not 0. A block's figure is the average per trap for each pest, over the traps that sent a photo; traps are never added together.</p>
+  <p class="ap-caption">Past 7 days is coloured pink at the watch figure and red at the act figure of the trap's block (<a href="/thresholds">thresholds</a>). "?" means the trap sent no usable photo in that window, so its catch is unknown, not 0. A block's figure is the average per trap for each pest, over the traps that sent a photo; traps are never added together.</p>
 </section>
 
 <section class="ap-section" aria-labelledby="week">
@@ -135,7 +142,7 @@
     {% if only %}<input type="hidden" name="only" value="{{ only }}">{% endif %}
     <button class="ap-btn" type="submit">Show</button>
   </form>
-  {% set chip_labels = {'review': 'Needs review', 'upkeep': 'Needs a lure or liner', 'silent': 'Silent'} %}
+  {% set chip_labels = {'over': 'Over threshold', 'review': 'Needs review', 'upkeep': 'Needs a lure or liner', 'silent': 'Silent'} %}
   <nav class="ap-chips" aria-label="Show only">
     <a href="/?q={{ q|urlencode }}&sort={{ sort }}#traps"{% if not only %} aria-current="page"{% endif %}>All <b>{{ rows|length }}</b></a>
     {% for k, label in chip_labels.items() %}<a href="/?q={{ q|urlencode }}&sort={{ sort }}&only={{ k }}#traps"{% if only == k %} aria-current="page"{% endif %}>{{ label }} <b>{{ chips[k] }}</b></a>{% endfor %}
@@ -148,7 +155,7 @@
     <tr>
       <td><a class="name" href="/traps/{{ r.trap.id }}">{% if r.starred %}<span class="ap-starred" title="Starred">{{ icon('star') }}</span>{% endif %}{{ r.trap.name or r.trap.id }}</a><span class="sub">{{ r.trap.id }}, {{ r.trap.lure }} lure, {% if r.trap.kind == 'esp32' %}ESP32 via {{ r.trap.hub_id }}{% else %}Pi camera{% endif %}</span></td>
       <td class="wide">{{ camera_status(h) }}</td>
-      {% for sp in PESTS %}{% set n = r.week.get(sp, 0) %}<td data-label="{{ sp }}" class="one n {{ 'zero' if not n }}">{{ n }}</td>{% endfor %}
+      {% for sp in PESTS %}{% set n = r.week.get(sp, 0) %}{% set lv = r.level.state if sp == r.trap.lure else '' %}<td data-label="{{ sp }}" class="one n {{ 'zero' if not n }}{{ ' lvl-' ~ lv if lv in ('watch', 'act', 'disrupted') }}"{% if lv in ('watch', 'act', 'disrupted') %} title="{{ r.level.text }}"{% endif %}>{{ n }}</td>{% endfor %}
       {% set other = r.week.get('other_moth', 0) + r.week.get('unclassified', 0) %}<td data-label="Other" class="one n {{ 'zero' if not other }}">{{ other }}</td>
       <td data-label="To review" class="one n">{% if r.pending and public %}{{ r.pending }}{% elif r.pending %}<a href="/review">{{ r.pending }}</a>{% else %}<span class="zero">0</span>{% endif %}</td>
       <td data-label="Lure">{% if r.lure.state != 'none' and r.lure.state != 'ok' and can.act %}<a href="/traps/{{ r.trap.id }}#lure">{{ lure_badge(r.lure, short=true) }}</a>{% else %}{{ lure_badge(r.lure, short=true) }}{% endif %}</td>

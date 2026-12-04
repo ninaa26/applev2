@@ -338,6 +338,7 @@ class Block(Base):
     disrupted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     disruption_product: Mapped[str] = mapped_column(String(120), default="", server_default="")
     disrupted_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    thresholds: Mapped[dict] = mapped_column(JSON, default=dict)  # pest -> {watch, act, ...}; see thresholds.py
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     traps: Mapped[list[Trap]] = relationship(back_populates="block", order_by="Trap.id")
 
