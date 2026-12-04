@@ -101,7 +101,7 @@
   <div class="ap-section-head">
     {% set ls = rows|map(attribute='lure.state')|list %}
     <div><h2 class="ap-heading">Each trap</h2><p class="ap-caption">Catches are from the last 7 days. Lures: {{ ls|select('equalto', 'overdue')|list|length }} overdue, {{ ls|select('equalto', 'soon')|list|length }} due within a week, {{ ls|select('equalto', 'ok')|list|length }} fine{% set n = ls|select('equalto', 'none')|list|length %}{% if n %}, {{ n }} not entered{% endif %}.</p></div>
-    {% if can.manage %}<a class="ap-ui" href="/manage">Add or remove traps</a>{% endif %}
+    <div class="ap-links">{% if not public %}<a class="ap-ui" href="/preseason">Pre-season list</a>{% endif %}{% if can.manage %}<a class="ap-ui" href="/manage">Add or remove traps</a>{% endif %}</div>
   </div>
   <div class="ap-card flush ap-tablewrap">
   <table class="ap-table stack">
@@ -109,7 +109,7 @@
     <tbody>
     {% for r in rows %}{% set h = r.health %}
     <tr>
-      <td><a class="name" href="/traps/{{ r.trap.id }}">{{ r.trap.name or r.trap.id }}</a><span class="sub">{{ r.trap.id }}, {{ r.trap.lure }} lure, {% if r.trap.kind == 'esp32' %}ESP32 via {{ r.trap.hub_id }}{% else %}Pi camera{% endif %}</span></td>
+      <td><a class="name" href="/traps/{{ r.trap.id }}">{% if r.starred %}<span class="ap-starred" title="Starred">{{ icon('star') }}</span>{% endif %}{{ r.trap.name or r.trap.id }}</a><span class="sub">{{ r.trap.id }}, {{ r.trap.lure }} lure, {% if r.trap.kind == 'esp32' %}ESP32 via {{ r.trap.hub_id }}{% else %}Pi camera{% endif %}</span></td>
       <td class="wide">{{ camera_status(h) }}</td>
       {% for sp in PESTS %}{% set n = r.week.get(sp, 0) %}<td data-label="{{ sp }}" class="one n {{ 'zero' if not n }}">{{ n }}</td>{% endfor %}
       {% set other = r.week.get('other_moth', 0) + r.week.get('unclassified', 0) %}<td data-label="Other" class="one n {{ 'zero' if not other }}">{{ other }}</td>

@@ -9,6 +9,7 @@
     <h1 class="ap-title">Set up traps</h1>
     <p class="ap-lead">Add a camera to the orchard or take one out. The hub picks up changes here within a minute.</p>
   </div>
+  <div class="ap-actions"><a class="ap-btn" href="/preseason">{{ icon('printer') }}Pre-season list</a></div>
 </header>
 
 {% if error %}<div class="ap-callout crit">{{ icon('info') }}<p>{{ error }}</p></div>{% endif %}
@@ -68,6 +69,14 @@ server_url = "{{ server_url }}"</pre>
       <select name="lure">{% for sp in PESTS %}<option value="{{ sp }}">{{ SPECIES_LABELS[sp] }} ({{ sp }})</option>{% endfor %}</select></label>
     <div class="end"><button class="ap-btn primary" type="submit">Add this camera</button></div>
   </form>
+  {% set swappable = traps|selectattr('kind', 'equalto', 'esp32')|rejectattr('retired_at')|list %}
+  {% if swappable %}
+  <form class="ap-inline ap-swap" method="post" action="/manage/waiting/{{ w.code }}/swap">{{ csrf_field }}
+    <span class="ap-caption">Or put {{ w.code }} in place of a dead camera; the trap keeps its name, catches and biofix:</span>
+    <select name="trap_id" aria-label="Trap whose camera {{ w.code }} replaces">{% for t in swappable %}<option value="{{ t.id }}">{{ t.name or t.id }} ({{ t.id }}){% if health[t.id].state == 'offline' %}, offline{% endif %}</option>{% endfor %}</select>
+    <button class="ap-btn sm" type="submit" onclick="return confirm('Swap in camera {{ w.code }}? The old camera\'s key stops working.')">Swap in</button>
+  </form>
+  {% endif %}
   {% endfor %}
 </section>
 {% endif %}
@@ -104,6 +113,8 @@ server_url = "{{ server_url }}"</pre>
     <p class="ap-body">ESP32 cameras send their photos through a hub: a Raspberry Pi with no camera, on mains power, in Wi-Fi range of them.</p>
     <p class="ap-body">A new camera switched on near a hub shows up on this page by itself. A hub is added with the pairing code on its sticker.</p>
     <p class="ap-caption">Use the form for a hub, or for a camera set up by hand.</p>
+    <h3 class="ap-subheading" style="margin-top:var(--space-3)">When traps go up</h3>
+    <ul class="ap-bullets ap-small">{% for sp, when in HANG_BY.items() %}<li>{{ SPECIES_LABELS[sp] }}: {{ when }}.</li>{% endfor %}</ul>
   </aside>
 </div>
 

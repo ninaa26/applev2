@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% set nav = 'manage' if can.manage else 'overview' %}
+{% block title %}Pre-season list · Apple Pi{% endblock %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <a class="ap-back ap-noprint" href="{{ '/manage' if can.manage else '/' }}">{{ 'Set up traps' if can.manage else 'Orchard' }}</a>
+    <h1 class="ap-title">Pre-season list for {{ viewer.farm or 'every farm' }}</h1>
+    {% set todo = rows|selectattr('needs')|list %}
+    <p class="ap-lead">{{ todo|length }} of {{ rows|length }} trap{{ 's' if rows|length != 1 }} need something before the season. Made {{ today.strftime('%b %-d, %Y') }}.</p>
+  </div>
+  <div class="ap-actions ap-noprint"><button class="ap-btn primary" type="button" onclick="window.print()">{{ icon('printer') }}Print</button></div>
+</header>
+
+{% if pests %}
+<section class="ap-card ap-stack" style="gap:var(--space-2)">
+  <h2 class="ap-subheading">When traps go up</h2>
+  <ul class="ap-bullets">{% for sp in pests %}<li>{{ SPECIES_LABELS[sp] }}: {{ hang_by[sp] }}.</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% if rows %}
+<div class="ap-card flush ap-tablewrap">
+<table class="ap-table stack ap-print">
+  <thead><tr><th>Trap</th><th>Block</th><th>Lure</th><th>Battery</th><th>To do</th><th class="ap-tick">Done</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td><span class="name">{{ r.trap.name or r.trap.id }}</span><span class="sub">{{ r.trap.id }}</span></td>
+    <td data-label="Block">{{ r.trap.block.name if r.trap.block else '—' }}</td>
+    <td data-label="Lure">{{ SPECIES_LABELS[r.trap.lure] }}</td>
+    <td data-label="Battery" class="one">{{ '%.2f V'|format(r.battery) if r.battery else '—' }}</td>
+    <td data-label="To do" class="wide">{% if r.needs %}<ul class="ap-bullets ap-small">{% for n in r.needs %}<li>{{ n }}</li>{% endfor %}</ul>{% else %}<span class="ap-muted">Nothing</span>{% endif %}</td>
+    <td class="ap-tick" aria-hidden="true"><span class="ap-box"></span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="ap-caption">Battery: charge below {{ battery_low }} V. Liners: new once full or older than the liner age set on the server.</p>
+{% else %}<div class="ap-card ap-empty"><p class="ap-body ap-muted">No cameras yet.</p></div>{% endif %}
+{% endblock %}

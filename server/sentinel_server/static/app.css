@@ -409,3 +409,30 @@ button.ap-btn{font-family:var(--font-sans);appearance:none}
 .ap-also legend{font:500 13.5px/1.3 var(--font-sans);color:var(--ink);padding:0;margin-bottom:6px}
 .ap-also label{display:flex;gap:var(--space-2);align-items:center;font:400 14px/1.4 var(--font-sans)}
 .ap-also .ap-btn{align-self:flex-start;margin-top:var(--space-2)}
+
+/* Starred traps, the swap form, the pre-season list and printing */
+.ap-titlerow{display:flex;align-items:center;gap:var(--space-2)}
+.ap-star{display:inline-grid;place-items:center;width:40px;height:40px;border:0;border-radius:var(--radius-full);background:transparent;color:var(--faint);cursor:pointer}
+.ap-star:hover{background:var(--sunk);color:var(--ink)}
+.ap-star svg{width:22px;height:22px}
+.ap-star[aria-pressed="true"] svg{color:var(--warn);fill:currentColor}
+.ap-starred svg{width:14px;height:14px;margin-right:6px;vertical-align:-1px;color:var(--warn);fill:currentColor}
+.ap-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ap-links{display:flex;gap:var(--space-4);flex-wrap:wrap}
+.ap-swap{margin-top:calc(-1 * var(--space-2))}
+.ap-swap select{font:400 14px/1.4 var(--font-sans);color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);min-height:36px;padding:6px 10px}
+.ap-tick{width:56px;text-align:center}
+.ap-box{display:inline-block;width:18px;height:18px;border:1.5px solid var(--border);border-radius:3px}
+@media print{
+  .ap-side,.ap-noprint,.ap-actions{display:none!important}
+  .ap-main{padding:0!important}
+  body,.ap{background:#fff!important;color:#000!important}
+  .ap-card{border:1px solid #999!important;background:#fff!important;box-shadow:none!important}
+  .ap-table.stack thead{display:table-header-group!important}
+  .ap-table.stack,.ap-table.stack tbody{display:table!important;width:100%}
+  .ap-table.stack tbody{display:table-row-group!important}
+  .ap-table.stack tr{display:table-row!important}
+  .ap-table.stack td{display:table-cell!important;border-bottom:1px solid #ccc!important}
+  .ap-table.stack td[data-label]::before{display:none!important}
+  *{color:#000!important}
+}

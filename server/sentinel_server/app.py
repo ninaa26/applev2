@@ -154,14 +154,15 @@ EVENT_LABELS = {
     "reset_link_made": "Password reset link made", "shared": "Shown on the public address",
     "unshared": "No longer on the public address", "block_added": "Block added", "block_changed": "Block changed",
     "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed",
-    "note_note": "Note", "note_spray": "Spray", "note_upkeep": "Trap fixed or moved",
+    "camera_swapped": "Camera swapped", "note_note": "Note", "note_spray": "Spray", "note_upkeep": "Trap fixed or moved",
 }
 # The stylesheet's URL carries a hash of its contents, so a deploy never leaves a browser on a cached old copy.
 CSS_V = hashlib.sha256((HERE / "static" / "app.css").read_bytes()).hexdigest()[:12]
 _icons = templates.env.get_template("_icons.html").module  # the icon and logo macros, for every template
 templates.env.globals.update(icon=_icons.icon, mark=_icons.mark)  # type: ignore[attr-defined]  # macros are attributes mypy can't see
 templates.env.globals.update(SPECIES=SPECIES, SPECIES_LABELS=SPECIES_LABELS, PESTS=PESTS, version=__version__,
-                             EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, ROLES=ROLES, LURE_TYPES=LURE_TYPES)
+                             EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, ROLES=ROLES, LURE_TYPES=LURE_TYPES,
+                             HANG_BY=services.HANG_BY)
 
 
 def orchard_headline(rows: list[dict], hubs: list[dict]) -> str:
@@ -783,6 +784,28 @@ def create_app(start_worker: bool = False) -> FastAPI:
             raise HTTPException(422, str(e)) from e
         return RedirectResponse(f"/traps/{trap_id}#lure", status_code=303)
 
+    @app.post("/traps/{trap_id}/star")
+    def star(trap_id: str, request: Request, next: str = Form(default=""), db: Session = Depends(get_session)):
+        """Star a trap for yourself, or unstar it: starred traps go first on the Orchard page."""
+        v = viewer(request)
+        if not v.user_id:
+            raise HTTPException(403, "Log in to star traps.")
+        own_trap(db, request, trap_id)
+        services.toggle_star(db, v.user_id, trap_id)
+        return RedirectResponse(safe_next(next, f"/traps/{trap_id}"), status_code=303)
+
+    @app.get("/preseason", response_class=HTMLResponse)
+    def preseason(request: Request, db: Session = Depends(get_session)):
+        """What every trap needs before the season, to print and take round the orchard."""
+        v = viewer(request)
+        if v.public:
+            raise HTTPException(403, "This public page is view-only.")
+        rows = services.preseason(db, v.farms)
+        return templates.TemplateResponse(request, "preseason.html", {
+            "rows": rows, "hang_by": services.HANG_BY, "battery_low": services.BATTERY_LOW_V,
+            "today": services.local_date(utcnow()), "pests": sorted({r["trap"].lure for r in rows}, key=PESTS.index),
+        })
+
     @app.post("/traps/{trap_id}/notes")
     def add_note(trap_id: str, request: Request, kind: str = Form(default="note"), text: str = Form(default=""),
                  on: str = Form(default=""), also: list[str] = Form(default=[]), db: Session = Depends(get_session),
@@ -934,6 +957,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
         rows = []
         v = viewer(request)
         traps = services.camera_traps(db, v.farms)
+        stars = services.starred(db, v.user_id)
         now = utcnow()
         for t in traps:
             card = services.open_card(db, t.id)
@@ -942,8 +966,9 @@ def create_app(start_worker: bool = False) -> FastAPI:
                 "pending": len(services.pending_reviews(db, t.id)), "card": card,
                 "liner_days": (now - card.installed_at).total_seconds() / 86400 if card else 0,
                 "pheno": services.phenology_status(db, t), "lure": services.lure_status(db, t),
-                "fullness": services.liner_fullness(db, card),
+                "fullness": services.liner_fullness(db, card), "starred": t.id in stars,
             })
+        rows.sort(key=lambda r: not r["starred"])  # stable: starred first, then as before
         events_q = services.on_farms(select(Event), v.farms, Event.farm_id)
         if v.public:  # the internet sees what happened to the traps, not who did it or who was invited
             events_q = events_q.where(Event.trap_id.is_not(None), Event.kind.not_like("note_%"))
@@ -952,7 +977,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
                  "cameras": sum(t.hub_id == h.id for t in traps)} for h in services.hubs(db, v.farms)]
         return templates.TemplateResponse(request, "overview.html", {
             "rows": rows, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
-            "today": services.local_date(now), "liner_max_days": get_settings().liner_max_days,
+            "today": services.local_date(now), "liner_max_days": get_settings().liner_max_days, "stars": stars,
         })
 
     @app.get("/traps/{trap_id}", response_class=HTMLResponse)
@@ -983,6 +1008,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "lure": services.lure_status(db, trap), "lure_kinds": services.LURE_KINDS_FOR,
             "lures": list(db.scalars(select(Lure).where(Lure.trap_id == trap_id).order_by(Lure.put_in_on.desc()).limit(8))),
             "fullness": services.liner_fullness(db, services.open_card(db, trap_id)), "now": utcnow(),
+            "starred": trap_id in services.starred(db, v.user_id),
             "events": events, "names": {} if v.public else who_names(db, events), "note_kinds": services.NOTE_KINDS,
             "farm_traps": [t for t in services.camera_traps(db, frozenset({trap.farm_id}) if trap.farm_id else None)
                            if t.id != trap_id],
@@ -1045,6 +1071,17 @@ def create_app(start_worker: bool = False) -> FastAPI:
         try:
             trap = fleet.add_waiting_camera(db, code, trap_id.strip(), name.strip()[:120], block.strip()[:120], lure,
                                             farms=v.farms)
+        except ValueError as e:
+            return manage_page(request, db, error=str(e), status_code=422)
+        return manage_page(request, db, new_key={"trap": trap, "key": None, "why": "paired"})
+
+    @app.post("/manage/waiting/{code}/swap", response_class=HTMLResponse)
+    def manage_swap_waiting(code: str, request: Request, trap_id: str = Form(...), db: Session = Depends(get_session),
+                            v: auth.Viewer = need("manage")):
+        """A waiting camera takes the place of a trap's dead one; the trap keeps its name, catches and biofix."""
+        trap = own_trap(db, request, trap_id)
+        try:
+            fleet.swap_waiting_camera(db, code, trap, farms=v.farms)
         except ValueError as e:
             return manage_page(request, db, error=str(e), status_code=422)
         return manage_page(request, db, new_key={"trap": trap, "key": None, "why": "paired"})

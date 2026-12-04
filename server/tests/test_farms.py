@@ -110,7 +110,7 @@ def test_two_farms_never_see_each_others_traps(two_farms):
         form = {"csrf": csrf, "label": "CM", "trap_id": "Z9", "lure": "CM", "date": "", "species": "CM", "kind": "1X"}
         for method, path in routes:
             r = client.request(method, path, data=form if method == "POST" else None, follow_redirects=False)
-            if path.startswith("/manage/waiting/"):  # the form comes back with the same words as for a made-up code
+            if path.startswith("/manage/waiting/") and not path.endswith("/swap"):  # same words as for a made-up code
                 assert r.status_code == 422 and "is waiting to be added" in r.text
                 continue
             assert r.status_code == 404, (method, path, r.status_code)
@@ -131,6 +131,8 @@ def test_two_farms_never_see_each_others_traps(two_farms):
         assert r.status_code == 422
         r = client.post(f"/manage/waiting/{a['code']}", data={"csrf": csrf, "trap_id": "B9"})
         assert r.status_code == 422
+        r = client.post(f"/manage/waiting/{a['code']}/swap", data={"csrf": csrf, "trap_id": b["trap_id"]})
+        assert r.status_code == 422 and "is waiting to be added" in r.text  # nor swapped into one of B's traps
         # "all" sends firmware to this farm's cameras only
         client.post("/manage/firmware/target", data={"csrf": csrf, "version": "", "trap_id": "all"})
 
