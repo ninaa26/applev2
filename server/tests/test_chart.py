@@ -119,3 +119,26 @@ def test_the_chart_on_the_trap_page_and_as_a_picture():
     with TestClient(create_app()) as visitor:
         page = visitor.get("/traps/T1", headers={"Tailscale-Funnel-Request": "1"}).text
         assert "<form" not in page and "ap-tchart" in page
+
+
+def test_stage_strip_and_temperature_band():
+    today = _setup()
+    with session_scope() as db:
+        early = chart.build(db, db.get_one(Trap, "T1"), today - timedelta(days=85), today - timedelta(days=50))
+        # 10 DD50 a day from the biofix 80 days ago (the biofix day counts): 50 on its 5th day, 220 on its 22nd
+        assert [(a, b, name) for a, b, name in early.stages] == [
+            (today - timedelta(days=80), today - timedelta(days=77), "1st flight"),
+            (today - timedelta(days=76), today - timedelta(days=60), "Egg laying"),
+            (today - timedelta(days=59), today - timedelta(days=50), "Egg hatch")]
+        assert early.temps[today - timedelta(days=60)] == (70.0, 50.0) and not early.temps_forecast
+        g = chart.geometry(early, 360)
+        assert len(g["stages"]) == 3 and g["temp"]["lo"] == 50 and g["temp"]["hi"] == 70
+        assert g["xlabel_y"] > g["temp"]["y"] + g["temp"]["h"] and g["strip_y"] >= 0
+        assert chart.stage_at("OBLR", 600) == "Larvae in terminals" and chart.stage_at("PC", 10) == ""
+        assert chart.span_temps(early.temps, today - timedelta(days=60), today - timedelta(days=54)) == (70.0, 50.0)
+    with TestClient(create_app()) as client:
+        _login(client)
+        page = client.get("/traps/T1?period=7").text
+        assert 'class="s-stages"' in page and 'class="s-temps"' in page and "Low, high °F" in page
+        assert "Stage, from degree days since biofix: 2nd generation" not in page  # 810 DD: still egg hatch
+        assert "Stage, from degree days since biofix: Egg hatch" in page and "<td class=\"n\">50, 70</td>" in page
