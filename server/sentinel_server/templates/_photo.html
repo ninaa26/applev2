@@ -5,7 +5,7 @@
 <svg viewBox="0 0 {{ cap.width }} {{ cap.height }}" preserveAspectRatio="none" aria-hidden="true">
   {%- set fs = [cap.width, cap.height]|max / 48 %}
   {%- for b in boxes %}
-  <g class="bx {{ b.kind }}{{ ' cand' if not b.counted }}" data-label="{{ b.label }}"{% if b.track_id %} data-track="{{ b.track_id }}"{% endif %}{% if b.det_id %} data-det="{{ b.det_id }}"{% endif %}>
+  <g class="bx {{ b.kind }}{{ ' cand' if not b.counted }}" data-label="{{ b.label }}" data-n="{{ b.n }}"{% if b.track_id %} data-track="{{ b.track_id }}"{% endif %}{% if b.det_id %} data-det="{{ b.det_id }}"{% endif %}>
     <rect x="{{ b.x1 }}" y="{{ b.y1 }}" width="{{ b.x2 - b.x1 }}" height="{{ b.y2 - b.y1 }}"/>
     <text x="{{ b.x1 }}" y="{{ b.y1 - fs * 0.3 if b.y1 > fs * 1.2 else b.y2 + fs }}" font-size="{{ '%.1f'|format(fs) }}" stroke-width="{{ '%.1f'|format(fs / 4) }}">{{ b.sure }}</text>
     <title>{{ SPECIES_LABELS.get(b.label, b.label) }}{% if b.reviewed %}, checked by a person{% elif b.conf %}, {{ '%.0f'|format(b.conf * 100) }}% sure{% endif %} · {{ {'new': 'new in this photo', 'before': 'counted before', 'missed': 'counted before, not found in this photo'}[b.kind] }}{{ ', not counted yet' if not b.counted and b.label not in ('other_insect', 'debris') }}</title>
@@ -28,8 +28,8 @@
 
 {# photo_viewer(cap, boxes, species, before=None, before_boxes=None): the photo, its tools and legend. `species`:
    photos.species_counts; `before`: the photo before it, shown beside it on request. #}
-{% macro photo_viewer(cap, boxes, species, before=None, before_boxes=[]) -%}
-<div class="ap-viewer" data-viewer>
+{% macro photo_viewer(cap, boxes, species, before=None, before_boxes=[], edit=False, csrf='') -%}
+<div class="ap-viewer" data-viewer{% if edit %} data-capture="{{ cap.id }}" data-csrf="{{ csrf }}"{% endif %}>
   <div class="ap-viewer-tools" role="toolbar" aria-label="Photo tools">
     <div class="ap-seg" data-zoom-controls>
       <button type="button" data-zoom-out aria-label="Zoom out">−</button>
@@ -38,7 +38,28 @@
     </div>
     <button type="button" class="ap-btn sm ghost" data-labels aria-pressed="true">Names on boxes</button>
     {% if before %}<button type="button" class="ap-btn sm ghost" data-compare aria-pressed="false">Beside the photo before</button>{% endif %}
+    {% if edit %}<button type="button" class="ap-btn sm" data-edit>Fix boxes</button>{% endif %}
   </div>
+  {% if edit %}
+  <div class="ap-editbar" data-editbar hidden>
+    <p class="ap-caption ap-status" data-status aria-live="polite">Tap a box to change it.</p>
+    <div class="ap-toolbar">
+      <button type="button" class="ap-btn sm" data-tool="add" aria-pressed="false" title="Draw a box, or tap where the insect is (A)">{{ icon('plus') }}Add a box</button>
+      <button type="button" class="ap-btn sm" data-act="dup" title="Duplicate (D)">Duplicate</button>
+      <button type="button" class="ap-btn sm danger" data-act="del" title="Not an insect (Delete)">Remove</button>
+      <label class="ap-field inline"><span>Species</span><select data-species>{% for sp in SPECIES %}<option value="{{ sp }}">{{ loop.index }} · {{ SPECIES_LABELS[sp] }}</option>{% endfor %}</select></label>
+      <label class="ap-field inline"><span>Insects in the box</span><input type="number" min="1" max="50" value="1" data-n inputmode="numeric"></label>
+    </div>
+    <div class="ap-toolbar">
+      <button type="button" class="ap-btn sm ghost" data-act="undo" title="Undo (Ctrl Z)">Undo</button>
+      <button type="button" class="ap-btn sm ghost" data-act="redo" title="Redo (Ctrl Shift Z)">Redo</button>
+      <span class="ap-grow"></span>
+      <button type="button" class="ap-btn sm ghost" data-act="cancel">Cancel</button>
+      <button type="button" class="ap-btn sm primary" data-act="save">{{ icon('check') }}Save</button>
+    </div>
+    <p class="ap-caption ap-keys">On a computer: A add, D duplicate, Delete remove, 1 to 6 species, arrows move (Shift: further), Tab next box, Ctrl Z undo, Ctrl Shift Z redo, Ctrl S save, Esc stop. A removed box is marked not an insect on every photo of this liner; an added one counts from this photo on.</p>
+  </div>
+  {% endif %}
   {% if species %}
   <div class="ap-chips ap-filter" role="group" aria-label="Show only one species">
     {% for s in species %}<button type="button" data-only="{{ s.label }}" aria-pressed="false"><i class="ap-dot sp-{{ s.label }}"></i>{{ SPECIES_LABELS.get(s.label, s.label) }} <b>{{ s.n }}</b></button>{% endfor %}

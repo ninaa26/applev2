@@ -133,6 +133,13 @@ class Capture(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     model_version: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # A person's corrections (who made each is in Correction): the count of each species new in this photo, typed
+    # in when fixing boxes is too slow; left out of every count (a junk photo); its problem dealt with; and
+    # every box on it looked over.
+    count_fix: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    ignored_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    fixed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     detections: Mapped[list[Detection]] = relationship(back_populates="capture", cascade="all, delete-orphan")
 
 
@@ -198,6 +205,23 @@ class Review(Base):
     track_id: Mapped[int] = mapped_column(ForeignKey("tracks.id"), index=True)
     label: Mapped[str] = mapped_column(String(16))
     reviewer: Mapped[str] = mapped_column(String(60), default="")
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=_actor)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Correction(Base):
+    """One change a person made on a photo: a box added, moved, relabelled or removed (add, move, label, delete),
+    a count typed in (count), the photo left out of the counts or brought back (ignore, unignore), its problem
+    marked fixed (fixed) or all its boxes looked over (checked). Label and delete also write a Review, which is
+    what training reads."""
+
+    __tablename__ = "corrections"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    capture_id: Mapped[int] = mapped_column(ForeignKey("captures.id"), index=True)
+    track_id: Mapped[int | None] = mapped_column(ForeignKey("tracks.id"), nullable=True, index=True)
+    action: Mapped[str] = mapped_column(String(16))
+    before: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    after: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=_actor)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
