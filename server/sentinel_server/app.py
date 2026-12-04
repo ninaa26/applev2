@@ -845,8 +845,9 @@ def create_app(start_worker: bool = False) -> FastAPI:
                 for w in weeks:
                     n = r.counts[w]
                     levels[(r.trap.id, w)] = rl.level(None if n is None else n * 7 if per_day else n, w)
+        doubt = health.count_doubts(db, shown, {w: (w - timedelta(days=6), w) for w in weeks})
         return templates.TemplateResponse(request, "weeks.html", {
-            "levels": levels, "threshold": thresholds.for_block(None, species),
+            "levels": levels, "doubt": doubt, "threshold": thresholds.for_block(None, species),
             "no_threshold": thresholds.NO_THRESHOLD.get(species), "small_trap_note": thresholds.SMALL_TRAP_NOTE,
             "species": species, "lures": lures, "per_day": per_day, "span": span, "weeks": weeks, "today": today,
             "table": table, "others": len(traps) - len(shown),
@@ -1113,8 +1114,10 @@ def create_app(start_worker: bool = False) -> FastAPI:
         events = list(db.scalars(events_q.order_by(Event.at.desc()).limit(12)))
         hubs = [{"trap": h, "health": services.hub_health(h),
                  "cameras": sum(t.hub_id == h.id for t in traps)} for h in services.hubs(db, v.farms)]
+        ws = catches.window_starts(services.local_date(now))
+        doubt = health.count_doubts(db, traps, {k: (ws[k], services.local_date(now)) for k, _ in catches.WINDOWS}, now)
         return templates.TemplateResponse(request, "overview.html", {
-            "rows": rows, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
+            "rows": rows, "doubt": doubt, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
             "today": services.local_date(now), "liner_max_days": max_days, "stars": stars,
             "counts": catches.count_table(db, [r["trap"] for r in rows], services.local_date(now)), "windows": catches.WINDOWS,
             "window_starts": catches.window_starts(services.local_date(now)), "now": now, "heard_24h": heard_24h,
