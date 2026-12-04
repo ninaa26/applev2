@@ -12,7 +12,7 @@ import secrets
 import threading
 from collections import Counter
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -32,6 +32,7 @@ from . import __version__, auth, fleet, mail, services, weather
 from .db import get_session, init_db, session_scope
 from .models import (
     ACTOR,
+    LURE_TYPES,
     PESTS,
     ROLES,
     SPECIES,
@@ -44,6 +45,7 @@ from .models import (
     Farm,
     Firmware,
     LoginSession,
+    Lure,
     Membership,
     Review,
     Track,
@@ -151,14 +153,14 @@ EVENT_LABELS = {
     "invite_cancelled": "Invite cancelled", "role_changed": "Role changed", "person_removed": "Taken off the farm",
     "reset_link_made": "Password reset link made", "shared": "Shown on the public address",
     "unshared": "No longer on the public address", "block_added": "Block added", "block_changed": "Block changed",
-    "trap_moved": "Moved to a block",
+    "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed",
 }
 # The stylesheet's URL carries a hash of its contents, so a deploy never leaves a browser on a cached old copy.
 CSS_V = hashlib.sha256((HERE / "static" / "app.css").read_bytes()).hexdigest()[:12]
 _icons = templates.env.get_template("_icons.html").module  # the icon and logo macros, for every template
 templates.env.globals.update(icon=_icons.icon, mark=_icons.mark)  # type: ignore[attr-defined]  # macros are attributes mypy can't see
 templates.env.globals.update(SPECIES=SPECIES, SPECIES_LABELS=SPECIES_LABELS, PESTS=PESTS, version=__version__,
-                             EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, ROLES=ROLES)
+                             EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, ROLES=ROLES, LURE_TYPES=LURE_TYPES)
 
 
 def orchard_headline(rows: list[dict], hubs: list[dict]) -> str:
@@ -761,13 +763,66 @@ def create_app(start_worker: bool = False) -> FastAPI:
         services.move_trap(db, own_trap(db, request, trap_id), block)
         return RedirectResponse(f"/traps/{trap_id}", status_code=303)
 
+    def parse_day(text: str) -> date:
+        """A date from a form, today when empty."""
+        if not text.strip():
+            return services.local_date(utcnow())
+        try:
+            return datetime.strptime(text.strip(), "%Y-%m-%d").date()
+        except ValueError:
+            raise HTTPException(422, "The date must be a date, like 2026-06-01.") from None
+
+    @app.post("/traps/{trap_id}/lure")
+    def new_lure(trap_id: str, request: Request, species: str = Form(...), kind: str = Form(...),
+                 on: str = Form(default=""), db: Session = Depends(get_session), _: auth.Viewer = need("act")):
+        trap = own_trap(db, request, trap_id)
+        try:
+            services.record_lure(db, trap, species, kind, parse_day(on))
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return RedirectResponse(f"/traps/{trap_id}#lure", status_code=303)
+
+    @app.post("/blocks/{block_id}/lure")
+    def block_lure(block_id: int, request: Request, species: str = Form(...), kind: str = Form(...),
+                   on: str = Form(default=""), db: Session = Depends(get_session), _: auth.Viewer = need("act")):
+        """One new lure in every working trap for this pest in the block."""
+        block = own_block(db, request, block_id)
+        day = parse_day(on)
+        traps = [t for t in block.traps if t.retired_at is None and t.kind != "hub" and t.lure == species]
+        if not traps:
+            raise HTTPException(422, "No traps for this pest in the block.")
+        try:
+            for trap in traps:
+                services.record_lure(db, trap, species, kind, day)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return RedirectResponse(f"/blocks/{block_id}", status_code=303)
+
+    @app.post("/manage/lure-days")
+    async def lure_days(request: Request, db: Session = Depends(get_session), v: auth.Viewer = need("manage")):
+        """How long each type of lure lasts on this farm, in days."""
+        farm = db.get(Farm, v.farm_id) if v.farm_id else None
+        if farm is None:
+            raise HTTPException(422, "Pick a farm first.")
+        form = await request.form()
+        days = {}
+        for kind in LURE_TYPES:
+            text = str(form.get(f"days_{kind}", "")).strip()
+            if text:
+                if not text.isdigit() or not 1 <= int(text) <= 365:
+                    raise HTTPException(422, "Days must be a whole number from 1 to 365.")
+                days[kind] = int(text)
+        services.set_lure_days(db, farm, days)
+        return RedirectResponse("/manage#lures", status_code=303)
+
     def block_page(request: Request, db: Session, block: Block, error: str | None = None, status_code: int = 200):
         traps = [t for t in block.traps if t.retired_at is None and t.kind != "hub"]
-        cameras = [{"trap": t, "health": services.trap_health(db, t)} for t in traps]
+        cameras = [{"trap": t, "health": services.trap_health(db, t), "lure": services.lure_status(db, t)} for t in traps]
         per_species = Counter(t.lure for t in traps)
         return templates.TemplateResponse(request, "block.html", {
             "block": block, "cameras": cameras, "per_species": [(sp, per_species[sp]) for sp in PESTS if per_species[sp]],
-            "advice": services.block_advice(block), "error": error,
+            "advice": services.block_advice(block), "error": error, "lure_kinds": services.LURE_KINDS_FOR,
+            "today": services.local_date(utcnow()),
         }, status_code=status_code)
 
     @app.get("/blocks/{block_id}", response_class=HTMLResponse)
@@ -871,7 +926,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
                 "trap": t, "health": services.trap_health(db, t), "week": services.week_counts(db, t.id),
                 "pending": len(services.pending_reviews(db, t.id)), "card": card,
                 "liner_days": (now - card.installed_at).total_seconds() / 86400 if card else 0,
-                "pheno": services.phenology_status(db, t),
+                "pheno": services.phenology_status(db, t), "lure": services.lure_status(db, t),
             })
         events_q = services.on_farms(select(Event), v.farms, Event.farm_id)
         if v.public:  # the internet sees what happened to the traps, not who did it or who was invited
@@ -904,6 +959,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "pheno": services.phenology_status(db, trap), "pending": len(services.pending_reviews(db, trap_id)),
             "checks": services.spot_checks(db, trap_id), "today": services.local_date(utcnow()),
             "blocks": services.blocks(db, frozenset({trap.farm_id}) if trap.farm_id else None),
+            "lure": services.lure_status(db, trap), "lure_kinds": services.LURE_KINDS_FOR,
+            "lures": list(db.scalars(select(Lure).where(Lure.trap_id == trap_id).order_by(Lure.put_in_on.desc()).limit(8))),
         })
 
     @app.get("/traps/{trap_id}/photos", response_class=HTMLResponse)
@@ -930,6 +987,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "firmware": list(db.scalars(select(Firmware).order_by(Firmware.uploaded_at.desc()))),
             "esp32s": [t for t in traps if t.kind == "esp32" and t.retired_at is None],
             "blocks": services.blocks(db, viewer(request).farms),
+            "farm": db.get(Farm, viewer(request).farm_id) if viewer(request).farm_id else None,
         }, status_code=status_code)
 
     @app.get("/manage", response_class=HTMLResponse)

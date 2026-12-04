@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_status.html" import camera_status %}
+{% from "_status.html" import camera_status, lure_badge, lure_fields %}
 {% set nav = 'manage' if can.manage else 'overview' %}
 {% block title %}{{ block.name }} · Apple Pi{% endblock %}
 {% block main %}
@@ -18,17 +18,31 @@
     <h2 class="ap-subheading" id="traps">Traps in this block</h2>
     {% if cameras %}
     <div class="ap-tablewrap"><table class="ap-table stack">
-      <thead><tr><th>Trap</th><th>Lure</th><th>Status</th></tr></thead>
+      <thead><tr><th>Trap</th><th>Pest</th><th>Lure</th><th>Status</th></tr></thead>
       <tbody>
       {% for r in cameras %}
       <tr>
         <td><a class="name" href="/traps/{{ r.trap.id }}">{{ r.trap.name or r.trap.id }}</a><span class="sub">{{ r.trap.id }}</span></td>
-        <td data-label="Lure"><span class="ap-sp"><i class="ap-dot sp-{{ r.trap.lure }}"></i>{{ SPECIES_LABELS[r.trap.lure] }}</span></td>
+        <td data-label="Pest"><span class="ap-sp"><i class="ap-dot sp-{{ r.trap.lure }}"></i>{{ SPECIES_LABELS[r.trap.lure] }}</span></td>
+        <td data-label="Lure">{{ lure_badge(r.lure, short=true) }}</td>
         <td data-label="Status">{{ camera_status(r.health) }}</td>
       </tr>
       {% endfor %}
       </tbody>
     </table></div>
+    {% if can.act %}
+    {% for sp, n in per_species %}
+    <details class="ap-pop">
+      <summary class="ap-btn">New lure in the {{ n }} {{ SPECIES_LABELS[sp]|lower }} trap{{ 's' if n != 1 }}</summary>
+      <form method="post" action="/blocks/{{ block.id }}/lure">{{ csrf_field }}
+        <h3 class="ap-subheading">New lure for all {{ n }} {{ SPECIES_LABELS[sp]|lower }} trap{{ 's' if n != 1 }} in {{ block.name }}</h3>
+        <p class="ap-caption">{% for r in cameras if r.trap.lure == sp %}{{ r.trap.name or r.trap.id }}{{ ', ' if not loop.last }}{% endfor %}. The lure in each is taken as replaced on this day.</p>
+        {{ lure_fields({sp: lure_kinds[sp]}, sp, today) }}
+        <button class="ap-btn primary" type="submit">Save for {{ n }} trap{{ 's' if n != 1 }}</button>
+      </form>
+    </details>
+    {% endfor %}
+    {% endif %}
     <p class="ap-caption">{% for sp, n in per_species %}{{ n }} {{ SPECIES_LABELS[sp]|lower }} trap{{ 's' if n != 1 }}{{ ', ' if not loop.last }}{% endfor %}.</p>
     {% else %}<p class="ap-body ap-muted">No traps in this block yet. Pick it when adding a trap, or move a trap here from its page.</p>{% endif %}
   </section>

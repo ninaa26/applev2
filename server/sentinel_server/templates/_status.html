@@ -49,3 +49,24 @@
 {% macro species_key() -%}
 <div class="ap-key">{% for sp in CHART_SPECIES %}<span class="ap-sp"><i class="ap-dot sp-{{ sp }}"></i>{{ SPECIES_LABELS[sp] }}</span>{% endfor %}</div>
 {%- endmacro %}
+
+{# The lure in a trap (services.lure_status): red when overdue, pink with a week or less left. #}
+{% macro lure_badge(l, short=false) -%}
+{% if l.state == 'none' %}<span class="ap-badge plain">{{ 'Not entered' if short else 'No lure entered' }}</span>
+{% elif l.state == 'overdue' %}<span class="ap-badge crit" title="{{ l.label }}, in since {{ l.lure.put_in_on.strftime('%b %-d') }}">{{ '' if short else 'Lure ' }}{{ -l.left }} day{{ 's' if l.left != -1 }} overdue</span>
+{% elif l.state == 'soon' %}<span class="ap-badge warn" title="{{ l.label }}, due {{ l.due.strftime('%b %-d') }}">{{ '' if short else 'Lure: ' }}{{ l.left }} day{{ 's' if l.left != 1 }} left</span>
+{% else %}<span class="ap-badge ok" title="{{ l.label }}, due {{ l.due.strftime('%b %-d') }}">{{ '' if short else 'Lure: ' }}{{ l.left }} days left</span>{% endif %}
+{%- endmacro %}
+
+{# The form for a new lure: pest and type, and the day it went in (today unless changed). #}
+{% macro lure_fields(lure_kinds, species, today) -%}
+<label class="ap-field"><span>Lure</span>
+  <select name="kind">{% for sp, kinds in lure_kinds.items() %}<optgroup label="{{ SPECIES_LABELS[sp] }}">{% for k in kinds %}<option value="{{ k }}" data-species="{{ sp }}"{{ ' selected' if sp == species and loop.first }}>{{ LURE_TYPES[k][0] }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+</label>
+<input type="hidden" name="species" value="{{ species }}">
+<label class="ap-field"><span>Put in on</span><input type="date" name="on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}" required></label>
+<script>{# the pest goes with the lure type picked #}
+  document.currentScript.parentElement.querySelectorAll('select[name=kind]').forEach(s => {
+    const sync = () => s.form.species.value = s.selectedOptions[0].dataset.species; s.addEventListener('change', sync); sync(); });
+</script>
+{%- endmacro %}
