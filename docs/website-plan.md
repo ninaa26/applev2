@@ -97,7 +97,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | done |
 | 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | done (generation reminders wait for stage 5) |
 | 4 | Weekly catch history, tiles and export | Cornell network tables, Trapview, iSCOUT | done: week table and downloads (4a); Orchard count table, trap-page counts, find, sort and chips (4b). Grouping by pest and the over-threshold chip wait for stage 5's thresholds |
-| 5 | Timing chart with thresholds | Semios, NEWA, CCE | 5a done: watch and act thresholds per block (Thresholds page, history in events), colours on every count, over-threshold chip, bars by pest, the disruption rule, Modified PETE windows, OFM and OBLR notes. 5b (the chart) and 5c (DD table, biofix page) next |
+| 5 | Timing chart with thresholds | Semios, NEWA, CCE | 5a done: thresholds per block, colours, chip, pest bars, disruption rule, Modified PETE. 5b done: the trap's timing chart (bars, DD line projected past today, markers, spray windows, threshold lines, 7/30/season/dates, per day/running total/7-day average, legend toggles, bars open photos, numbers and table below, CSV and picture downloads). 5c next: DD table, coming events, ahead or behind, farm biofix page, orchard chart per pest, temperature band and stage strip |
 | 6 | Timing rules matched to NEWA | Cornell IPM, NEWA | needs the other person's look |
 | 7 | New and already-counted boxes, box correction | Trapview, iSCOUT | |
 | 8 | Alerts and the weekly report | Trapview, Semios, FarmSense | |

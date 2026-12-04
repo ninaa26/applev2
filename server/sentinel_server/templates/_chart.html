@@ -1,0 +1,49 @@
+{# The timing chart (chart.py): one drawing at one width. Colours come from the page's own variables, with
+   fallbacks so the downloaded picture looks the same on its own. #}
+{% macro timing_svg(c, g, trap_id, standalone=false) -%}
+<svg class="ap-tchart{{ ' narrow' if g.narrow else ' wide' }}" viewBox="0 0 {{ g.width }} {{ g.height }}" width="{{ g.width if standalone else '100%' }}"{% if standalone %} height="{{ g.height }}" xmlns="http://www.w3.org/2000/svg"{% endif %} role="img" aria-labelledby="tc-title-{{ g.width }}" font-family="Hanken Grotesk, -apple-system, Segoe UI, sans-serif">
+  <title id="tc-title-{{ g.width }}">{{ SPECIES_LABELS[c.trap.lure] }} catches at {{ c.trap.name or c.trap.id }}, {{ c.start.strftime('%b %-d') }} to {{ c.end.strftime('%b %-d') }}{% if c.dd %}, with degree days since biofix{% endif %}. Every number is listed in the table under the chart.</title>
+  <style>
+    .tc-axis{fill:var(--faint,#5e534c);font-size:11px}
+    .tc-grid{stroke:var(--rule,#e3dbd0);stroke-width:1}
+    .tc-bar{fill:var(--ink,#251c16);opacity:.82}
+    .tc-bar.today{opacity:.35}
+    .tc-bar.lvl-watch{fill:var(--rose,#c96f7d)}.tc-bar.lvl-act{fill:var(--red,#b2361f)}.tc-bar.lvl-ok{fill:var(--ok,#4b5e0e)}
+    .tc-unsure{fill:var(--surface,#fff);opacity:.55}
+    .tc-missing{fill:none;stroke:var(--muted,#483d37);stroke-dasharray:2 2;opacity:.7}
+    .tc-n{fill:var(--muted,#483d37);font-size:10px;text-anchor:middle}
+    .tc-dd{fill:none;stroke:var(--moss,#4b5e0e);stroke-width:2.2}
+    .tc-proj{fill:none;stroke:var(--moss,#4b5e0e);stroke-width:2.2;stroke-dasharray:3 4}
+    .tc-ms{fill:var(--moss,#4b5e0e)}.tc-ms-t{fill:var(--moss,#4b5e0e);font-size:10.5px;font-weight:600}
+    .tc-line{stroke-width:1.5;stroke-dasharray:6 4}.tc-line.watch{stroke:var(--rose,#c96f7d)}.tc-line.act{stroke:var(--red,#b2361f)}
+    .tc-line-t{font-size:10px;font-weight:600}.tc-line-t.watch{fill:var(--rose-ink,#8a3442)}.tc-line-t.act{fill:var(--red,#b2361f)}
+    .tc-mark{stroke:var(--muted,#483d37);stroke-width:1;stroke-dasharray:3 3}
+    .tc-mark.first,.tc-mark.biofix{stroke:var(--ink,#251c16);stroke-dasharray:none;stroke-width:1.5}
+    .tc-mark-t{fill:var(--muted,#483d37);font-size:9.5px}
+    .tc-band{fill:var(--moss-soft,#e1e9d2);opacity:.7}
+    .tc-today{stroke:var(--ink,#251c16);stroke-width:1}.tc-today-t{fill:var(--ink,#251c16);font-size:10px;font-weight:600}
+  </style>
+  {% for b in g.bands %}<rect class="tc-band s-bands" x="{{ '%.1f'|format(b.x) }}" y="{{ g.top }}" width="{{ '%.1f'|format(b.w) }}" height="{{ g.plot_h }}"><title>{{ b.text }}</title></rect>{% endfor %}
+  {% for t in g.yticks %}<line class="tc-grid" x1="{{ g.left }}" x2="{{ g.left + g.plot_w }}" y1="{{ '%.1f'|format(t.y) }}" y2="{{ '%.1f'|format(t.y) }}"/><text class="tc-axis" x="{{ g.left - 5 }}" y="{{ '%.1f'|format(t.y + 4) }}" text-anchor="end">{{ t.text }}</text>{% endfor %}
+  {% for t in g.ddticks %}<text class="tc-axis s-dd" x="{{ g.left + g.plot_w + 5 }}" y="{{ '%.1f'|format(t.y + 4) }}" fill="var(--moss,#4b5e0e)">{{ t.text }}</text>{% endfor %}
+  <text class="tc-axis" x="{{ g.left - 5 }}" y="{{ g.top - 9 }}" text-anchor="end">moths</text>
+  {% if g.ddticks %}<text class="tc-axis s-dd" x="{{ g.left + g.plot_w + 5 }}" y="{{ g.top - 9 }}">DD</text>{% endif %}
+  <g class="s-bars">
+  {% for b in g.bars %}{% set bar = b.bar %}
+    {% if b.missing %}<rect class="tc-missing" x="{{ '%.1f'|format(b.x) }}" y="{{ g.base_y - 6 }}" width="{{ '%.1f'|format([b.w, 1]|max) }}" height="6"><title>{{ bar.label }}: no usable photo</title></rect>
+    {% else %}<a href="/traps/{{ trap_id }}/photos?from={{ bar.start.isoformat() }}&amp;to={{ bar.end.isoformat() }}"><rect class="tc-bar{{ ' today' if bar.today }}{{ ' lvl-' ~ bar.level if bar.level }}" x="{{ '%.1f'|format(b.x) }}" y="{{ '%.1f'|format(b.y) }}" width="{{ '%.1f'|format([b.w, 1]|max) }}" height="{{ '%.1f'|format(b.h) }}"><title>{{ bar.label }}: {{ bar.n|round(1)|replace('.0', '') }}{% if bar.unsure %} ({{ bar.unsure }} not yet confirmed){% endif %}{% if bar.today %}, not over yet{% endif %}</title></rect>{% if b.h_unsure %}<rect class="tc-unsure" x="{{ '%.1f'|format(b.x) }}" y="{{ '%.1f'|format(b.y) }}" width="{{ '%.1f'|format([b.w, 1]|max) }}" height="{{ '%.1f'|format(b.h_unsure) }}" pointer-events="none"/>{% endif %}</a>
+      {% if b.show_n %}<text class="tc-n" x="{{ '%.1f'|format(b.x + b.w / 2) }}" y="{{ '%.1f'|format(b.label_y) }}">{{ bar.n|round(1)|replace('.0', '') }}</text>{% endif %}{% endif %}
+  {% endfor %}
+  </g>
+  <g class="s-thresholds">{% for l in g.lines %}<line class="tc-line {{ l.kind }}" x1="{{ g.left }}" x2="{{ g.left + g.plot_w }}" y1="{{ '%.1f'|format(l.y) }}" y2="{{ '%.1f'|format(l.y) }}"/><text class="tc-line-t {{ l.kind }}" x="{{ g.left + 4 }}" y="{{ '%.1f'|format(l.y - 4) }}">{{ l.kind|capitalize }} {{ l.v|round(1)|replace('.0', '') }}</text>{% endfor %}</g>
+  <g class="s-dd">
+    {% if g.dd_path %}<path class="tc-dd" d="{{ g.dd_path }}"/>{% endif %}
+    {% if g.proj_path %}<path class="tc-proj" d="{{ g.proj_path }}"/>{% endif %}
+    {% for m in g.milestones %}<circle class="tc-ms" cx="{{ '%.1f'|format(m.x) }}" cy="{{ '%.1f'|format(m.y) }}" r="3.5"><title>{{ m.text }}: {{ m.on.strftime('%b %-d') }}{{ ', projected' if m.projected }}</title></circle>{% if not g.narrow %}<text class="tc-ms-t" x="{{ '%.1f'|format(m.x - 6) }}" y="{{ '%.1f'|format(m.ty) }}" text-anchor="end" paint-order="stroke" stroke="var(--surface,#fff)" stroke-width="3">{{ m.text }}</text>{% endif %}{% endfor %}
+  </g>
+  <g class="s-events">{% for mk in g.markers %}<line class="tc-mark {{ mk.m.kind }}" x1="{{ '%.1f'|format(mk.x) }}" x2="{{ '%.1f'|format(mk.x) }}" y1="{{ g.top }}" y2="{{ g.base_y }}"><title>{{ mk.m.text }}: {{ mk.m.on.strftime('%b %-d') }}</title></line>{% endfor %}{% for f in g.flags %}<text class="tc-mark-t" x="{{ '%.1f'|format(f.x + 3) }}" y="{{ g.top + 10 + 12 * f.row }}">{{ f.text }}</text>{% endfor %}</g>
+  {% if g.today_x is not none %}<line class="tc-today" x1="{{ '%.1f'|format(g.today_x) }}" x2="{{ '%.1f'|format(g.today_x) }}" y1="{{ g.top - 4 }}" y2="{{ g.base_y }}"/><text class="tc-today-t" x="{{ '%.1f'|format(g.today_x) }}" y="{{ g.top - 7 }}" text-anchor="middle">Today</text>{% endif %}
+  <line class="tc-grid" x1="{{ g.left }}" x2="{{ g.left + g.plot_w }}" y1="{{ g.base_y }}" y2="{{ g.base_y }}" stroke="var(--border,#c9bfb3)"/>
+  {% for l in g.xlabels %}<text class="tc-axis" x="{{ '%.1f'|format(l.x) }}" y="{{ g.base_y + 16 }}" text-anchor="middle">{{ l.text }}</text>{% endfor %}
+</svg>
+{%- endmacro %}
