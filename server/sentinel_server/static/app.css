@@ -391,7 +391,7 @@ button.ap-btn{font-family:var(--font-sans);appearance:none}
 @media (max-width:480px){
   .ap-side{gap:var(--space-2)}
   .ap-nav a{padding:var(--space-2) 5px}
-  .ap-nav .ap-nav-history{display:none}
+  .ap-nav .ap-nav-extra{display:none} /* on a phone these open from the Orchard page (and History from Account) */
   .ap-nav .ap-long{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} /* on a phone History opens from the overview and Account */
   .ap-main{padding:var(--space-5) var(--space-3) var(--space-7)}
   .ap-review .ap-btns .ap-btn{flex:1 1 100%}
@@ -436,3 +436,21 @@ button.ap-btn{font-family:var(--font-sans);appearance:none}
   .ap-table.stack td[data-label]::before{display:none!important}
   *{color:#000!important}
 }
+
+/* Weekly catches */
+.ap-toolbar{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center}
+.ap-weeks-wrap{overflow-x:auto}
+.ap-weeks{min-width:640px}
+.ap-weeks th[scope="row"]{font-weight:500;white-space:nowrap}
+.ap-weeks td,.ap-weeks th{white-space:nowrap}
+.ap-weeks .n{text-align:right;font-variant-numeric:tabular-nums}
+.ap-weeks .now{background:var(--sunk)}
+.ap-weeks .zero{color:var(--faint)}
+.ap-weeks .ap-blockrow th,.ap-weeks .ap-blockrow td{font-weight:700;background:var(--sunk);border-top:1px solid var(--rule)}
+.ap-weeks th[scope="row"]{position:sticky;left:0;background:var(--surface)}
+.ap-dash{color:var(--faint)}
+.ap-of{font-weight:400;color:var(--faint);font-size:12px}
+.ap-dl{display:flex;flex-direction:column;gap:var(--space-2)}
+.ap-dlrow{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.ap-dlrow .ap-body{flex:1 1 220px}
+.ap-dlbtns{display:flex;gap:var(--space-2)}

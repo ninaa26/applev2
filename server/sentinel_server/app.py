@@ -12,7 +12,7 @@ import secrets
 import threading
 from collections import Counter
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import __version__, auth, fleet, mail, services, weather
+from . import __version__, auth, catches, exports, fleet, mail, services, weather
 from .db import get_session, init_db, session_scope
 from .models import (
     ACTOR,
@@ -162,7 +162,7 @@ _icons = templates.env.get_template("_icons.html").module  # the icon and logo m
 templates.env.globals.update(icon=_icons.icon, mark=_icons.mark)  # type: ignore[attr-defined]  # macros are attributes mypy can't see
 templates.env.globals.update(SPECIES=SPECIES, SPECIES_LABELS=SPECIES_LABELS, PESTS=PESTS, version=__version__,
                              EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, ROLES=ROLES, LURE_TYPES=LURE_TYPES,
-                             HANG_BY=services.HANG_BY)
+                             HANG_BY=services.HANG_BY, timedelta=timedelta)
 
 
 def orchard_headline(rows: list[dict], hubs: list[dict]) -> str:
@@ -235,7 +235,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     # The internet sees these pages, read-only, with no password. Everything else stays on the tailnet: the
     # forms, /manage, /review, the device API (traps and hubs reach the server over the tailnet) and /docs.
-    public_exact = {"/", "/healthz"}
+    public_exact = {"/", "/healthz", "/weeks"}
     public_prefixes = ("/traps/", "/captures/", "/crops/", "/media/", "/static/")
 
     def shared_password(request: Request) -> Response | None:
@@ -793,6 +793,62 @@ def create_app(start_worker: bool = False) -> FastAPI:
         own_trap(db, request, trap_id)
         services.toggle_star(db, v.user_id, trap_id)
         return RedirectResponse(safe_next(next, f"/traps/{trap_id}"), status_code=303)
+
+    def not_public(request: Request) -> auth.Viewer:
+        v = viewer(request)
+        if v.public:
+            raise HTTPException(403, "This public page is view-only.")
+        return v
+
+    @app.get("/weeks", response_class=HTMLResponse)
+    def weeks_page(request: Request, species: str = "", per: str = "week", span: str = "8",
+                   db: Session = Depends(get_session)):
+        """The trap network's table: traps grouped by block down the side, weeks across, one pest at a time."""
+        v = viewer(request)
+        traps = services.camera_traps(db, v.farms)
+        lures = [sp for sp in PESTS if any(t.lure == sp for t in traps)] or PESTS
+        species = species if species in PESTS else lures[0]
+        today = services.local_date(utcnow())
+        weeks = catches.season_weeks(today) if span == "season" else catches.weeks_back(8 if span != "4" else 4, today)
+        per_day = per == "day"
+        shown = [t for t in traps if t.lure == species]
+        return templates.TemplateResponse(request, "weeks.html", {
+            "species": species, "lures": lures, "per_day": per_day, "span": span, "weeks": weeks, "today": today,
+            "table": catches.week_table(db, shown, species, weeks, per_day), "others": len(traps) - len(shown),
+            "dates": {t.id: catches.capture_dates(db, t, today.year) for t in shown},
+            "season_start": date(today.year, 1, 1),
+        })
+
+    @app.get("/export/{kind}.{fmt}")
+    def export(kind: str, fmt: str, request: Request, start: str = "", end: str = "", species: str = "",
+               per: str = "week", trap: str = "", db: Session = Depends(get_session)):
+        """Catches to download: daily, weekly (the network's layout) or biofix; as csv or xlsx."""
+        v = not_public(request)
+        if kind not in ("daily", "weekly", "biofix") or fmt not in ("csv", "xlsx"):
+            raise HTTPException(404)
+        today = services.local_date(utcnow())
+        try:
+            first = date.fromisoformat(start) if start else date(today.year, 1, 1)
+            last = min(date.fromisoformat(end), today) if end else today
+        except ValueError:
+            raise HTTPException(422, "Dates must look like 2026-06-01.") from None
+        if first > last or (last - first).days > 3 * 366:
+            raise HTTPException(422, "Pick a start before the end, at most three years apart.")
+        traps = [own_trap(db, request, trap)] if trap else services.camera_traps(db, v.farms)
+        if kind == "daily":
+            head, rows = exports.daily_rows(db, traps, first, last)
+        elif kind == "weekly":
+            head, rows = exports.weekly_rows(db, traps, first, last, [species] if species in PESTS else PESTS,
+                                             per_day=per == "day")
+        else:
+            head, rows = exports.biofix_rows(db, traps, last.year)
+        name = f"apple-pi-{kind}-{first.isoformat()}-to-{last.isoformat()}"
+        if fmt == "csv":
+            body, media = exports.as_csv(head, rows), "text/csv; charset=utf-8"
+        else:
+            body = exports.as_xlsx(head, rows, kind)
+            media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}.{fmt}"'})
 
     @app.get("/preseason", response_class=HTMLResponse)
     def preseason(request: Request, db: Session = Depends(get_session)):

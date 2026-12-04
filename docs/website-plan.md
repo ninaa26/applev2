@@ -96,7 +96,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | 1 | Shell and every existing page on the design system | Apple Pi design system | done |
 | 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | done |
 | 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | done (generation reminders wait for stage 5) |
-| 4 | Weekly catch history, tiles and export | Cornell network tables, Trapview, iSCOUT | |
+| 4 | Weekly catch history, tiles and export | Cornell network tables, Trapview, iSCOUT | 4a done: week table, per-day switch, block averages, first and sustained capture, CSV and Excel downloads. 4b (Orchard count tiles, find and sort) next |
 | 5 | Timing chart with thresholds | Semios, NEWA, CCE | |
 | 6 | Timing rules matched to NEWA | Cornell IPM, NEWA | needs the other person's look |
 | 7 | New and already-counted boxes, box correction | Trapview, iSCOUT | |
