@@ -1287,8 +1287,10 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.get("/traps/{trap_id}/photos", response_class=HTMLResponse)
     def trap_photos(trap_id: str, request: Request, page: int = 1, db: Session = Depends(get_session),
-                    from_: str = Query(default="", alias="from"), to: str = ""):
-        """Every photo from the trap, newest first; `from` and `to` (local days) narrow it, as a chart bar does."""
+                    from_: str = Query(default="", alias="from"), to: str = "", show: str = "", group: str = ""):
+        """Every photo from the trap, newest first, with its count. `from` and `to` (local days) narrow it, as a
+        chart bar does; `show` keeps the ones with a problem, waiting for review or left out of the counts;
+        `group` heads them by week, month or liner."""
         trap = own_trap(db, request, trap_id)
         per_page = 48
         where = [Capture.trap_id == trap_id]
@@ -1300,17 +1302,38 @@ def create_app(start_worker: bool = False) -> FastAPI:
             where += [Capture.captured_at >= datetime.combine(days[0] - timedelta(days=1), datetime.min.time()),
                       Capture.captured_at < datetime.combine(days[1] + timedelta(days=2), datetime.min.time())]
         q = select(Capture).where(*where).order_by(Capture.captured_at.desc())
+        everything = list(db.scalars(q))
         if days:
-            every = [c for c in db.scalars(q) if days[0] <= services.local_date(c.captured_at) <= days[1]]
-            total = len(every)
-        else:
-            total = db.scalar(select(func.count(Capture.id)).where(*where)) or 0
+            everything = [c for c in everything if days[0] <= services.local_date(c.captured_at) <= days[1]]
+        waiting = photos.waiting(db, trap_id, everything)
+        kinds = {
+            "problems": [c for c in everything if c.fixed_at is None and c.ignored_at is None and photos.problem(c)],
+            "waiting": [c for c in everything if c.id in waiting],
+            "ignored": [c for c in everything if c.ignored_at is not None],
+        }
+        every = kinds.get(show, everything)
+        show = show if show in kinds else ""
+        total = len(every)
         pages = max(1, -(-total // per_page))
         page = min(max(1, page), pages)
-        caps = every[(page - 1) * per_page:page * per_page] if days else \
-            list(db.scalars(q.offset((page - 1) * per_page).limit(per_page)))
+        caps = every[(page - 1) * per_page:page * per_page]
+        group = group if group in ("week", "month", "liner") else ""
+        counts = photos.thumb_counts(db, trap, caps)
+        groups: list[dict[str, Any]] = []
+        for c in caps:
+            d = services.local_date(c.captured_at)
+            title = (f"Week ending {catches.week_ending(d).strftime('%b %-d')}" if group == "week" else
+                     d.strftime("%B %Y") if group == "month" else f"Liner {c.card_id}" if group == "liner" else "")
+            if not groups or groups[-1]["title"] != title:
+                groups.append({"title": title, "caps": [], "new": 0})
+            groups[-1]["caps"].append(c)
+            groups[-1]["new"] += counts[c.id][0] if c.ignored_at is None else 0
+        cards = {c.id: c for c in trap.cards}
         return templates.TemplateResponse(request, "photos.html", {
-            "trap": trap, "caps": caps, "page": page, "pages": pages, "total": total, "days": days,
+            "trap": trap, "caps": caps, "page": page, "pages": pages, "total": total, "days": days, "show": show,
+            "group": group, "groups": groups, "counts": counts, "waiting": waiting,
+            "n_all": len(everything), "n_kinds": {k: len(v) for k, v in kinds.items()}, "cards": cards,
+            "problems": {c.id: photos.problem(c) for c in caps},
         })
 
     def manage_page(request: Request, db: Session, new_key: dict | None = None, error: str | None = None,
@@ -1423,7 +1446,10 @@ def create_app(start_worker: bool = False) -> FastAPI:
         boxes = photos.photo_boxes(db, cap)
         cc = photos.caption(db, cap, trap, boxes)
         fixes = [] if viewer(request).public else corrections.photo_fixes(db, cap)
+        by = {f.action: f for f in fixes}
         return templates.TemplateResponse(request, "capture.html", {
+            "problem": photos.problem(cap), "waiting": photos.waiting(db, cap.trap_id, [cap]).get(cap.id, 0),
+            "checked": by.get("checked"), "ignored": by.get("ignore"), "count_fixed": by.get("count"),
             "fixes": fixes, "names": who_names(db, fixes), "CORRECTION_LABELS": CORRECTION_LABELS,
             "cap": cap, "tracks": tracks, "trap": trap, "boxes": boxes, "cc": cc,
             "before_boxes": photos.photo_boxes(db, cc["prev"]) if cc["prev"] else [], "located": weather.location(db, trap) is not None,
@@ -1448,6 +1474,46 @@ def create_app(start_worker: bool = False) -> FastAPI:
             db.rollback()
             raise HTTPException(422, str(e)) from e
         return {"saved": n}
+
+    def photo_to_fix(db: Session, request: Request, capture_id: int) -> Capture:
+        cap = db.get(Capture, capture_id)
+        if cap is None:
+            raise HTTPException(404, "no such photo")
+        own_trap(db, request, cap.trap_id, "no such photo")
+        return cap
+
+    @app.post("/captures/{capture_id}/count")
+    def fix_count(capture_id: int, request: Request, CM: str = Form(default=""), OFM: str = Form(default=""),
+                  OBLR: str = Form(default=""), clear: str = Form(default=""), db: Session = Depends(get_session),
+                  _: auth.Viewer = need("act")):
+        """The quick fix: the number of each pest new in this photo, typed in. Blank (or Clear) leaves it to the boxes."""
+        cap = photo_to_fix(db, request, capture_id)
+        from_boxes = {s["label"]: s["new"] for s in photos.species_counts(photos.photo_boxes(db, cap))}
+        try:
+            typed = {sp: None if clear or not v.strip() else int(v) for sp, v in (("CM", CM), ("OFM", OFM), ("OBLR", OBLR))}
+            corrections.set_count(db, cap, typed, from_boxes)
+        except ValueError as e:
+            raise HTTPException(422, str(e) if "invalid literal" not in str(e) else "A count is a whole number.") from e
+        return RedirectResponse(f"/captures/{capture_id}#fix", status_code=303)
+
+    @app.post("/captures/{capture_id}/{action}")
+    def fix_photo(capture_id: int, action: str, request: Request, next: str = Form(default=""),
+                  db: Session = Depends(get_session), v: auth.Viewer = need("act")):
+        """ignore / unignore: leave the photo out of every count, or bring it back; fixed: its problem was dealt
+        with; checked: every box on it looks right."""
+        cap = photo_to_fix(db, request, capture_id)
+        if action in ("ignore", "unignore"):
+            corrections.set_ignored(db, cap, action == "ignore")
+        elif action == "fixed":
+            corrections.mark_fixed(db, cap)
+        elif action == "checked":
+            try:
+                corrections.check_all(db, cap, reviewer=v.name[:60] if v.user_id else "")
+            except ValueError as e:
+                raise HTTPException(422, str(e)) from e
+        else:
+            raise HTTPException(404, "no such change")
+        return RedirectResponse(safe_next(next, f"/captures/{capture_id}#fix"), status_code=303)
 
     @app.get("/history", response_class=HTMLResponse)
     def history(request: Request, who: str = "", db: Session = Depends(get_session)):

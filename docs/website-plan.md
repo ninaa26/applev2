@@ -42,8 +42,9 @@ Keep what works and add small pieces, so the Pi 5 can still run all of it.
 - **Charts**: ECharts for the timing chart (two axes, forecast line, shaded windows). The small bar
   charts stay as plain HTML.
 - **Map**: MapLibre GL JS with OpenFreeMap tiles; Terra Draw for drawing blocks.
-- **Photo boxes**: Annotorious with OpenSeadragon for zooming and editing boxes. Test on a real iPhone
-  before relying on it.
+- **Photo boxes**: a small viewer and editor of our own (`static/photo.js`, no library) for zooming and
+  editing boxes; Annotorious with OpenSeadragon was the plan, but boxes that stand for insects followed
+  across photos needed their own rules. Test on a real iPhone before relying on it.
 - **Login**: built in. Session cookies kept in the database, Argon2id password hashes (pwdlib), CSRF
   tokens on every form, a limit on wrong passwords. Farms, memberships and invites as tables.
 - **Jobs**: APScheduler inside the one server process, with an outbox table so an alert is never sent
@@ -99,7 +100,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | 4 | Weekly catch history, tiles and export | Cornell network tables, Trapview, iSCOUT | done: week table and downloads (4a); Orchard count table, trap-page counts, find, sort and chips (4b). Grouping by pest and the over-threshold chip wait for stage 5's thresholds |
 | 5 | Timing chart with thresholds | Semios, NEWA, CCE | 5a done: thresholds per block, colours, chip, pest bars, disruption rule, Modified PETE. 5b done: the trap's timing chart (bars, DD line projected past today, markers, spray windows, threshold lines, 7/30/season/dates, per day/running total/7-day average, legend toggles, bars open photos, numbers and table below, CSV and picture downloads). 5c next: DD table, coming events, ahead or behind, farm biofix page, orchard chart per pest, temperature band and stage strip |
 | 6 | Timing rules matched to NEWA | Cornell IPM, NEWA | needs the other person's look |
-| 7 | New and already-counted boxes, box correction | Trapview, iSCOUT | |
+| 7 | New and already-counted boxes, box correction | Trapview, iSCOUT | done: new and already-counted boxes with a legend and species filter, caption, zoom, the photo before beside it (7a); box editor, each change recorded with who made it and counted everywhere, "Fixed by" on the Orchard table (7b); typed-in count, Fixed and Leave out with the left-out list, Waiting for review, all photos with counts and grouping (7c). Not yet: Review showing the earliest clear close-up, a check on a real iPhone |
 | 8 | Alerts and the weekly report | Trapview, Semios, FarmSense | |
 | 9 | Map, and comparing traps | Semios, Trapview, Cornell network dashboard | |
 | 10 | Scouting checks: sampling, fruit damage, bloom stages | NEWA forms, Elements of IPM | |

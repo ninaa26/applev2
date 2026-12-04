@@ -19,6 +19,7 @@ from datetime import datetime
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from . import services
 from .models import NOT_CATCHES, Capture, Detection, Track, Trap
 from .pipeline.worker import GLARE_WARN
 from .services import CARD_FULL_DETECTIONS
@@ -147,3 +148,37 @@ def caption(db: Session, cap: Capture, trap: Trap, boxes: list[Box]) -> dict:
         "since": gap(around["prev"].captured_at, cap.captured_at) if around["prev"] else None,
         "kinds": Counter(b.kind for b in boxes),
     }
+
+
+def problem(cap: Capture) -> str | None:
+    """Why a person should look at this photo, or None: it wasn't used, it has glare, or the camera reported an
+    error with it."""
+    state, words = quality(cap)
+    if state == "warn":
+        return words
+    err = ((cap.meta or {}).get("device") or {}).get("last_error")
+    return f"The camera reported: {err}" if err else None
+
+
+def waiting(db: Session, trap_id: str, caps: list[Capture]) -> dict[int, int]:
+    """Insects waiting for a person to look at them, per photo they are in (photos with none left out)."""
+    pending = [t.id for t in services.pending_reviews(db, trap_id)]
+    if not pending or not caps:
+        return {}
+    out: Counter = Counter()
+    for cap_id, _ in db.execute(select(Detection.capture_id, Detection.track_id).distinct().where(
+            Detection.capture_id.in_([c.id for c in caps]), Detection.track_id.in_(pending))):
+        out[cap_id] += 1
+    return dict(out)
+
+
+def thumb_counts(db: Session, trap: Trap, caps: list[Capture]) -> dict[int, tuple[int, int]]:
+    """For each photo: moths of the trap's lure species new in it, and on its liner as of it, after every
+    correction (the counts the rest of the site uses)."""
+    tracks = [t for t in services.counted_tracks(db, trap.id) if t.label == trap.lure]
+    out = {}
+    for c in caps:
+        new = sum(t.n_insects for t in tracks if t.first_capture_id == c.id)
+        on = sum(t.n_insects for t in tracks if t.card_id == c.card_id and t.first_seen_at <= c.captured_at)
+        out[c.id] = (new, on)
+    return out
