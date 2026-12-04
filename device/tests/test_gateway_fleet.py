@@ -127,3 +127,23 @@ def test_standalone_gateway_without_a_key_or_code_says_how_to_set_it_up(tmp_path
     except SystemExit as e:
         assert e.code == 2
     assert "pairing code" in capsys.readouterr().err
+
+
+def test_cameras_check_ins_are_passed_on_to_the_server_once(tmp_path: Path, monkeypatch):
+    gw = _gw(tmp_path)
+    gw._set_nodes({"T2": gateway.hash_key("key2")})
+    gw.schedule("Bearer key2", json.dumps({"wake": "checkin", "rssi": -71, "last_error": "cam init failed (0x105)"}))
+    sent = []
+    monkeypatch.setattr(gateway.requests, "post",
+                        lambda url, json, headers, timeout: sent.append(json) or _Reply(200, {"assigned": {}}))
+    gw.sync_pairing()
+    [h] = sent[-1]["heard"]
+    assert (h["trap_id"], h["rssi"], h["battery_v"], h["error"]) == ("T2", -71, None, "cam init failed (0x105)")
+    assert h["at"].startswith("20")
+    gw.sync_pairing()
+    assert len(sent) == 1  # nothing new to report
+
+    monkeypatch.setattr(gateway.requests, "post", lambda *a, **k: (_ for _ in ()).throw(requests.ConnectionError()))
+    gw.schedule("Bearer key2", json.dumps({"rssi": -60}))
+    gw.sync_pairing()
+    assert gw.heard["T2"]["rssi"] == -60  # kept for the next try
