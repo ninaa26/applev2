@@ -10,7 +10,7 @@
     <a class="ap-back" href="/">Orchard</a>
     <h1 class="ap-title">{{ trap.name or trap.id }}</h1>
     <p class="ap-lead">This hub takes the photos from the cameras below and sends them here. It checks in every minute or so.</p>
-    <div class="ap-meta">{{ hub_status(health) }}<span>{{ trap.id }}, hub with no camera{% if trap.block %}, {{ trap.block }}{% endif %}</span></div>
+    <div class="ap-meta">{{ hub_status(health) }}<span>{{ trap.id }}, hub with no camera{% if trap.block %}, <a href="/blocks/{{ trap.block.id }}">{{ trap.block.name }}</a>{% endif %}</span></div>
   </div>
 </header>
 

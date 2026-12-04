@@ -156,4 +156,24 @@ def test_events_from_before_take_their_trap_s_farm():
     db_mod.init_db()
     with sqlite3.connect(path) as c:
         assert c.execute("SELECT farm_id, user_id FROM events ORDER BY id").fetchall() == [(1, None), (None, None)]
-        assert c.execute("SELECT version_num FROM alembic_version").fetchall() == [("0005",)]
+
+
+def test_block_names_typed_on_traps_become_blocks():
+    """0006: each farm's distinct block names become blocks, and the traps point at them."""
+    path = fresh_file()
+    db_mod.init_db()
+    trap = ("INSERT INTO traps (id, name, block, lure, api_key_hash, device_config, mask, created_at, kind, farm_id) "
+            "VALUES (?, '', ?, 'CM', 'x', '{}', '[]', '2026-05-01 00:00:00', 'esp32', ?)")
+    with sqlite3.connect(path) as c:
+        c.execute("INSERT INTO farms (id, name, created_at, public) VALUES (1, 'Ours', '2026-12-04', 1)")
+        c.execute("INSERT INTO farms (id, name, created_at, public) VALUES (2, 'Theirs', '2026-12-04', 0)")
+        for row in (("T1", "Block A", 1), ("T2", " Block A ", 1), ("T3", "Block A", 2), ("T4", "", 1)):
+            c.execute(trap, row)
+        c.execute("UPDATE alembic_version SET version_num = '0005'")
+    db_mod.reset_engine()
+    db_mod.init_db()
+    with sqlite3.connect(path) as c:
+        blocks = dict(c.execute("SELECT id, farm_id FROM blocks WHERE name = 'Block A'").fetchall())
+        assert sorted(blocks.values()) == [1, 2]
+        got = {t: (blocks.get(b), b is None) for t, b in c.execute("SELECT id, block_id FROM traps")}
+        assert got == {"T1": (1, False), "T2": (1, False), "T3": (2, False), "T4": (None, True)}

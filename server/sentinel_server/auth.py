@@ -16,7 +16,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .models import ROLES, Event, Farm, Invite, LoginSession, Membership, PasswordReset, Trap, User, utcnow
+from .models import ROLES, Block, Event, Farm, Invite, LoginSession, Membership, PasswordReset, Trap, User, utcnow
 
 COOKIE = "ap_session"
 SESSION_IDLE = timedelta(days=30)  # a browser not used for this long is logged out
@@ -101,7 +101,9 @@ def new_farm(db: Session, name: str) -> Farm:
     db.flush()
     if first:
         db.execute(update(Trap).where(Trap.farm_id.is_(None)).values(farm_id=farm.id))
-        db.execute(update(Event).where(Event.farm_id.is_(None), Event.trap_id.is_not(None)).values(farm_id=farm.id))
+        db.execute(update(Block).where(Block.farm_id.is_(None)).values(farm_id=farm.id))
+        db.execute(update(Event).where(Event.farm_id.is_(None), Event.trap_id.is_not(None) | Event.kind.like("block_%"))
+                   .values(farm_id=farm.id))
     return farm
 
 

@@ -395,3 +395,9 @@ button.ap-btn{font-family:var(--font-sans);appearance:none}
   .ap-main{padding:var(--space-5) var(--space-3) var(--space-7)}
   .ap-review .ap-btns .ap-btn{flex:1 1 100%}
 }
+
+/* Blocks */
+.ap-bullets{margin:0;padding-left:1.1em;font-size:15px;line-height:1.5}
+.ap-bullets li+li{margin-top:var(--space-2)}
+.ap-field.ap-check{flex-direction:row;align-items:center;gap:var(--space-2);align-self:end;min-height:44px}
+.ap-field.ap-check input{width:18px;height:18px;min-height:0;padding:0;accent-color:var(--moss)}

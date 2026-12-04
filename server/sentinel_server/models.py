@@ -55,7 +55,10 @@ class Trap(Base):
     __tablename__ = "traps"
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     name: Mapped[str] = mapped_column(String(120), default="")
-    block: Mapped[str] = mapped_column(String(120), default="")
+    # The block's name as typed before blocks were their own records (migration 0006 made each a Block).
+    # Kept so an older server still reads the database; nothing writes it now.
+    old_block: Mapped[str] = mapped_column("block", String(120), default="")
+    block_id: Mapped[int | None] = mapped_column(ForeignKey("blocks.id"), nullable=True, index=True)
     lure: Mapped[str] = mapped_column(String(16), default="CM")
     api_key_hash: Mapped[str] = mapped_column(String(64))
     lat: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -91,6 +94,7 @@ class Trap(Base):
     # (the first farm takes every trap that has none: auth.farm_for).
     farm_id: Mapped[int | None] = mapped_column(ForeignKey("farms.id"), nullable=True, index=True)
     cards: Mapped[list[Card]] = relationship(back_populates="trap", order_by="Card.installed_at")
+    block: Mapped[Block | None] = relationship(back_populates="traps")
 
 
 class Card(Base):
@@ -314,6 +318,25 @@ class Farm(Base):
     # Shown, view-only, to visitors from the internet (the Tailscale Funnel address). The first farm is,
     # since the whole dashboard was before there were farms; any other only when its owner turns it on.
     public: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+
+
+class Block(Base):
+    """A part of the orchard kept as one: Cornell and audit records are kept per block. A trap belongs to one.
+    Mating disruption changes how a catch reads (dispensers mask the lure), so it is recorded with its
+    product and the day the dispensers went up."""
+
+    __tablename__ = "blocks"
+    __table_args__ = (UniqueConstraint("farm_id", "name"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    farm_id: Mapped[int | None] = mapped_column(ForeignKey("farms.id"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    cultivar: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    acres: Mapped[float | None] = mapped_column(Float, nullable=True)
+    disrupted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    disruption_product: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    disrupted_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    traps: Mapped[list[Trap]] = relationship(back_populates="block", order_by="Trap.id")
 
 
 class Invite(Base):

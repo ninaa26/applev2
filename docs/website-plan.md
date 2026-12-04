@@ -95,7 +95,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 |---|---|---|---|
 | 1 | Shell and every existing page on the design system | Apple Pi design system | done |
 | 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | done |
-| 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | |
+| 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | blocks done; lures next |
 | 4 | Weekly catch history, tiles and export | Cornell network tables, Trapview, iSCOUT | |
 | 5 | Timing chart with thresholds | Semios, NEWA, CCE | |
 | 6 | Timing rules matched to NEWA | Cornell IPM, NEWA | needs the other person's look |
@@ -192,6 +192,18 @@ Blocks become a thing of their own, since every Cornell and audit record is kept
 
 Done when: a trap with a 9-week-old 1X lure shows red on the Orchard page with a "Record a new lure"
 link, and a block's page lists its cultivar, acres, disruption status and traps.
+
+In pull requests:
+
+1. **Blocks** (done): a block is a record of its own (name, cultivar, acres, mating disruption with its
+   product and date), made from the name typed when adding a trap or on Set up traps. Each block has a
+   page with its traps, the count per pest, Cornell's placement advice, and a warning when a disrupted
+   block has fewer than one trap per 5 acres. Owners move a trap between blocks from its page. Migration
+   0006 turns the block names already typed on traps into blocks.
+2. **Lures**: a lure record like a liner record, days left by type, the colours on the Orchard page, one
+   change for many traps.
+3. **Liners and trap notes**: fullness, the full-liner to-do, the event list with an Add button.
+4. **The rest**: when to hang traps, swapping a camera, favourites, the pre-season list.
 
 ### 4. Weekly catch history, tiles and export
 

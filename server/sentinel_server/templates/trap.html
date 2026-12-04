@@ -13,7 +13,7 @@
     <div class="ap-meta">
       {{ camera_status(health, 'last photo ') }}
       <span class="ap-sp"><i class="ap-dot sp-{{ trap.lure }}"></i>{{ SPECIES_LABELS[trap.lure] }} lure</span>
-      <span>{{ trap.id }}, {% if trap.kind == 'esp32' %}ESP32 camera via <a href="/traps/{{ trap.hub_id }}">{{ trap.hub_id }}</a>{% else %}Raspberry Pi camera{% endif %}{% if trap.block %}, {{ trap.block }}{% endif %}</span>
+      <span>{{ trap.id }}, {% if trap.kind == 'esp32' %}ESP32 camera via <a href="/traps/{{ trap.hub_id }}">{{ trap.hub_id }}</a>{% else %}Raspberry Pi camera{% endif %}{% if trap.block %}, <a href="/blocks/{{ trap.block.id }}">{{ trap.block.name }}</a>{% endif %}</span>
     </div>
   </div>
   {% if not trap.retired_at and can.act %}
@@ -39,6 +39,18 @@
         <button class="ap-btn primary" type="submit">Save new liner</button>
       </form>
     </details>
+    {% if can.manage %}
+    <details class="ap-pop">
+      <summary class="ap-btn">{{ icon('map-pin') }}Block</summary>
+      <form method="post" action="/traps/{{ trap.id }}/block">{{ csrf_field }}
+        <h3 class="ap-subheading">Which block it's in</h3>
+        <p class="ap-caption">Pick a block or type a new name. Empty takes it out of any block.</p>
+        <label class="ap-field"><span>Block</span><input name="block" list="block-names" value="{{ trap.block.name if trap.block else '' }}" maxlength="120" autocomplete="off"></label>
+        <datalist id="block-names">{% for b in blocks %}<option value="{{ b.name }}">{% endfor %}</datalist>
+        <button class="ap-btn primary" type="submit">Save</button>
+      </form>
+    </details>
+    {% endif %}
   </div>
   {% endif %}
 </header>

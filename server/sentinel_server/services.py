@@ -14,7 +14,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from . import phenology
-from .models import NOT_CATCHES, Capture, Card, Event, Farm, Track, Trap, WeatherDay, utcnow
+from .models import NOT_CATCHES, Block, Capture, Card, Event, Farm, Track, Trap, WeatherDay, utcnow
 from .pipeline.track import AUTO_THRESHOLD
 from .settings import get_settings
 
@@ -93,13 +93,83 @@ def create_trap(db: Session, trap_id: str, name: str = "", block: str = "", lure
             raise ValueError("an ESP32 camera needs a hub in the orchard: add the hub first")
         farm_id = hub.farm_id
     key = new_api_key()
-    db.add(Trap(id=trap_id, name=name, block=block, lure=lure, kind=kind,
+    farm_id = farm_id if farm_id is not None else _only_farm(db)
+    found = block_named(db, farm_id, block)
+    db.add(Trap(id=trap_id, name=name, block_id=found.id if found else None, lure=lure, kind=kind,
                 hub_id=hub_id if kind == "esp32" else None, api_key_hash=hash_key(key), lat=lat, lon=lon,
-                farm_id=farm_id if farm_id is not None else _only_farm(db)))
+                farm_id=farm_id))
     db.flush()  # the trap row before the event that points at it
     db.add(Event(trap_id=trap_id, kind="trap_added", payload={"note": f"{TRAP_KINDS[kind]}{f' via {hub_id}' if kind == 'esp32' else ''}"}))
     db.flush()
     return key
+
+
+def blocks(db: Session, farms: Farms = None) -> list[Block]:
+    return list(db.scalars(on_farms(select(Block), farms, Block.farm_id).order_by(Block.name)))
+
+
+def block_named(db: Session, farm_id: int | None, name: str) -> Block | None:
+    """The farm's block with this name, made if it is new; None for an empty name."""
+    name = " ".join(name.split())[:120]
+    if not name:
+        return None
+    same_farm = Block.farm_id.is_(None) if farm_id is None else Block.farm_id == farm_id
+    found = db.scalar(select(Block).where(same_farm, func.lower(Block.name) == name.lower()))
+    if found is None:
+        found = Block(farm_id=farm_id, name=name)
+        db.add(found)
+        db.flush()
+        db.add(Event(kind="block_added", farm_id=farm_id, payload={"note": name}))
+    return found
+
+
+def move_trap(db: Session, trap: Trap, name: str) -> None:
+    """Put a trap in the block with this name (made if new), or in none."""
+    new = block_named(db, trap.farm_id, name)
+    if (new.id if new else None) != trap.block_id:
+        trap.block_id = new.id if new else None
+        db.add(Event(trap_id=trap.id, kind="trap_moved", payload={"note": new.name if new else "No block"}))
+
+
+BLOCK_FIELDS = ("name", "cultivar", "acres", "disrupted", "disruption_product", "disrupted_on")
+
+
+def update_block(db: Session, block: Block, **values: Any) -> None:
+    """Change a block's details, recording what changed. A name already used on the farm is refused."""
+    name = " ".join(str(values.get("name", block.name)).split())[:120]
+    if not name:
+        raise ValueError("A block needs a name.")
+    clash = db.scalar(select(Block.id).where(Block.farm_id == block.farm_id, Block.id != block.id,
+                                             func.lower(Block.name) == name.lower()))
+    if clash is not None:
+        raise ValueError(f"This farm already has a block called {name}.")
+    values["name"] = name
+    if not values.get("disrupted", block.disrupted):
+        values.update(disruption_product="", disrupted_on=None)
+    changed = [f for f in BLOCK_FIELDS if f in values and getattr(block, f) != values[f]]
+    for f in changed:
+        setattr(block, f, values[f])
+    if changed:
+        db.add(Event(kind="block_changed", farm_id=block.farm_id,
+                     payload={"note": f"{block.name}: {', '.join(f.replace('_', ' ') for f in changed)}"}))
+
+
+ACRES_PER_TRAP_DISRUPTED = 5  # Cornell: at least one trap per 5 acres in a block under mating disruption
+
+
+def block_advice(block: Block) -> list[tuple[str, str]]:
+    """What Cornell's trap placement advice says about this block as it is set up: (warn or info, text)."""
+    out = []
+    cameras = [t for t in block.traps if t.retired_at is None and t.kind != "hub"]
+    if block.disrupted and block.acres:
+        need = max(1, -(-int(block.acres * 100) // (ACRES_PER_TRAP_DISRUPTED * 100)))
+        if len(cameras) < need:
+            out.append(("warn", f"Under mating disruption Cornell suggests at least one trap per {ACRES_PER_TRAP_DISRUPTED} "
+                       f"acres: this {block.acres:g}-acre block needs {need} and has {len(cameras)}."))
+    if block.disrupted:
+        out.append(("info", "Dispensers mask the lure, so catches here read lower than in a block without them. "
+                   "Disrupted blocks are usually trapped with a high-load (10X) or CM-DA lure."))
+    return out
 
 
 def _only_farm(db: Session) -> int | None:

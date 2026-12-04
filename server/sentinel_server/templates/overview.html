@@ -83,7 +83,7 @@
   <div class="ap-card flush ap-tablewrap"><table class="ap-table stack"><tbody>
   {% for r in hubs %}
   <tr>
-    <td><a class="name" href="/traps/{{ r.trap.id }}">{{ r.trap.name or r.trap.id }}</a><span class="sub">{{ r.trap.id }}{% if r.trap.block %}, {{ r.trap.block }}{% endif %}</span></td>
+    <td><a class="name" href="/traps/{{ r.trap.id }}">{{ r.trap.name or r.trap.id }}</a><span class="sub">{{ r.trap.id }}{% if r.trap.block %}, {{ r.trap.block.name }}{% endif %}</span></td>
     <td class="wide">{{ hub_status(r.health) }}</td>
     <td class="ap-muted wide">{{ r.cameras }} camera{{ '' if r.cameras == 1 else 's' }}</td>
   </tr>
