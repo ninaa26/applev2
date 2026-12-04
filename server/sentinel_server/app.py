@@ -35,9 +35,11 @@ from .models import (
     SPECIES,
     SPECIES_LABELS,
     Capture,
+    Card,
     Detection,
     Event,
     Firmware,
+    LoginSession,
     Review,
     Track,
     Trap,
@@ -94,7 +96,7 @@ def _page_context(request: Request) -> dict:
     if v.public:
         return {**ctx, "nav_pending": 0}
     with session_scope() as db:
-        return {**ctx, "nav_pending": len(services.pending_reviews(db))}
+        return {**ctx, "nav_pending": len(services.pending_reviews(db, farms=v.farms))}
 
 
 async def check_form(request: Request) -> None:
@@ -243,14 +245,16 @@ def create_app(start_worker: bool = False) -> FastAPI:
     async def who_is_asking(request: Request, call_next):
         path = request.url.path
         if is_public(request):
-            request.state.viewer = auth.PUBLIC
-            if request.method in ("GET", "HEAD") and (path in public_exact or path.startswith(public_prefixes)):
+            if not (request.method in ("GET", "HEAD") and (path in public_exact or path.startswith(public_prefixes))):
+                return Response("This public page is view-only.", status_code=403)
+            if path.startswith("/static/") or path == "/healthz":
                 return await call_next(request)
-            return Response("This public page is view-only.", status_code=403)
-        if path in no_login or path.startswith(no_login_prefixes):
+        elif path in no_login or path.startswith(no_login_prefixes):
             return await call_next(request)
         with session_scope() as db:
-            if not auth.has_users(db):
+            if is_public(request):
+                request.state.viewer = auth.public_viewer(db)
+            elif not auth.has_users(db):
                 request.state.viewer = auth.TEAM
                 refused = shared_password(request)
                 if refused is not None:
@@ -263,7 +267,19 @@ def create_app(start_worker: bool = False) -> FastAPI:
                         return RedirectResponse(f"/login?next={quote(nxt)}", status_code=303)
                     return Response("Log in first.", status_code=401)
                 request.state.viewer = auth.viewer_for(db, s)
+            if path.startswith("/media/"):  # photos are files under media/<trap id>/: only that trap's farm
+                trap = db.get(Trap, path.split("/")[2])
+                if trap is None or not request.state.viewer.sees(trap.farm_id):
+                    return Response("No such photo.", status_code=404)
         return await call_next(request)
+
+    def own_trap(db: Session, request: Request, trap_id: str, what: str = "no such trap") -> Trap:
+        """The trap, if it is on one of the viewer's farms. Another farm's trap is "not found", as if it
+        weren't there, so its id says nothing either."""
+        trap = db.get(Trap, trap_id)
+        if trap is None or not viewer(request).sees(trap.farm_id):
+            raise HTTPException(404, what)
+        return trap
 
     def need(action: str):
         def check(request: Request) -> auth.Viewer:
@@ -338,6 +354,22 @@ def create_app(start_worker: bool = False) -> FastAPI:
         except ValueError as e:
             return account_page(request, db, error=str(e), status_code=422)
         return account_page(request, db, done="Password changed. Other phones and computers will need to log in again.")
+
+    @app.post("/farm")
+    def pick_farm(request: Request, farm_id: str = Form(default=""), next: str = Form(default="/"),
+                  db: Session = Depends(get_session)):
+        """Look at another of your farms (an admin: any farm, or every farm with an empty farm_id)."""
+        s = db.get(LoginSession, viewer(request).session_id) if viewer(request).session_id else None
+        try:
+            want = int(farm_id) if farm_id else None
+        except ValueError:
+            want = -1
+        if s is None or want == -1 or not auth.can_pick(db, s, want):
+            raise HTTPException(404, "no such farm")
+        s.farm_id = want
+        # a trap page of the farm just left would be "not found": go to the new farm's orchard instead
+        return RedirectResponse(safe_next(next) if safe_next(next) in ("/", "/review", "/manage", "/account") else "/",
+                                status_code=303)
 
     @app.post("/logout")
     def logout(ap_session: str = Cookie(default=""), db: Session = Depends(get_session)):
@@ -461,9 +493,9 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return got
 
     @app.get("/api/v1/traps")
-    def api_traps(db: Session = Depends(get_session)):
+    def api_traps(request: Request, db: Session = Depends(get_session)):
         out = []
-        for t in services.active_traps(db):
+        for t in services.active_traps(db, viewer(request).farms):
             h = services.trap_health(db, t)
             out.append({
                 "id": t.id, "name": t.name, "lure": t.lure, "kind": t.kind, "hub_id": t.hub_id, "state": h["state"],
@@ -474,9 +506,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return out
 
     @app.get("/api/v1/traps/{trap_id}/counts")
-    def api_counts(trap_id: str, days: int = 30, db: Session = Depends(get_session)):
-        if db.get(Trap, trap_id) is None:
-            raise HTTPException(404, "no such trap")
+    def api_counts(trap_id: str, request: Request, days: int = 30, db: Session = Depends(get_session)):
+        own_trap(db, request, trap_id)
         return [{"date": r["date"].isoformat(), "counts": r["counts"]} for r in services.daily_counts(db, trap_id, days)]
 
     @app.get("/healthz")
@@ -486,10 +517,9 @@ def create_app(start_worker: bool = False) -> FastAPI:
     # ---------------------------------------------------------------- dashboard actions
 
     @app.post("/traps/{trap_id}/new-card")
-    def new_card(trap_id: str, note: str = Form(default="installed from dashboard"), lure: str = Form(default=""),
-                 db: Session = Depends(get_session), _: auth.Viewer = need("act")):
-        if db.get(Trap, trap_id) is None:
-            raise HTTPException(404, "no such trap")
+    def new_card(trap_id: str, request: Request, note: str = Form(default="installed from dashboard"),
+                 lure: str = Form(default=""), db: Session = Depends(get_session), _: auth.Viewer = need("act")):
+        own_trap(db, request, trap_id)
         try:
             services.start_new_card(db, trap_id, note=note, lure=lure or None)
         except ValueError as e:
@@ -497,12 +527,10 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return RedirectResponse(f"/traps/{trap_id}", status_code=303)
 
     @app.post("/traps/{trap_id}/biofix")
-    def set_biofix(trap_id: str, date: str = Form(default=""), db: Session = Depends(get_session),
+    def set_biofix(trap_id: str, request: Request, date: str = Form(default=""), db: Session = Depends(get_session),
                    _: auth.Viewer = need("manage")):
         """Confirm the biofix, or set another date (YYYY-MM-DD); empty goes back to the one from the catches."""
-        trap = db.get(Trap, trap_id)
-        if trap is None:
-            raise HTTPException(404, "no such trap")
+        trap = own_trap(db, request, trap_id)
         if not date.strip():
             trap.biofix_date = None
         else:
@@ -516,12 +544,10 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return RedirectResponse(f"/traps/{trap_id}", status_code=303)
 
     @app.post("/traps/{trap_id}/location")
-    def set_location(trap_id: str, lat: str = Form(default=""), lon: str = Form(default=""),
+    def set_location(trap_id: str, request: Request, lat: str = Form(default=""), lon: str = Form(default=""),
                      db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
         """Where a hub (or Pi trap) is, for the weather on its cameras' photos; both empty forgets it."""
-        trap = db.get(Trap, trap_id)
-        if trap is None:
-            raise HTTPException(404, "no such trap")
+        trap = own_trap(db, request, trap_id)
         try:
             where = weather.parse_location(lat, lon)
         except ValueError as e:
@@ -532,10 +558,9 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return RedirectResponse(f"/traps/{trap_id}", status_code=303)
 
     @app.post("/traps/{trap_id}/request-photo")
-    def request_photo(trap_id: str, db: Session = Depends(get_session), _: auth.Viewer = need("act")):
-        trap = db.get(Trap, trap_id)
-        if trap is None:
-            raise HTTPException(404, "no such trap")
+    def request_photo(trap_id: str, request: Request, db: Session = Depends(get_session),
+                      _: auth.Viewer = need("act")):
+        trap = own_trap(db, request, trap_id)
         try:
             services.request_photo(trap)
         except ValueError as e:
@@ -547,7 +572,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
                count: int | None = Form(default=None), db: Session = Depends(get_session),
                v: auth.Viewer = need("act")):
         t = db.get(Track, track_id)
-        if t is None:
+        if t is None or not v.sees(db.get_one(Card, t.card_id).trap.farm_id):
             raise HTTPException(404, "no such insect")
         if label == "reject":
             t.review_status = "rejected"
@@ -562,10 +587,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return RedirectResponse(safe_next(next, "/review"), status_code=303)
 
     @app.get("/crops/{detection_id}.jpg")
-    def crop_image(detection_id: int, db: Session = Depends(get_session)):
+    def crop_image(detection_id: int, request: Request, db: Session = Depends(get_session)):
         d = db.get(Detection, detection_id)
         if d is None:
             raise HTTPException(404)
+        own_trap(db, request, d.capture.trap_id)
         from .pipeline.classify import crop
 
         path = settings.media_dir / d.capture.image_path
@@ -583,7 +609,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
     @app.get("/", response_class=HTMLResponse)
     def overview(request: Request, db: Session = Depends(get_session)):
         rows = []
-        traps = services.camera_traps(db)
+        v = viewer(request)
+        traps = services.camera_traps(db, v.farms)
         now = utcnow()
         for t in traps:
             card = services.open_card(db, t.id)
@@ -593,22 +620,23 @@ def create_app(start_worker: bool = False) -> FastAPI:
                 "liner_days": (now - card.installed_at).total_seconds() / 86400 if card else 0,
                 "pheno": services.phenology_status(db, t),
             })
-        events = list(db.scalars(select(Event).order_by(Event.at.desc()).limit(12)))
+        events_q = select(Event)
+        if v.farms is not None:  # events about one of the viewer's traps (none about the whole server)
+            events_q = events_q.join(Trap, Event.trap_id == Trap.id).where(Trap.farm_id.in_(v.farms))
+        events = list(db.scalars(events_q.order_by(Event.at.desc()).limit(12)))
         hubs = [{"trap": h, "health": services.hub_health(h),
-                 "cameras": sum(t.hub_id == h.id for t in traps)} for h in services.hubs(db)]
+                 "cameras": sum(t.hub_id == h.id for t in traps)} for h in services.hubs(db, v.farms)]
         return templates.TemplateResponse(request, "overview.html", {
-            "rows": rows, "hubs": hubs, "events": events, "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps),
+            "rows": rows, "hubs": hubs, "events": events, "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
             "today": services.local_date(now), "liner_max_days": get_settings().liner_max_days,
         })
 
     @app.get("/traps/{trap_id}", response_class=HTMLResponse)
     def trap_page(trap_id: str, request: Request, db: Session = Depends(get_session)):
-        trap = db.get(Trap, trap_id)
-        if trap is None:
-            raise HTTPException(404, "no such trap")
+        trap = own_trap(db, request, trap_id)
         if trap.kind == "hub":  # no photos or liner: its status and its cameras
             cameras = [{"trap": t, "health": services.trap_health(db, t)}
-                       for t in services.camera_traps(db) if t.hub_id == trap_id]
+                       for t in services.camera_traps(db, viewer(request).farms) if t.hub_id == trap_id]
             return templates.TemplateResponse(request, "hub.html", {
                 "trap": trap, "health": services.hub_health(trap), "cameras": cameras,
             })
@@ -626,9 +654,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.get("/traps/{trap_id}/photos", response_class=HTMLResponse)
     def trap_photos(trap_id: str, request: Request, page: int = 1, db: Session = Depends(get_session)):
-        trap = db.get(Trap, trap_id)
-        if trap is None:
-            raise HTTPException(404, "no such trap")
+        trap = own_trap(db, request, trap_id)
         per_page = 48
         total = db.scalar(select(func.count(Capture.id)).where(Capture.trap_id == trap_id))
         pages = max(1, -(-(total or 0) // per_page))  # count() always returns a number
@@ -641,12 +667,12 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     def manage_page(request: Request, db: Session, new_key: dict | None = None, error: str | None = None,
                     status_code: int = 200):
-        traps = list(db.scalars(select(Trap).order_by(Trap.retired_at.is_not(None), Trap.id)))
+        traps = services.all_traps(db, viewer(request).farms)
         return templates.TemplateResponse(request, "manage.html", {
             "traps": traps, "hubs": [t for t in traps if t.kind in services.HUB_KINDS and t.retired_at is None],
             "health": {t.id: services.trap_health(db, t) for t in traps}, "suggest_id": services.next_trap_id(db),
             "kinds": services.TRAP_KINDS, "new_key": new_key, "error": error,
-            "server_url": str(request.base_url).rstrip("/"), "waiting": fleet.waiting_cameras(db),
+            "server_url": str(request.base_url).rstrip("/"), "waiting": fleet.waiting_cameras(db, viewer(request).farms),
             "firmware": list(db.scalars(select(Firmware).order_by(Firmware.uploaded_at.desc()))),
             "esp32s": [t for t in traps if t.kind == "esp32" and t.retired_at is None],
         }, status_code=status_code)
@@ -659,15 +685,16 @@ def create_app(start_worker: bool = False) -> FastAPI:
     def manage_add(request: Request, trap_id: str = Form(...), name: str = Form(default=""), block: str = Form(default=""),
                    lure: str = Form(default="CM"), kind: str = Form(default="esp32"), hub_id: str = Form(default=""),
                    lat: str = Form(default=""), lon: str = Form(default=""), pair_code: str = Form(default=""),
-                   db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
+                   db: Session = Depends(get_session), v: auth.Viewer = need("manage")):
         try:
             # An ESP32 camera goes by its hub's location (see weather.location), so only Pis are asked for one.
             la, lo = weather.parse_location(lat, lon) if kind != "esp32" else (None, None)
             if kind == "hub" and pair_code.strip():  # the hub fetches its key itself with the code on its sticker
-                trap = fleet.add_hub_with_code(db, pair_code, trap_id.strip(), name.strip()[:120], block.strip()[:120], la, lo)
+                trap = fleet.add_hub_with_code(db, pair_code, trap_id.strip(), name.strip()[:120], block.strip()[:120], la, lo,
+                                               farm_id=v.farm_id)
                 return manage_page(request, db, new_key={"trap": trap, "key": None, "why": "paired"})
             key = services.create_trap(db, trap_id.strip(), name.strip()[:120], block.strip()[:120], lure, kind,
-                                       hub_id or None, la, lo)
+                                       hub_id or None, la, lo, farm_id=v.farm_id)
         except ValueError as e:
             return manage_page(request, db, error=str(e), status_code=422)
         return manage_page(request, db, new_key={"trap": db.get(Trap, trap_id.strip()), "key": key, "why": "added"})
@@ -675,17 +702,18 @@ def create_app(start_worker: bool = False) -> FastAPI:
     @app.post("/manage/waiting/{code}", response_class=HTMLResponse)
     def manage_add_waiting(code: str, request: Request, trap_id: str = Form(...), name: str = Form(default=""),
                            block: str = Form(default=""), lure: str = Form(default="CM"), db: Session = Depends(get_session),
-                           _: auth.Viewer = need("manage")):
+                           v: auth.Viewer = need("manage")):
         """Add a camera that powered on near a hub and is waiting: its key goes to the camera through the hub."""
         try:
-            trap = fleet.add_waiting_camera(db, code, trap_id.strip(), name.strip()[:120], block.strip()[:120], lure)
+            trap = fleet.add_waiting_camera(db, code, trap_id.strip(), name.strip()[:120], block.strip()[:120], lure,
+                                            farms=v.farms)
         except ValueError as e:
             return manage_page(request, db, error=str(e), status_code=422)
         return manage_page(request, db, new_key={"trap": trap, "key": None, "why": "paired"})
 
     @app.post("/manage/firmware", response_class=HTMLResponse)
     def manage_firmware_upload(request: Request, file: UploadFile = File(...), note: str = Form(default=""),
-                               db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
+                               db: Session = Depends(get_session), _: auth.Viewer = need("fleet")):
         try:
             fleet.add_firmware(db, file.file.read(fleet.MAX_FIRMWARE + 1), note.strip())
         except ValueError as e:
@@ -694,10 +722,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.post("/manage/firmware/target", response_class=HTMLResponse)
     def manage_firmware_target(request: Request, version: str = Form(default=""), trap_id: str = Form(default="all"),
-                               db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
-        """Send a firmware version to one ESP32 camera or all of them (empty version: stop sending one)."""
-        ids = [t.id for t in db.scalars(select(Trap).where(Trap.kind == "esp32", Trap.retired_at.is_(None)))] \
-            if trap_id == "all" else [trap_id]
+                               db: Session = Depends(get_session), v: auth.Viewer = need("manage")):
+        """Send a firmware version to one of the farm's ESP32 cameras or all of them (empty version: stop
+        sending one)."""
+        ids = [t.id for t in services.active_traps(db, v.farms) if t.kind == "esp32"] \
+            if trap_id == "all" else [own_trap(db, request, trap_id).id]
         try:
             fleet.set_firmware_target(db, version or None, ids)
         except ValueError as e:
@@ -707,9 +736,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
     @app.post("/manage/traps/{trap_id}/{action}", response_class=HTMLResponse)
     def manage_action(trap_id: str, action: str, request: Request, db: Session = Depends(get_session),
                       _: auth.Viewer = need("manage")):
-        trap = db.get(Trap, trap_id)
-        if trap is None:
-            raise HTTPException(404, "no such trap")
+        trap = own_trap(db, request, trap_id)
         if action == "remove":
             services.retire_trap(db, trap)
         elif action == "restore":
@@ -728,6 +755,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
         cap = db.get(Capture, capture_id)
         if cap is None:
             raise HTTPException(404, "no such photo")
+        own_trap(db, request, cap.trap_id, "no such photo")
         tracks = {d.track_id: db.get(Track, d.track_id) for d in cap.detections if d.track_id}
         trap = db.get_one(Trap, cap.trap_id)
         return templates.TemplateResponse(request, "capture.html", {
@@ -739,7 +767,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
     @app.get("/review", response_class=HTMLResponse)
     def review_page(request: Request, db: Session = Depends(get_session)):
         items = []
-        for t in services.pending_reviews(db)[:60]:
+        for t in services.pending_reviews(db, farms=viewer(request).farms)[:60]:
             det = db.scalar(select(Detection).where(Detection.track_id == t.id).order_by(Detection.det_conf.desc()))
             items.append({"track": t, "det": det, "trap": db.get(Trap, det.capture.trap_id) if det else None})
         return templates.TemplateResponse(request, "review.html", {"items": items})

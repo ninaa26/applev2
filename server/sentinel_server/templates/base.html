@@ -15,6 +15,12 @@
 {% block head %}{% endblock %}
 </head>
 <body class="ap">
+{% macro farm_switcher(cls='ap-farm') -%}
+<form class="{{ cls }}" method="post" action="/farm">{{ csrf_field }}<input type="hidden" name="next" value="{{ request.url.path }}">
+  <label class="ap-field"><span>Farm</span><select name="farm_id" onchange="this.form.submit()">{% for id, name in viewer.choices %}<option value="{{ id if id is not none else '' }}"{{ ' selected' if id == viewer.farm_id }}>{{ name }}</option>{% endfor %}</select></label>
+  <noscript><button class="ap-btn sm" type="submit">Switch</button></noscript>
+</form>
+{%- endmacro %}
 <a class="ap-skip" href="#main">Skip to the page</a>
 {% if bare %}
 <main class="ap-main ap-bare" id="main">
@@ -37,7 +43,8 @@
       {% endif %}
     </nav>
     <div class="ap-side-foot">
-      {% if viewer.user_id %}<p class="ap-ui">{{ viewer.name }}</p><p class="ap-caption">{{ viewer.role|capitalize }}{% if viewer.farm %} · {{ viewer.farm }}{% endif %}</p>
+      {% if viewer.user_id %}<p class="ap-ui">{{ viewer.name }}</p><p class="ap-caption">{{ viewer.role|capitalize if viewer.role else 'On no farm yet' }}{% if viewer.farm %} · {{ viewer.farm }}{% endif %}</p>
+      {% if viewer.choices %}{{ farm_switcher() }}{% endif %}
       {% else %}<p class="ap-caption">{{ 'View only' if public else 'Version ' ~ version }}</p>{% endif %}
     </div>
   </aside>

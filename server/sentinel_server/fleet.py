@@ -148,15 +148,20 @@ def hub_pairing(db: Session, hub: Trap, waiting: list, handed: list) -> dict[str
             for r in db.scalars(select(PendingCamera).where(PendingCamera.hub_id == hub.id, PendingCamera.trap_id.is_not(None)))}
 
 
-def waiting_cameras(db: Session) -> list[PendingCamera]:
-    return list(db.scalars(select(PendingCamera).where(
-        PendingCamera.trap_id.is_(None), PendingCamera.last_seen_at >= utcnow() - PENDING_FOR).order_by(PendingCamera.first_seen_at)))
+def waiting_cameras(db: Session, farms: services.Farms = None) -> list[PendingCamera]:
+    """Cameras asking to be added through one of these farms' hubs."""
+    q = select(PendingCamera).where(PendingCamera.trap_id.is_(None), PendingCamera.last_seen_at >= utcnow() - PENDING_FOR)
+    if farms is not None:
+        q = q.join(Trap, PendingCamera.hub_id == Trap.id).where(Trap.farm_id.in_(farms))
+    return list(db.scalars(q.order_by(PendingCamera.first_seen_at)))
 
 
-def add_waiting_camera(db: Session, code: str, trap_id: str, name: str = "", block: str = "", lure: str = "CM") -> Trap:
-    """Add a camera that is waiting near a hub. Its key goes to the hub, which hands it to the camera."""
+def add_waiting_camera(db: Session, code: str, trap_id: str, name: str = "", block: str = "", lure: str = "CM",
+                       farms: services.Farms = None) -> Trap:
+    """Add a camera that is waiting near one of these farms' hubs. Its key goes to the hub, which hands it to
+    the camera."""
     row = db.get(PendingCamera, normalise_code(code))
-    if row is None or row.trap_id is not None:
+    if row is None or row.trap_id is not None or row not in waiting_cameras(db, farms):
         raise ValueError(f"no camera {code} is waiting to be added")
     key = services.create_trap(db, trap_id, name, block, lure, kind="esp32", hub_id=row.hub_id)
     row.trap_id, row.api_key = trap_id, key
@@ -178,13 +183,13 @@ def new_hub_code() -> str:
 
 
 def add_hub_with_code(db: Session, code: str, trap_id: str, name: str = "", block: str = "",
-                      lat: float | None = None, lon: float | None = None) -> Trap:
+                      lat: float | None = None, lon: float | None = None, farm_id: int | None = None) -> Trap:
     code = normalise_code(code)
     if not HUB_CODE.fullmatch(code):
         raise ValueError("a hub's pairing code is 10 letters and digits, as on its sticker (e.g. K7QM-3XTP9R)")
     if db.get(HubClaim, code) is not None:
         raise ValueError("that pairing code is already in use")
-    key = services.create_trap(db, trap_id, name, block, kind="hub", lat=lat, lon=lon)
+    key = services.create_trap(db, trap_id, name, block, kind="hub", lat=lat, lon=lon, farm_id=farm_id)
     db.add(HubClaim(code=code, trap_id=trap_id, api_key=key))
     db.flush()
     return db.get_one(Trap, trap_id)  # create_trap just added it

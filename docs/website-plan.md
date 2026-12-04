@@ -94,7 +94,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | # | Stage | Copied from | Status |
 |---|---|---|---|
 | 1 | Shell and every existing page on the design system | Apple Pi design system | done |
-| 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | logging in and roles done; farms kept apart, invites and audit next |
+| 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | logging in, roles and farms kept apart done; invites and audit next |
 | 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | |
 | 4 | Weekly catch history, tiles and export | Cornell network tables, Trapview, iSCOUT | |
 | 5 | Timing chart with thresholds | Semios, NEWA, CCE | |
@@ -143,8 +143,10 @@ In four pull requests:
 1. **Logging in and roles** (done): people, sessions in the database, Argon2id, the form secret, the
    lock after 10 wrong passwords, the Log in and Account pages, roles on every form and button,
    `add-user` / `set-password` / `users`. The shared password works until the first account exists.
-2. **Farms kept apart**: every trap and hub belongs to a farm, every page and route only shows the
-   viewer's farm, the farm switcher, and the two-farm test for every route.
+2. **Farms kept apart** (done): every trap and hub belongs to a farm, every page, photo and route shows
+   only the viewer's farm (another farm's trap is "not found"), the farm switcher (sidebar and Account
+   page), admins see every farm or pick one, only we upload camera firmware, the public sees only farms
+   marked public (the first farm is, as the whole dashboard was), and the two-farm test for every route.
 3. **People and invites**: the People page, invites and password resets by email.
 4. **Who did what, and sharing**: the person on every change, and the per-farm view-only link in place
    of the Funnel copy.

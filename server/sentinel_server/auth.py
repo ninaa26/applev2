@@ -13,10 +13,10 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 
 from pwdlib import PasswordHash
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .models import ROLES, Farm, LoginSession, Membership, User, utcnow
+from .models import ROLES, Farm, LoginSession, Membership, Trap, User, utcnow
 
 COOKIE = "ap_session"
 SESSION_IDLE = timedelta(days=30)  # a browser not used for this long is logged out
@@ -31,7 +31,8 @@ _DUMMY_HASH = _hasher.hash(secrets.token_urlsafe(16))
 # What each action needs. An admin may do everything; "see" is any logged-in member.
 ACTIONS = {
     "act": {"owner", "scout"},  # review insects, record a liner, ask for a photo
-    "manage": {"owner"},  # set up traps and hubs, firmware, biofix, locations
+    "manage": {"owner"},  # set up traps and hubs, send firmware to them, biofix, locations
+    "fleet": set(),  # upload camera firmware, which every farm can then pick: us only
 }
 
 
@@ -79,18 +80,24 @@ def farm_for(db: Session, name: str = "") -> Farm:
     farms = list(db.scalars(select(Farm).order_by(Farm.id)))
     if name.strip():
         found = next((f for f in farms if f.name.lower() == name.strip().lower()), None)
-        if found is None:
-            found = Farm(name=name.strip()[:120])
-            db.add(found)
-            db.flush()
-        return found
+        return found or new_farm(db, name)
     if len(farms) > 1:
         raise ValueError("There is more than one farm: say which one.")
     if not farms:
-        farms.append(Farm(name="Our orchard"))
-        db.add(farms[0])
-        db.flush()
+        farms.append(new_farm(db, "Our orchard"))
     return farms[0]
+
+
+def new_farm(db: Session, name: str) -> Farm:
+    """The first farm is the one the dashboard was before there were farms: it takes every trap that has no
+    farm, and stays public (Funnel) as the whole dashboard was. Later farms start private."""
+    first = db.scalar(select(Farm.id).limit(1)) is None
+    farm = Farm(name=name.strip()[:120], public=first)
+    db.add(farm)
+    db.flush()
+    if first:
+        db.execute(update(Trap).where(Trap.farm_id.is_(None)).values(farm_id=farm.id))
+    return farm
 
 
 def set_password(db: Session, email: str, password: str, keep: str = "") -> User:
@@ -157,7 +164,10 @@ class Viewer:
     name: str = ""
     user_id: int | None = None
     role: str | None = None  # owner, scout, consultant; "admin" for us; None for a public visitor
-    farm: str = ""
+    farm: str = ""  # the farm being looked at
+    farm_id: int | None = None  # where a trap added now goes (None: no farms yet, or an admin on all of them)
+    farms: frozenset[int] | None = None  # the farms whose traps it sees; None: every trap
+    choices: tuple[tuple[int | None, str], ...] = ()  # farms it can switch to (more than one: a switcher)
     session_id: str = ""
     csrf: str = ""
     public: bool = False
@@ -166,19 +176,52 @@ class Viewer:
     def can(self, action: str) -> bool:
         return action in self.rights
 
+    def sees(self, farm_id: int | None) -> bool:
+        return self.farms is None or farm_id in self.farms
 
-PUBLIC = Viewer(public=True)
+
+PUBLIC = Viewer(public=True, farms=frozenset())  # sees nothing; public_viewer says what it may see
 # Before anyone has an account: the whole team shares the dashboard (and its password, if one is set).
 TEAM = Viewer(role="owner", rights=frozenset(ACTIONS))
 
 
+def public_viewer(db: Session) -> Viewer:
+    """A visitor from the internet: the farms shown to the public (everything, before there were farms)."""
+    if db.scalar(select(Farm.id).limit(1)) is None:
+        return Viewer(public=True)
+    return Viewer(public=True, farms=frozenset(db.scalars(select(Farm.id).where(Farm.public))))
+
+
 def viewer_for(db: Session, s: LoginSession) -> Viewer:
+    """A logged-in person, on the farm their browser picked (or their first). An admin may also pick every
+    farm at once (farm_id None), and sees every farm's traps then."""
     user = s.user
-    member = db.scalar(select(Membership).where(Membership.user_id == user.id).order_by(Membership.farm_id))
-    role = "admin" if user.is_admin else (member.role if member else None)
-    rights = frozenset(ACTIONS) if user.is_admin else frozenset(a for a, roles in ACTIONS.items() if role in roles)
-    return Viewer(name=user.name or user.email, user_id=user.id, role=role, farm=member.farm.name if member else "",
-                  session_id=s.id, csrf=s.csrf, rights=rights)
+    members = {m.farm_id: m for m in db.scalars(select(Membership).where(Membership.user_id == user.id)
+                                                .order_by(Membership.farm_id))}
+    if user.is_admin:
+        farms = list(db.scalars(select(Farm).order_by(Farm.id)))
+        farm = next((f for f in farms if f.id == s.farm_id), None)
+        choices = ((None, "Every farm"), *((f.id, f.name) for f in farms))
+        return Viewer(name=user.name or user.email, user_id=user.id, role="admin", farm=farm.name if farm else "",
+                      farm_id=farm.id if farm else None, farms=frozenset({farm.id}) if farm else None,
+                      choices=choices if len(farms) > 1 else (), session_id=s.id, csrf=s.csrf,
+                      rights=frozenset(ACTIONS))
+    member = members.get(s.farm_id) if s.farm_id in members else next(iter(members.values()), None)
+    if member is None:  # on no farm: sees nothing and can do nothing until someone adds them to one
+        return Viewer(name=user.name or user.email, user_id=user.id, farms=frozenset(), session_id=s.id, csrf=s.csrf)
+    return Viewer(name=user.name or user.email, user_id=user.id, role=member.role, farm=member.farm.name,
+                  farm_id=member.farm_id, farms=frozenset({member.farm_id}),
+                  choices=tuple((m.farm_id, m.farm.name) for m in members.values()) if len(members) > 1 else (),
+                  session_id=s.id, csrf=s.csrf,
+                  rights=frozenset(a for a, roles in ACTIONS.items() if member.role in roles))
+
+
+def can_pick(db: Session, s: LoginSession, farm_id: int | None) -> bool:
+    """Whether this browser's person may switch to the farm (None: every farm, admins only)."""
+    if s.user.is_admin:
+        return farm_id is None or db.get(Farm, farm_id) is not None
+    return farm_id is not None and db.scalar(select(Membership.id).where(
+        Membership.user_id == s.user_id, Membership.farm_id == farm_id)) is not None
 
 
 class Throttle:

@@ -56,7 +56,9 @@ def cmd_add_trap(args) -> int:
     init_db()
     try:
         with session_scope() as db:
-            key = create_trap(db, args.trap_id, args.name, args.block, args.lure or "CM", args.kind, args.hub)
+            farm_id = auth.farm_for(db, args.farm).id if args.farm else None
+            key = create_trap(db, args.trap_id, args.name, args.block, args.lure or "CM", args.kind, args.hub,
+                              farm_id=farm_id)
     except ValueError as e:
         print(f"{e}{'; use rotate-key for a new key' if 'exists' in str(e) else ''}", file=sys.stderr)
         return 1
@@ -359,6 +361,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--kind", choices=list(TRAP_KINDS), default="pi",
                    help="esp32: a camera that uploads through --hub; hub: a Pi with no camera; pi: a Pi camera trap")
     p.add_argument("--hub", default=None, help="the hub an ESP32 camera sends its photos through")
+    p.add_argument("--farm", default="", help="the farm it is on (made if new); left out: the only farm, if there is one")
     p.set_defaults(fn=cmd_add_trap)
 
     p = sub.add_parser("set-kind", help="switch a Raspberry Pi between camera trap ('pi') and hub with no camera ('hub')")

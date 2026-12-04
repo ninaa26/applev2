@@ -122,3 +122,20 @@ def test_failed_migration_leaves_nothing_behind():
             conn.execute(text("ALTER TABLE traps ADD COLUMN half_done INTEGER"))
             1 / 0  # noqa: B018
     assert "half_done" not in str(schema(path))
+
+
+def test_a_farm_made_before_traps_had_farms_takes_them():
+    """Accounts (0002) deployed and a farm made before 0003: its traps must not vanish from its people."""
+    path = fresh_file()
+    db_mod.init_db()
+    with sqlite3.connect(path) as c:
+        c.execute("INSERT INTO traps (id, name, block, lure, api_key_hash, device_config, mask, created_at, kind) "
+                  "VALUES ('T1', '', '', 'CM', 'x', '{}', '[]', '2026-05-01 00:00:00', 'esp32')")
+        c.execute("INSERT INTO farms (id, name, created_at, public) VALUES (1, 'Ours', '2026-12-04', 0)")
+        c.execute("UPDATE alembic_version SET version_num = '0002'")
+        c.execute("ALTER TABLE farms DROP COLUMN public")
+    db_mod.reset_engine()
+    db_mod.init_db()
+    with sqlite3.connect(path) as c:
+        assert c.execute("SELECT farm_id FROM traps").fetchall() == [(1,)]
+        assert c.execute("SELECT public FROM farms").fetchall() == [(1,)]
