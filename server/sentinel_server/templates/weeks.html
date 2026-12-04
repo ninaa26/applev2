@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_status.html" import doubt_mark, doubt_notes %}
 {% set nav = 'weeks' %}
 {% block title %}Weekly catches · Apple Pi{% endblock %}
 {% macro n(v) -%}{% if v is none %}<span class="ap-dash" title="No usable photo that week">–</span>{% elif per_day %}{{ '%.1f'|format(v) }}{% else %}{{ v|int }}{% endif %}{%- endmacro %}
@@ -34,13 +35,15 @@
       <th scope="row"><a href="/traps/{{ r.trap.id }}">{{ r.trap.name or r.trap.id }}</a> <span class="ap-faint">{{ r.trap.id }}</span></th>
       <td>{{ d.first.strftime('%b %-d') if d.first else '—' }}</td>
       <td>{% if d.sustained %}{{ d.sustained.strftime('%b %-d') }}{% if d.sustained_set %} <span class="ap-faint" title="Set by a person">set</span>{% endif %}{% else %}—{% endif %}</td>
-      {% for w in weeks %}{% set lv = levels[(r.trap.id, w)] %}{% set hot = lv.state in ('watch', 'act', 'disrupted') %}<td class="n{{ ' now' if loop.last }}{{ ' zero' if r.counts[w] == 0 and not hot }}{{ ' lvl-' ~ lv.state if hot }}"{% if hot %} title="{{ lv.text }}"{% endif %}>{{ n(r.counts[w]) }}</td>{% endfor %}
+      {% for w in weeks %}{% set lv = levels[(r.trap.id, w)] %}{% set hot = lv.state in ('watch', 'act', 'disrupted') %}<td class="n{{ ' now' if loop.last }}{{ ' zero' if r.counts[w] == 0 and not hot }}{{ ' lvl-' ~ lv.state if hot }}"{% if hot %} title="{{ lv.text }}"{% endif %}>{{ n(r.counts[w]) }}{% if r.counts[w] is not none and r.trap.id in doubt %}{{ doubt_mark(doubt[r.trap.id].windows.get(w)) }}{% endif %}</td>{% endfor %}
     </tr>
     {% endfor %}
   </tbody>
   {% endfor %}
 </table>
 </div>
+{% set names = {} %}{% for g in table %}{% for r in g.rows %}{% set _ = names.update({r.trap.id: r.trap.name or r.trap.id}) %}{% endfor %}{% endfor %}
+{{ doubt_notes(doubt, names, public) }}
 <p class="ap-caption">{% if others %}{{ others }} trap{{ 's' if others != 1 }} with another lure {{ 'are' if others != 1 else 'is' }} on {{ 'their' if others != 1 else 'its' }} own pest's table. {% endif %}A block's figure is the average per trap over the traps that had a photo that week; traps are never added together.{% if per_day %} Per day is the week's catch divided by the days with a photo.{% endif %} The last column is this week, still running.</p>
 <p class="ap-caption">{% if no_threshold %}{{ no_threshold }}{% else %}A trap's week is pink at its block's watch figure and red at its act figure{% if threshold %} (Cornell's: act at {{ threshold.act|round|int }} a trap a week{% if species == 'OFM' %} in the first flight, {{ threshold.act_later|round|int }} after{% endif %}){% endif %}{% if per_day %}, comparing seven times the daily figure{% endif %}. {{ small_trap_note }}{% if not public %} <a href="/thresholds">Thresholds</a>{% endif %}{% endif %}</p>
 {% else %}<div class="ap-card ap-empty"><p class="ap-body ap-muted">No {{ SPECIES_LABELS[species]|lower }} traps.</p></div>{% endif %}

@@ -103,7 +103,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | 8 | Alerts and the weekly report | Trapview, Semios, FarmSense | |
 | 9 | Map, and comparing traps | Semios, Trapview, Cornell network dashboard | |
 | 10 | Scouting checks: sampling, fruit damage, bloom stages | NEWA forms, Elements of IPM | |
-| 11 | Fleet health and how far to trust a count | Trapview, DTN, Cornell | |
+| 11 | Fleet health and how far to trust a count | Trapview, DTN, Cornell | done: fleet page (/fleet) with battery, signal and photo tiles that open their cameras; health in words ("Low" only when falling, with days left); photos due read off each camera's own times, so two missed in a row show before it goes silent; "heard from" apart from "last photo" (hubs pass on check-ins) with what to check; 30-day battery, signal and photos-received charts per camera; marks on Orchard and weekly counts from a camera that stopped or missed days. Not yet: blurry or dark photos, the liner, lure and unreviewed marks on each week, rain and wind per day, battery on the ESP32s (the firmware doesn't read it) |
 | 12 | Season history and year-on-year analysis | Trapview, iSCOUT, CCE studies | |
 | 13 | Records for audits, and spray notes | Eco Apple, Elements of IPM, GLOBALG.A.P. | |
 | 14 | What only a camera can tell | MSU, UC, Utah State, Semios | |

@@ -539,3 +539,6 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-hchart .hc-ref-t{font-size:10px;font-weight:600}.ap-hchart .hc-ref-t.warn{fill:var(--warn)}.ap-hchart .hc-ref-t.crit{fill:var(--crit)}
 .ap-hchart .hc-due{fill:none;stroke:var(--border);stroke-width:1}.ap-hchart .hc-due.short{stroke:var(--crit);stroke-width:1.5}
 .ap-hchart .hc-got{fill:var(--ok)}
+/* A count that may be wrong (health.doubts): a mark on the number, the reason under the table. */
+.ap-doubt{color:var(--warn);font-weight:700;text-decoration:none;margin-left:1px;cursor:help}
+.ap-doubts{list-style:none;padding:0;margin:var(--space-3) 0 0;display:flex;flex-direction:column;gap:2px}

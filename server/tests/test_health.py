@@ -203,3 +203,22 @@ def test_history_page_draws_30_days_and_keeps_to_the_viewers_farm():
     assert client.get("/fleet/BC").status_code == 404  # another farm's camera
     assert client.get("/fleet/AH").status_code == 404  # a hub has no photo history
     assert client.get("/fleet/AC", headers={"Tailscale-Funnel-Request": "1"}).status_code == 403
+
+
+def test_counts_from_a_camera_that_stopped_or_missed_a_day_are_marked():
+    now = _local(0, 7 * 60, utcnow())
+    today = health.to_local(now).date()
+    windows = {"today": (today, today), "d7": (today - timedelta(days=6), today),
+               "old": (today - timedelta(days=13), today - timedelta(days=7)), "season": (today.replace(month=1, day=1), today)}
+    with session_scope() as db:
+        trap, card = _camera(db)
+        _photos(db, trap, card, now, skip_last=2)  # the 2:00 and 5:00 photos missing
+        d = health.doubts(health.camera(db, trap, now, history=True), windows, now)
+        assert d["today"].startswith("No photo for") and d["season"].startswith("No photo for")
+        assert "old" not in d  # a full week before
+        trap2, card2 = _camera(db, "T3")
+        times = _photos(db, trap2, card2, now)
+        gone = [t for t in times if health.to_local(t).date() == today - timedelta(days=9)]
+        db.query(Capture).filter(Capture.trap_id == "T3", Capture.captured_at.in_(gone)).delete()  # a whole day lost
+        d2 = health.doubts(health.camera(db, trap2, now, history=True), windows, now)
+        assert set(d2) == {"old"} and d2["old"].startswith("From ")

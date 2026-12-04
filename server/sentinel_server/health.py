@@ -41,6 +41,7 @@ SLOT_WINDOW = timedelta(minutes=45)  # a photo this close to a due time counts f
 SLOT_GRACE = timedelta(hours=1)  # a due photo isn't missed until this long after its time (hub queue, upload)
 LEARN_DAYS = 14  # photos from this far back set the schedule
 HISTORY_DAYS = 30
+MARK_SHARE = 0.9  # a count made from fewer of its due photos than this gets a mark
 
 # The tiles at the top of the fleet page: (group, state, words), in order.
 TILES = [
@@ -382,3 +383,45 @@ def note_checkins(db: Session, hub: Trap, heard: list) -> int:
         kept += 1
     db.flush()
     return kept
+
+
+# ------------------------------------------------------------------ how far to trust a count
+
+
+def doubts(h: Health, windows: dict[Any, tuple[date, date]], now: datetime) -> dict[Any, str]:
+    """Why a count over each window (first and last local day) may be wrong, for the windows where it may.
+    Moths stay on the liner, so a missed photo loses no catches: they are counted on the next photo, only
+    perhaps on a later day. What a missing photo does lose is everything since the last one, so a window
+    reaching up to today from a camera that has stopped sending photos may be low."""
+    out: dict[Any, str] = {}
+    today = local_date(now)
+    per = {r["day"]: r for r in h.days}
+    stopped = h.photos.get("state") in ("late", "missing") or (h.silent and h.photo_at is not None)
+    for key, (first, last) in windows.items():
+        if stopped and last >= today and h.photo_at is not None:
+            out[key] = (f"No photo for {ago(now - h.photo_at)}: moths caught since then aren't counted yet, "
+                        "so this may be low.")
+            continue
+        if first < today - timedelta(days=HISTORY_DAYS - 1):
+            continue  # older than the photo record kept here (the season): not judged
+        rows = [r for d, r in per.items() if first <= d <= last]
+        due, got = sum(r["due"] for r in rows), sum(r["got"] for r in rows)
+        # A stray missed photo moves nothing much; under 90% received, or a whole day without, is worth a mark.
+        if due and (got < MARK_SHARE * due or any(r["due"] and not r["got"] for r in rows)):
+            out[key] = (f"From {got} of {due} photos due. Moths stay on the liner and are counted on the next "
+                        "photo, so some may be counted a day late.")
+    return out
+
+
+def count_doubts(db: Session, traps: list[Trap], windows: dict[Any, tuple[date, date]],
+                 now: datetime | None = None) -> dict[str, dict[str, Any]]:
+    """doubts() for each trap that has any: {trap_id: {"windows": {window: why}, "note": the one to show
+    under the table (a camera that stopped sending photos first)}}."""
+    now = now or utcnow()
+    out = {}
+    for t in traps:
+        d = doubts(camera(db, t, now, history=True), windows, now)
+        if d:
+            whys = list(d.values())
+            out[t.id] = {"windows": d, "note": next((w for w in whys if w.startswith("No photo")), whys[0])}
+    return out
