@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import __version__, auth, catches, exports, fleet, mail, services, weather
+from . import __version__, auth, catches, exports, fleet, mail, services, thresholds, weather
 from .db import get_session, init_db, session_scope
 from .models import (
     ACTOR,
@@ -193,7 +193,7 @@ def trap_finder(rows: list[dict], q: str, sort: str, only: str) -> list[dict]:
     out = [r for r in rows if not q or q in r["trap"].id.lower() or q in (r["trap"].name or "").lower()]
     if only == "review":
         out = [r for r in out if r["pending"]]
-    elif only in ("upkeep", "silent"):
+    elif only in ("upkeep", "silent", "over"):
         out = [r for r in out if r[only]]
     keys = {
         "name": lambda r: (r["trap"].name or r["trap"].id).lower(),
@@ -834,9 +834,19 @@ def create_app(start_worker: bool = False) -> FastAPI:
         weeks = catches.season_weeks(today) if span == "season" else catches.weeks_back(8 if span != "4" else 4, today)
         per_day = per == "day"
         shown = [t for t in traps if t.lure == species]
+        table = catches.week_table(db, shown, species, weeks, per_day)
+        levels = {}
+        for g in table:
+            for r in g["rows"]:
+                rl = thresholds.rule(db, r.trap)
+                for w in weeks:
+                    n = r.counts[w]
+                    levels[(r.trap.id, w)] = rl.level(None if n is None else n * 7 if per_day else n, w)
         return templates.TemplateResponse(request, "weeks.html", {
+            "levels": levels, "threshold": thresholds.for_block(None, species),
+            "no_threshold": thresholds.NO_THRESHOLD.get(species), "small_trap_note": thresholds.SMALL_TRAP_NOTE,
             "species": species, "lures": lures, "per_day": per_day, "span": span, "weeks": weeks, "today": today,
-            "table": catches.week_table(db, shown, species, weeks, per_day), "others": len(traps) - len(shown),
+            "table": table, "others": len(traps) - len(shown),
             "dates": {t.id: catches.capture_dates(db, t, today.year) for t in shown},
             "season_start": date(today.year, 1, 1),
         })
@@ -1050,10 +1060,21 @@ def create_app(start_worker: bool = False) -> FastAPI:
         max_days = get_settings().liner_max_days
         for r in rows:
             r["silent"] = r["health"]["state"] in ("offline", "never")
+            r["level"] = (thresholds.Level("") if r["silent"]
+                          else thresholds.rule(db, r["trap"]).level(r["week"].get(r["trap"].lure, 0)))
+            r["over"] = r["level"].state in ("act", "disrupted")
             r["upkeep"] = (r["lure"]["state"] in ("overdue", "soon") or r["liner_days"] > max_days
                            or bool(r["fullness"] and r["fullness"]["full"]))
         chips = {"review": sum(bool(r["pending"]) for r in rows), "upkeep": sum(r["upkeep"] for r in rows),
-                 "silent": sum(r["silent"] for r in rows)}
+                 "silent": sum(r["silent"] for r in rows), "over": sum(r["over"] for r in rows)}
+        by_pest = []
+        for sp in PESTS:
+            mine = [r for r in rows if r["trap"].lure == sp]
+            if mine:
+                by_pest.append({"pest": sp, "n": len(mine), "silent": sum(r["silent"] for r in mine),
+                                **{k: sum(r["level"].state in states for r in mine) for k, states in
+                                   (("ok", ("ok",)), ("watch", ("watch",)), ("act", ("act", "disrupted")))},
+                                "none": sp in thresholds.NO_THRESHOLD})
         shown = trap_finder(rows, q, sort, only)
         heard_24h = sum(1 for r in rows if r["health"]["last"] and r["health"]["last"].received_at >= now - timedelta(days=1))
         events_q = services.on_farms(select(Event), v.farms, Event.farm_id)
@@ -1068,8 +1089,61 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "counts": catches.count_table(db, [r["trap"] for r in rows], services.local_date(now)), "windows": catches.WINDOWS,
             "window_starts": catches.window_starts(services.local_date(now)), "now": now, "heard_24h": heard_24h,
             "shown": shown, "chips": chips, "q": q, "sort": sort if sort in TRAP_SORTS else "", "only": only if only in chips else "",
-            "sorts": TRAP_SORTS,
+            "sorts": TRAP_SORTS, "by_pest": by_pest, "levels": {r["trap"].id: r["level"] for r in rows},
         })
+
+    def threshold_card(db: Session, trap: Trap) -> dict:
+        """The trap page's threshold card: the figures in use, how this week reads, and the spray windows a
+        codling moth week over threshold adds (Modified PETE)."""
+        rl = thresholds.rule(db, trap)
+        today = services.local_date(utcnow())
+        week = catches.trap_weeks(db, trap, trap.lure, catches.season_weeks(today))
+        this_week = week.counts[catches.week_ending(today)]
+        t = thresholds.for_block(trap.block, trap.lure)
+        pete = []
+        if trap.lure == "CM" and t and not rl.masked:
+            days, _ = services.weather_days(db, trap.id)
+            pete = thresholds.pete_windows(week.counts, t["act"], days, today)
+        later = rl.later_from is not None
+        in_use = ((t["watch_later"], t["act_later"]) if later and "act_later" in t else (t["watch"], t["act"])) if t else (None, None)
+        return {"th": {"fig": t, "watch": in_use[0], "act": in_use[1], "rule": rl,
+                       "now": rl.level(this_week, catches.week_ending(today)),
+                       "this_week": this_week, "pete": pete, "pete_dd": thresholds.PETE_DD,
+                       "none": thresholds.NO_THRESHOLD.get(trap.lure), "ofm": thresholds.OFM_TIMING,
+                       "small": thresholds.SMALL_TRAP_NOTE}}
+
+    @app.get("/thresholds", response_class=HTMLResponse)
+    def thresholds_view(request: Request, db: Session = Depends(get_session)):
+        """Every block's thresholds on one page (not buried in set-up), with Cornell's figures beside them."""
+        return thresholds_page(request, db)
+
+    def thresholds_page(request: Request, db: Session, error: str = ""):
+        v = not_public(request)
+        blocks = services.blocks(db, v.farms)
+        loose = [t for t in services.camera_traps(db, v.farms) if t.block is None]
+        return templates.TemplateResponse(request, "thresholds.html", {
+            "blocks": [{"block": b, "fig": {p: thresholds.for_block(b, p) for p in thresholds.FIELDS},
+                        "history": thresholds.history(db, b)[:3]} for b in blocks],
+            "defaults": thresholds.DEFAULTS, "fields": thresholds.FIELDS, "labels": thresholds.LABELS,
+            "loose": loose, "notes": thresholds, "error": error,
+        }, status_code=422 if error else 200)
+
+    @app.post("/thresholds/{block_id}", response_class=HTMLResponse)
+    async def thresholds_set(block_id: int, request: Request, db: Session = Depends(get_session),
+                             _: auth.Viewer = need("manage")):
+        block = own_block(db, request, block_id)
+        form = await request.form()
+        values: dict[str, dict[str, float]] = {}
+        try:
+            for pest, fields in thresholds.FIELDS.items():
+                values[pest] = {f: float(str(form.get(f"{pest}_{f}", "")).strip() or thresholds.DEFAULTS[pest][f])
+                                for f in fields}
+            thresholds.set_for_block(db, block, values)
+        except ValueError as e:
+            msg = str(e) if "watch" in str(e) or "number" in str(e) else "A threshold is a number of moths."
+            db.rollback()
+            return thresholds_page(request, db, error=f"{block.name}: {msg}")
+        return RedirectResponse(f"/thresholds#block-{block_id}", status_code=303)
 
     @app.get("/traps/{trap_id}", response_class=HTMLResponse)
     def trap_page(trap_id: str, request: Request, db: Session = Depends(get_session)):
@@ -1101,6 +1175,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "fullness": services.liner_fullness(db, services.open_card(db, trap_id)), "now": utcnow(),
             "starred": trap_id in services.starred(db, v.user_id),
             "counts": catches.trap_counts(db, trap), "windows": catches.WINDOWS,
+            **threshold_card(db, trap),
             "on_liner": catches.liner_catch(db, trap, card.id if (card := services.open_card(db, trap_id)) else None),
             "events": events, "names": {} if v.public else who_names(db, events), "note_kinds": services.NOTE_KINDS,
             "farm_traps": [t for t in services.camera_traps(db, frozenset({trap.farm_id}) if trap.farm_id else None)

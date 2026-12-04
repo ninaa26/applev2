@@ -472,3 +472,16 @@ button.ap-btn{font-family:var(--font-sans);appearance:none}
 .ap-dlrow{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
 .ap-dlrow .ap-body{flex:1 1 220px}
 .ap-dlbtns{display:flex;gap:var(--space-2)}
+
+/* Threshold levels: fine, watch, act (thresholds.py). The same three colours on every count. */
+.ap-badge.lvl-ok{background:var(--ok-soft);color:var(--ok)}
+.ap-badge.lvl-watch{background:var(--rose-soft);color:var(--rose-ink)}
+.ap-badge.lvl-act{background:var(--red-fill);color:var(--red-fill-ink);font-weight:600}
+.ap-dot.lvl-ok{background:var(--ok)}.ap-dot.lvl-watch{background:var(--rose)}.ap-dot.lvl-act{background:var(--red)}
+td.lvl-watch,.ap-weeks td.lvl-watch{background:var(--rose-soft);color:var(--rose-ink);font-weight:600}
+td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{background:var(--red-fill);color:var(--red-fill-ink);font-weight:700}
+.ap-pestbars{display:grid;gap:var(--space-3);grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:var(--space-5)}
+.ap-pestbar .bar{display:flex;height:10px;border-radius:var(--radius-full);overflow:hidden;background:var(--sunk);margin:6px 0}
+.ap-pestbar .bar i{display:block}
+.ap-pestbar .bar .ok{background:var(--ok)}.ap-pestbar .bar .watch{background:var(--rose)}.ap-pestbar .bar .act{background:var(--red)}.ap-pestbar .bar .silent{background:var(--border)}
+.ap-thform{display:grid;gap:var(--space-3);grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}

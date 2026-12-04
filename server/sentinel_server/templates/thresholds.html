@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% set nav = 'thresholds' %}
+{% block title %}Thresholds · Apple Pi{% endblock %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <h1 class="ap-title">Thresholds</h1>
+    <p class="ap-lead">Two numbers per pest, in moths a trap a week. At the watch figure a count turns pink, at the act figure red, on every page. They start at Cornell's figures and belong to each block.</p>
+  </div>
+</header>
+
+{% if error %}<div class="ap-callout crit" role="alert">{{ icon('info') }}<p>{{ error }}</p></div>{% endif %}
+
+<div class="ap-card ap-stack" style="gap:var(--space-2)">
+  <p class="ap-body"><strong>Codling moth:</strong> act at {{ defaults.CM.act|round|int }} a trap a week (Cornell). In a block under mating disruption a 1X lure is masked by the dispensers, so any catch on it reads "disruption may be failing" instead. A week over the act figure adds a spray window {{ notes.PETE_DD[0] }} to {{ notes.PETE_DD[1] }} DD50 later (CCE's Modified PETE), shown on the trap's page.</p>
+  <p class="ap-body"><strong>Oriental fruit moth:</strong> act at {{ defaults.OFM.act|round|int }} in the first flight, then {{ defaults.OFM.act_later|round|int }}. {{ notes.OFM_TIMING }}</p>
+  <p class="ap-body"><strong>Obliquebanded leafroller:</strong> {{ notes.NO_THRESHOLD.OBLR }}</p>
+  <p class="ap-caption">The watch figures are ours, about half the act figure, not Cornell's. {{ notes.SMALL_TRAP_NOTE }}</p>
+</div>
+
+{% for b in blocks %}
+<section class="ap-card ap-stack" id="block-{{ b.block.id }}" style="gap:var(--space-4);margin-top:var(--space-5)">
+  <div class="ap-card-head" style="margin:0"><h2 class="ap-subheading"><a href="/blocks/{{ b.block.id }}">{{ b.block.name }}</a></h2>
+    {% if b.block.disrupted %}<span class="ap-badge info">Mating disruption</span>{% endif %}</div>
+  {% if can.manage %}
+  <form method="post" action="/thresholds/{{ b.block.id }}">{{ csrf_field }}
+    {% for pest, fs in fields.items() %}
+    <fieldset class="ap-thform" style="border:0;padding:0;margin:0 0 var(--space-3)">
+      <legend class="ap-label" style="margin-bottom:var(--space-2)">{{ SPECIES_LABELS[pest] }}</legend>
+      {% for f in fs %}<label class="ap-field"><span>{{ labels[f] }}</span><input type="number" name="{{ pest }}_{{ f }}" value="{{ b.fig[pest][f]|round(1)|replace('.0', '') }}" min="0" step="0.5" inputmode="decimal" aria-describedby="d-{{ b.block.id }}-{{ pest }}"></label>{% endfor %}
+      <span class="ap-caption" style="grid-column:1/-1" id="d-{{ b.block.id }}-{{ pest }}">Cornell's figures: {% for f in fs %}{{ labels[f]|lower }} {{ defaults[pest][f]|round|int }}{{ ', ' if not loop.last }}{% endfor %}</span>
+    </fieldset>
+    {% endfor %}
+    <button class="ap-btn primary" type="submit">Save {{ b.block.name }}</button>
+  </form>
+  {% else %}
+  <dl class="ap-kv ap-small">{% for pest, fs in fields.items() %}<dt>{{ SPECIES_LABELS[pest] }}</dt><dd>{% for f in fs %}{{ labels[f]|lower }} {{ b.fig[pest][f]|round(1)|replace('.0', '') }}{{ ', ' if not loop.last }}{% endfor %}</dd>{% endfor %}</dl>
+  {% endif %}
+  {% if b.history %}<p class="ap-caption">Changed {% for e in b.history %}{{ e.at|local('%b %-d') }}{{ ', ' if not loop.last }}{% endfor %}. Each change keeps the old and new figures in <a href="/history">History</a>, so the figures used for any week can be looked up.</p>{% endif %}
+</section>
+{% else %}
+<div class="ap-card ap-empty" style="margin-top:var(--space-5)"><p class="ap-body ap-muted">No blocks yet. Traps with no block use Cornell's figures.{% if can.manage %} <a href="/manage#blocks">Add a block</a>{% endif %}</p></div>
+{% endfor %}
+{% if loose %}<p class="ap-caption" style="margin-top:var(--space-4)">{{ loose|length }} trap{{ 's' if loose|length != 1 }} with no block use{{ 's' if loose|length == 1 }} Cornell's figures.</p>{% endif %}
+{% endblock %}
