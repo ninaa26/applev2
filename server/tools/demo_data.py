@@ -5,7 +5,9 @@
 
 One hub and six ESP32 cameras with five weeks of catches, warm made-up weather (so the degree-day
 clocks run whatever the real date is), one camera offline, one with a failed photo, one old liner
-and a few insects waiting for review. Every number is invented. It refuses to run on a folder that
+and a few insects waiting for review. For the fleet page: six photos a day with battery and signal
+on each, hourly check-ins, one battery running down, one camera far from the hub, and one that is
+awake but missed its last two photos. Every number is invented. It refuses to run on a folder that
 already has traps in it.
 
 It also makes three made-up accounts on the farm "Demo orchard", one per role, all with the password
@@ -17,14 +19,27 @@ from __future__ import annotations
 import random
 import shutil
 import sys
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
-from sentinel_server import auth, services
+from sentinel_server import auth, health, services
 from sentinel_server.db import init_db, session_scope
-from sentinel_server.models import Block, Capture, Card, Detection, Event, Lure, Track, Trap, WeatherDay, utcnow
+from sentinel_server.models import (
+    Block,
+    Capture,
+    Card,
+    Checkin,
+    Detection,
+    Event,
+    Lure,
+    Track,
+    Trap,
+    WeatherDay,
+    utcnow,
+)
 from sentinel_server.settings import get_settings
 
 W, H = 640, 480
@@ -43,6 +58,12 @@ TRAPS = [
 
 # the lure in each trap: type, days since it went in (T1's is overdue, T2's due soon, T4 has none entered)
 LURES = {"T1": ("1X", 63), "T2": ("10X", 16), "T3": ("1X", 20), "T5": ("L2", 10), "T6": ("CM-DA", 30)}
+SLOTS = (7 * 60, 10 * 60, 13 * 60, 16 * 60, 19 * 60 + 30, 22 * 60)  # the hub's photo times (device/hub.example.toml)
+# Battery volts by days ago: T2 running down fast, T5 flat before it went quiet, T6 reading low but steady.
+BATTERY = {"T1": lambda d: 4.12 - 0.001 * (45 - d), "T2": lambda d: 3.52 + 0.035 * d, "T3": lambda d: 3.95 + 0.004 * d,
+           "T4": lambda d: 3.88 + 0.002 * d, "T5": lambda d: 3.42 + 0.02 * d, "T6": lambda d: 3.56}
+RSSI = {"T1": -58, "T2": -64, "T3": -84, "T4": -66, "T5": -77, "T6": -61}  # Wi-Fi signal, dBm; T3 is far from the hub
+
 # name, cultivar, acres, mating disruption product ("" for none)
 BLOCKS = [("Block A", "Honeycrisp", 6.5, ""), ("Block B", "Gala", 12.0, "Isomate CM/OFM TT"), ("Block C", "McIntosh", 4.0, "")]
 
@@ -91,27 +112,49 @@ def main() -> None:
                 cards = [Card(trap_id=tid, installed_at=now - timedelta(days=liner_days), lure=lure, note="first photo")]
             db.add_all(cards)
             db.flush()
-            last_at = now - (timedelta(days=3, hours=5) if offline else timedelta(hours=rnd.uniform(0.5, 3)))
-            captures = []
-            for d in range(44, -1, -1):  # one photo a day
-                at = last_at - timedelta(days=d)
-                if at < cards[0].installed_at:
-                    continue
+            # Six photos a day at the hub's times. T5 stopped 3 days ago;
+            # T4 still checks in but missed its last two photos; T3 is far from the hub and misses one in ten.
+            stop = now - timedelta(days=3, hours=5) if offline else now - timedelta(hours=1)
+            tz = ZoneInfo(settings.timezone)
+            today = services.local_date(now)
+            due = sorted(t for d in range(45, -1, -1) for m in SLOTS
+                         for day in [today - timedelta(days=d)]
+                         for t in [datetime(day.year, day.month, day.day, m // 60, m % 60, tzinfo=tz).astimezone(UTC).replace(tzinfo=None)]
+                         if cards[0].installed_at <= t <= stop)
+            if tid == "T4":
+                due = due[:-2]
+            if tid == "T3":
+                due = [t for t in due[:-1] if rnd.random() > 0.1] + due[-1:]
+            last_at = due[-1]
+            captures, nightly = [], []
+            for at in due:
+                at += timedelta(seconds=rnd.randint(20, 200))  # each camera wakes a little after the hub
                 card = next(c for c in reversed(cards) if c.installed_at <= at)
                 rel = Path(tid) / f"{at:%Y/%m/%d}" / f"{at:%Y%m%dT%H%M%SZ}_{tid}.jpg"
-                newest = d == 0
+                newest = at >= last_at
+                days_ago = (now - at).total_seconds() / 86400
                 cap = Capture(trap_id=tid, card_id=card.id, uid=rel.stem, captured_at=at, received_at=at + timedelta(minutes=1),
-                              image_path=str(rel), width=W, height=H, wake_reason="timer", temp_c=rnd.uniform(14, 24),
-                              rh=rnd.uniform(50, 85), battery_v=round(4.1 - d * 0.002 - (0.5 if offline else 0), 2),
-                              meta={"device": {"last_error": None}, "rssi": rnd.randint(-78, -52)},
+                              image_path=str(rel), width=W, height=H, wake_reason="scheduled", temp_c=rnd.uniform(14, 24),
+                              rh=rnd.uniform(50, 85), battery_v=round(min(4.15, BATTERY[tid](days_ago)) + rnd.uniform(-0.01, 0.01), 2),
+                              meta={"device": {"last_error": None, "rssi": round(RSSI[tid] + rnd.uniform(-4, 4)), "sw_version": "1.4.0"}},
                               status="failed" if failed and newest else "processed",
                               error="photo not used: no liner grid found" if failed and newest else None,
                               processed_at=at + timedelta(minutes=2), model_version=MODEL)
                 db.add(cap)
                 captures.append(cap)
+                if health.to_local(at).hour == 22:  # one roll of the dice for catches per day
+                    nightly.append(cap)
                 dest = settings.media_dir / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(source, dest) if source else blank_photo(dest)
+            if not offline:  # check-ins between photos, passed on by the hub, up to a few minutes ago
+                t = now - timedelta(days=3)
+                while t < now - timedelta(minutes=4):
+                    t += timedelta(minutes=rnd.randint(55, 65))
+                    db.add(Checkin(trap_id=tid, at=t, rssi=round(RSSI[tid] + rnd.uniform(-4, 4)),
+                                   battery_v=round(min(4.15, BATTERY[tid]((now - t).total_seconds() / 86400)), 2),
+                                   error="camera init failed (0x105)" if tid == "T4" and t > last_at else None))
+                trap.last_seen_at = t
             db.flush()
 
             def catch(cap: Capture, species: str, review: str = "auto", conf: float = 0.93, status: str = "confirmed",
@@ -129,7 +172,7 @@ def main() -> None:
                     db.add(Detection(capture_id=later.id, track_id=track.id, x1=x, y1=y, x2=x + w, y2=y + h,
                                      det_conf=0.9, probs={species: conf}, model_version=MODEL))
 
-            for cap in captures:
+            for cap in nightly:
                 age = (now - cap.captured_at).days
                 if first is not None and age <= first:
                     for _ in range(sum(rnd.random() < per_week / 14 for _ in range(2))):

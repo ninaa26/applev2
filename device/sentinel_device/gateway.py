@@ -115,6 +115,7 @@ class Gateway:
         self.firmware_dir = data_dir / "firmware"
         self.firmware: dict[str, dict] = {}  # trap_id -> {version, size, md5}, for firmware this hub has a copy of
         self.waiting: dict[str, dict] = {}   # pairing cameras: code -> {fw, rssi, seen (clock())}
+        self.heard: dict[str, dict] = {}  # trap_id -> its latest end-of-wake status, until passed on to the server
         self.pairing_file = data_dir / "pairing.json"
         try:  # code -> {trap_id, api_key, handed}: keys from the dashboard for cameras that paired here
             self.assigned: dict[str, dict] = json.loads(self.pairing_file.read_text())
@@ -249,11 +250,15 @@ class Gateway:
             self.waiting = {c: w for c, w in self.waiting.items() if now - w["seen"] < WAITING_FOR}
             waiting = [{"code": c, "fw": w["fw"], "rssi": w["rssi"]} for c, w in self.waiting.items()]
             handed = [c for c, a in self.assigned.items() if a.get("handed")]
-        if not waiting and not handed and not self.assigned:
+            heard = list(self.heard.values())
+        if not waiting and not handed and not self.assigned and not heard:
             return
+        report: dict = {"waiting": waiting, "handed": handed}
+        if heard:
+            report["heard"] = heard
         try:
             r = requests.post(f"{self.cfg['server_url'].rstrip('/')}/api/v1/hub/pairing", timeout=10,
-                              json={"waiting": waiting, "handed": handed},
+                              json=report,
                               headers={"Authorization": f"Bearer {self.cfg['api_key']}"})
             r.raise_for_status()
             assigned = r.json()["assigned"]
@@ -262,6 +267,9 @@ class Gateway:
             log.warning("pairing not synced: %s", e.__class__.__name__)
             return
         with self.lock:
+            for h in heard:  # passed on; a newer status that came in meanwhile waits for the next report
+                if self.heard.get(h["trap_id"]) is h:
+                    del self.heard[h["trap_id"]]
             # The server keeps a key until told it was handed over, so a handed one it no longer lists is done.
             kept = {c: a for c, a in self.assigned.items() if c in assigned or not a.get("handed")}
             for code, a in assigned.items():
@@ -404,6 +412,12 @@ class Gateway:
         except (ValueError, AssertionError):
             return
         status = {"at": datetime.fromtimestamp(self.clock(), UTC).isoformat(), **status}
+        rssi, battery = status.get("rssi"), status.get("battery_v")
+        with self.lock:  # for the server's fleet page: heard from, apart from when its last photo came
+            self.heard[trap_id] = {"trap_id": trap_id, "at": status["at"],
+                                   "rssi": rssi if isinstance(rssi, int) else None,
+                                   "battery_v": battery if isinstance(battery, int | float) else None,
+                                   "error": str(status["last_error"])[:200] if status.get("last_error") else None}
         path = self.nodes_dir / trap_id / "status.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.lock, path.open("a") as f:

@@ -229,6 +229,20 @@ class Event(Base):
     farm_id: Mapped[int | None] = mapped_column(ForeignKey("farms.id"), nullable=True, index=True)
 
 
+class Checkin(Base):
+    """A camera heard from without a photo: the status it gave its hub at the end of a wake, passed on in the
+    hub's report. With these, "heard from" and "last photo" are two different times, so a camera that is
+    awake but not sending photos shows up (health.py). At most one row per camera every CHECKIN_EVERY."""
+
+    __tablename__ = "checkins"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    trap_id: Mapped[str] = mapped_column(ForeignKey("traps.id"), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    rssi: Mapped[int | None] = mapped_column(Integer, nullable=True)  # Wi-Fi signal, dBm
+    battery_v: Mapped[float | None] = mapped_column(Float, nullable=True)
+    error: Mapped[str | None] = mapped_column(String(200), nullable=True)  # the camera's last_error
+
+
 class Firmware(Base):
     """An ESP32 camera firmware build (a release build: no trap id or key in it), uploaded on the dashboard.
     The file is data_dir/firmware/<version>.bin. The version is read from the file itself."""

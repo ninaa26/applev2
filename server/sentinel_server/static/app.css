@@ -306,6 +306,38 @@ button.ap-btn{font-family:var(--font-sans);appearance:none}
 .ap-photo img{display:block;width:100%;height:auto}
 .ap-photo svg{position:absolute;inset:0;width:100%;height:100%}
 .ap-photo rect{fill:none;stroke-width:3;vector-effect:non-scaling-stroke}
+/* The photo viewer (_photo.html, photo.js). Box colours are data-3 and data-4's light values in both themes:
+   they are drawn on a white liner, not on the page. */
+.ap-viewer{--box-new:#ac7236;--box-before:#506b8a;display:flex;flex-direction:column;gap:var(--space-3)}
+.ap-viewer-tools{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.ap-viewer:not(.ready) .ap-viewer-tools{display:none}
+.ap-viewer-tools .ap-seg button{min-width:36px;font-variant-numeric:tabular-nums}
+.ap-viewer-tools .ap-btn[aria-pressed="true"]{background:var(--sunk);color:var(--ink)}
+.ap-viewer-photos{display:grid;gap:var(--space-3)}
+.ap-viewer-photos.two{grid-template-columns:1fr 1fr}
+.ap-figure{margin:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.ap-zoom{position:relative;overflow:hidden;border-radius:var(--radius-sm);touch-action:pan-y;background:var(--sunk)}
+.ap-zoom.zoomed{touch-action:none;cursor:grab}
+.ap-stage{transform-origin:0 0;border-radius:0;user-select:none;-webkit-user-select:none}
+.ap-stage img{-webkit-user-drag:none}
+.ap-photo .bx rect{stroke:var(--box-before);stroke-width:2}
+.ap-photo .bx.new rect{stroke:var(--box-new);stroke-width:4}
+.ap-photo .bx.missed rect{stroke-dasharray:2 4}
+.ap-photo .bx.cand rect{stroke-dasharray:8 6}
+.ap-photo .bx text{fill:var(--box-before);stroke:#f8f4ee;paint-order:stroke;font-family:var(--font-sans);font-weight:600;stroke-linejoin:round}
+.ap-photo .bx.new text{fill:var(--box-new)}
+.ap-viewer.no-labels .bx text{display:none}
+.ap-filter button{display:inline-flex;gap:6px;align-items:center;padding:4px 12px;border:1px solid var(--rule);border-radius:999px;background:transparent;font:400 13px/1.4 var(--font-sans);color:var(--ink);cursor:pointer}
+.ap-filter button b{color:var(--muted);font-weight:600}
+.ap-filter button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.ap-filter button[aria-pressed="true"] b{color:var(--surface)}
+.ap-viewer:not(.ready) .ap-filter{display:none}
+.ap-boxkey{list-style:none;margin:0;padding:0}
+.ap-boxkey li{display:inline-flex;align-items:center;gap:6px}
+.ap-boxkey .sw{width:18px;height:12px;border:2px solid var(--box-before);border-radius:2px}
+.ap-boxkey .sw.new{border:4px solid var(--box-new)}
+.ap-boxkey .sw.missed{border-style:dotted}
+.ap-boxkey .sw.cand{border-style:dashed;border-color:var(--muted)}
 
 /* Rows of facts: a label and its value */
 .ap-kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-2) var(--space-4);margin:0;font:400 14px/1.45 var(--font-sans)}
@@ -500,6 +532,49 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-tlegend .k-th{height:0;border-top:2px dashed var(--red)}.ap-tlegend .k-ev{width:0;height:12px;border-left:1px dashed var(--muted)}
 .ap-tlegend .k-band{background:var(--moss-soft)}
 .ap-numbers summary{cursor:pointer}
+@media (max-width:600px){.ap-viewer-photos.two{grid-template-columns:1fr}}
+
+/* Fleet health (health.py, fleet.html): tiles that open the cameras they count, then every camera worst first. */
+.ap-fleettiles{display:grid;gap:var(--space-4);grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:var(--space-6)}
+.ap-fleetgroup{display:flex;flex-direction:column;gap:var(--space-3)}
+.ap-fleetgroup .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-2)}
+.ap-fleetgroup .tile{display:flex;flex-direction:column;gap:2px;padding:var(--space-3);border-radius:var(--radius-md);background:var(--sunk);color:var(--ink);text-decoration:none;border:2px solid transparent}
+.ap-fleetgroup .tile .n{font:400 30px/1 var(--font-serif)}
+.ap-fleetgroup .tile .w{font:500 12.5px/1.3 var(--font-sans)}
+.ap-fleetgroup .tile.ok{background:var(--ok-soft)}.ap-fleetgroup .tile.ok .n{color:var(--ok)}
+.ap-fleetgroup .tile.warn{background:var(--warn-soft)}.ap-fleetgroup .tile.warn .n{color:var(--warn)}
+.ap-fleetgroup .tile.crit{background:var(--crit-soft)}.ap-fleetgroup .tile.crit .n{color:var(--crit)}
+.ap-fleetgroup .tile.zero{color:var(--muted)}
+.ap-fleetgroup .tile:hover,.ap-fleetgroup .tile[aria-current]{border-color:var(--ink)}
+.ap-fleetlist{display:flex;flex-direction:column;gap:var(--space-3)}
+.ap-fleetcam{display:flex;flex-direction:column;gap:var(--space-3)}
+.ap-fleetcam.bad{box-shadow:inset 4px 0 var(--crit)}
+.ap-fleetcam.look{box-shadow:inset 4px 0 var(--warn)}
+.ap-fleetcam .head > div{display:flex;flex-direction:column;gap:2px}
+.ap-fleetcam .head a{text-decoration:none;color:var(--ink)}
+.ap-fleetcam .problem{font:400 14.5px/1.5 var(--font-sans);max-width:80ch}
+.ap-fleetcam .problem span{color:var(--muted)}
+.ap-fleetcam .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--space-3) var(--space-4);margin:0}
+.ap-fleetcam .facts dt{font:600 10.5px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ap-fleetcam .facts dd{margin:2px 0 0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.ap-fleetcam .facts .sub{font:400 12.5px/1.45 var(--font-sans);color:var(--muted)}
+.ap-fleetfaq details{border-top:1px solid var(--rule);padding:var(--space-3) 0}
+.ap-fleetfaq summary{cursor:pointer}
+.ap-fleetfaq details p{margin-top:var(--space-2);max-width:68ch}
+.ap-fleetcam .head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3);flex-wrap:wrap}
+.ap-fleetcharts{display:grid;gap:var(--space-4);grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));margin:var(--space-5) 0}
+.ap-hchart .hc-axis{fill:var(--faint);font-size:11px}
+.ap-hchart .hc-grid{stroke:var(--rule);stroke-width:1}
+.ap-hchart .hc-base{stroke:var(--border);stroke-width:1}
+.ap-hchart .hc-line{fill:none;stroke:var(--ink);stroke-width:2}
+.ap-hchart .hc-dot{fill:var(--ink)}
+.ap-hchart .hc-ref{stroke-width:1.5;stroke-dasharray:6 4}.ap-hchart .hc-ref.warn{stroke:var(--rose)}.ap-hchart .hc-ref.crit{stroke:var(--red)}
+.ap-hchart .hc-ref-t{font-size:10px;font-weight:600}.ap-hchart .hc-ref-t.warn{fill:var(--warn)}.ap-hchart .hc-ref-t.crit{fill:var(--crit)}
+.ap-hchart .hc-due{fill:none;stroke:var(--border);stroke-width:1}.ap-hchart .hc-due.short{stroke:var(--crit);stroke-width:1.5}
+.ap-hchart .hc-got{fill:var(--ok)}
+/* A count that may be wrong (health.doubts): a mark on the number, the reason under the table. */
+.ap-doubt{color:var(--warn);font-weight:700;text-decoration:none;margin-left:1px;cursor:help}
+.ap-doubts{list-style:none;padding:0;margin:var(--space-3) 0 0;display:flex;flex-direction:column;gap:2px}
 
 .ap-ddt .n{text-align:right;font-variant-numeric:tabular-nums}
 .ap-ddt tr.fc{color:var(--muted);font-style:italic}

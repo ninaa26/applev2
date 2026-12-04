@@ -28,7 +28,22 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import __version__, auth, catches, chart, degree_days, exports, fleet, mail, services, thresholds, weather
+from . import (
+    __version__,
+    auth,
+    catches,
+    chart,
+    degree_days,
+    exports,
+    fleet,
+    fleetchart,
+    health,
+    mail,
+    photos,
+    services,
+    thresholds,
+    weather,
+)
 from .db import get_session, init_db, session_scope
 from .models import (
     ACTOR,
@@ -66,6 +81,8 @@ class HubPairing(BaseModel):
 
     waiting: list[Any] = Field(default=[], description="cameras asking to be added: {code, fw, rssi}", max_length=200)
     handed: list[Any] = Field(default=[], description="codes of cameras the hub has given their key", max_length=200)
+    heard: list[Any] = Field(default=[], max_length=200,
+                             description="its cameras' last check-ins: {trap_id, at, rssi, battery_v, error}")
 
 
 class HubClaim(BaseModel):
@@ -158,11 +175,13 @@ EVENT_LABELS = {
 }
 # The stylesheet's URL carries a hash of its contents, so a deploy never leaves a browser on a cached old copy.
 CSS_V = hashlib.sha256((HERE / "static" / "app.css").read_bytes()).hexdigest()[:12]
+JS_V = hashlib.sha256((HERE / "static" / "photo.js").read_bytes()).hexdigest()[:12]
 _icons = templates.env.get_template("_icons.html").module  # the icon and logo macros, for every template
 templates.env.globals.update(icon=_icons.icon, mark=_icons.mark)  # type: ignore[attr-defined]  # macros are attributes mypy can't see
 templates.env.globals.update(SPECIES=SPECIES, SPECIES_LABELS=SPECIES_LABELS, PESTS=PESTS, version=__version__,
-                             EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, ROLES=ROLES, LURE_TYPES=LURE_TYPES,
-                             HANG_BY=services.HANG_BY, timedelta=timedelta, WEATHER_NAMES=lambda src: weather_name(src))
+                             EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, JS_V=JS_V, ROLES=ROLES, LURE_TYPES=LURE_TYPES,
+                             HANG_BY=services.HANG_BY, timedelta=timedelta,
+                             WEATHER_NAMES=lambda src: weather_name(src))
 
 
 def weather_name(source: str) -> str:
@@ -710,6 +729,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
     @app.post("/api/v1/hub/pairing")
     def api_hub_pairing(body: HubPairing, trap: Trap = Depends(hub_trap), db: Session = Depends(get_session)):
         """Cameras near this hub asking to be added, and keys it has handed over; replies with new keys."""
+        health.note_checkins(db, trap, body.heard)
         return {"assigned": fleet.hub_pairing(db, trap, body.waiting, body.handed)}
 
     @app.post("/api/v1/hub/claim")
@@ -851,8 +871,9 @@ def create_app(start_worker: bool = False) -> FastAPI:
                 for w in weeks:
                     n = r.counts[w]
                     levels[(r.trap.id, w)] = rl.level(None if n is None else n * 7 if per_day else n, w)
+        doubt = health.count_doubts(db, shown, {w: (w - timedelta(days=6), w) for w in weeks})
         return templates.TemplateResponse(request, "weeks.html", {
-            "levels": levels, "threshold": thresholds.for_block(None, species),
+            "levels": levels, "doubt": doubt, "threshold": thresholds.for_block(None, species),
             "no_threshold": thresholds.NO_THRESHOLD.get(species), "small_trap_note": thresholds.SMALL_TRAP_NOTE,
             "species": species, "lures": lures, "per_day": per_day, "span": span, "weeks": weeks, "today": today,
             "table": table, "others": len(traps) - len(shown),
@@ -902,6 +923,33 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "rows": rows, "hang_by": services.HANG_BY, "battery_low": services.BATTERY_LOW_V,
             "today": services.local_date(utcnow()), "pests": sorted({r["trap"].lure for r in rows}, key=PESTS.index),
         })
+
+    @app.get("/fleet", response_class=HTMLResponse)
+    def fleet_page(request: Request, show: str = "", db: Session = Depends(get_session)):
+        """How every camera is doing, for whoever looks after the hardware: tiles that each open the cameras
+        they count (?show=battery:low), then every camera worst first. Not on the public address."""
+        v = viewer(request)
+        if v.public:
+            raise HTTPException(403, "This public page is view-only.")
+        f = health.fleet(db, services.camera_traps(db, v.farms), services.hubs(db, v.farms))
+        group, _, state = show.partition(":")
+        tile = next((t for t in f["tiles"] if t["group"] == group and t["state"] == state), None)
+        rows = [h for h in f["rows"] if h.state(group) == state] if tile else f["rows"]
+        return templates.TemplateResponse(request, "fleet.html", {
+            **f, "shown": rows, "tile": tile, "now": utcnow(), "late_after": health.LATE_AFTER,
+            "need_look": sum(h.rank < 9 for h in f["rows"]),
+        })
+
+    @app.get("/fleet/{trap_id}", response_class=HTMLResponse)
+    def fleet_camera(request: Request, trap_id: str, db: Session = Depends(get_session)):
+        """The history behind one camera's health words: 30 days of photos received, battery and signal."""
+        if viewer(request).public:
+            raise HTTPException(403, "This public page is view-only.")
+        trap = own_trap(db, request, trap_id, "no such camera")
+        if trap.kind == "hub":
+            raise HTTPException(404, "no such camera")
+        h, rows = fleetchart.days_of(db, trap, utcnow())
+        return templates.TemplateResponse(request, "fleet_camera.html", {"h": h, "rows": rows, "charts": fleetchart.charts(rows)})
 
     @app.post("/traps/{trap_id}/notes")
     def add_note(trap_id: str, request: Request, kind: str = Form(default="note"), text: str = Form(default=""),
@@ -1092,8 +1140,10 @@ def create_app(start_worker: bool = False) -> FastAPI:
         events = list(db.scalars(events_q.order_by(Event.at.desc()).limit(12)))
         hubs = [{"trap": h, "health": services.hub_health(h),
                  "cameras": sum(t.hub_id == h.id for t in traps)} for h in services.hubs(db, v.farms)]
+        ws = catches.window_starts(services.local_date(now))
+        doubt = health.count_doubts(db, traps, {k: (ws[k], services.local_date(now)) for k, _ in catches.WINDOWS}, now)
         return templates.TemplateResponse(request, "overview.html", {
-            "rows": rows, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
+            "rows": rows, "doubt": doubt, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
             "today": services.local_date(now), "liner_max_days": max_days, "stars": stars,
             "counts": catches.count_table(db, [r["trap"] for r in rows], services.local_date(now)), "windows": catches.WINDOWS,
             "window_starts": catches.window_starts(services.local_date(now)), "now": now, "heard_24h": heard_24h,
@@ -1214,14 +1264,14 @@ def create_app(start_worker: bool = False) -> FastAPI:
         daily = services.daily_counts(db, trap_id, 30)
         peak = max([sum(r["counts"].values()) for r in daily] + [1])
         latest = caps[0] if caps else None
-        tracks = {d.track_id: db.get(Track, d.track_id) for d in latest.detections if d.track_id} if latest else {}
+        boxes = photos.photo_boxes(db, latest) if latest else []
         v = viewer(request)
         events_q = select(Event).where(Event.trap_id == trap_id)
         if v.public:
             events_q = events_q.where(Event.kind.not_like("note_%"))  # the farm's own notes stay with the farm
         events = list(db.scalars(events_q.order_by(Event.at.desc()).limit(15)))
         return templates.TemplateResponse(request, "trap.html", {
-            "trap": trap, "caps": caps, "latest": latest, "tracks": tracks, "daily": daily, "peak": peak,
+            "trap": trap, "caps": caps, "latest": latest, "boxes": boxes, "species": photos.species_counts(boxes), "daily": daily, "peak": peak,
             "health": services.trap_health(db, trap), "card": services.open_card(db, trap_id),
             "pheno": services.phenology_status(db, trap), "pending": len(services.pending_reviews(db, trap_id)),
             "checks": services.spot_checks(db, trap_id), "today": services.local_date(utcnow()),
@@ -1375,8 +1425,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
         own_trap(db, request, cap.trap_id, "no such photo")
         tracks = {d.track_id: db.get(Track, d.track_id) for d in cap.detections if d.track_id}
         trap = db.get_one(Trap, cap.trap_id)
+        boxes = photos.photo_boxes(db, cap)
+        cc = photos.caption(db, cap, trap, boxes)
         return templates.TemplateResponse(request, "capture.html", {
-            "cap": cap, "tracks": tracks, "trap": trap, "located": weather.location(db, trap) is not None,
+            "cap": cap, "tracks": tracks, "trap": trap, "boxes": boxes, "cc": cc,
+            "before_boxes": photos.photo_boxes(db, cc["prev"]) if cc["prev"] else [], "located": weather.location(db, trap) is not None,
             "wx_pending": cap.captured_at >= utcnow() - weather.LOOK_BACK,
             "hub": db.get(Trap, trap.hub_id) if trap.hub_id else None,
         })
