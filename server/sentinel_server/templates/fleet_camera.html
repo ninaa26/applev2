@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_fleetchart.html" import health_svg %}
+{% set nav = 'fleet' %}
+{% set TONE = {'good': 'ok', 'strong': 'ok', 'on_time': 'ok', 'low': 'warn', 'weak': 'warn', 'late': 'warn',
+               'dead': 'crit', 'none': 'crit', 'missing': 'crit', 'unknown': ''} %}
+{% block title %}{{ h.trap.name or h.trap.id }} health · Apple Pi{% endblock %}
+{% block main %}
+{% set p = h.photos %}
+<header class="ap-pagehead">
+  <div>
+    <a class="ap-back" href="/fleet">Fleet health</a>
+    <h1 class="ap-title">{{ h.trap.name or h.trap.id }}</h1>
+    <p class="ap-lead">{{ h.trap.id }}{% if h.trap.block %} · {{ h.trap.block.name }}{% endif %}{% if h.trap.firmware_version %} · firmware {{ h.trap.firmware_version }}{% endif %}. Heard from {{ h.heard_at|ago }}, last photo {{ h.photo_at|ago }}.</p>
+  </div>
+  <div class="ap-actions"><a class="ap-btn" href="/traps/{{ h.trap.id }}">{{ icon('camera') }}Open trap</a></div>
+</header>
+
+{% if h.problem %}<div class="ap-callout {{ 'crit' if h.rank < 2 else 'warn' }}">{{ icon('info') }}<div><strong>{{ h.problem }}.</strong> {{ h.hint }}{% if h.error and h.rank != 3 %} Camera says: “{{ h.error }}”.{% endif %}</div></div>
+{% else %}<div class="ap-callout ok">{{ icon('check') }}<div>Nothing to check: photos on time, {{ h.battery.words|lower }}, {{ h.signal.words|lower }}.</div></div>{% endif %}
+
+<div class="ap-fleetcharts">
+{% for c in charts %}
+<section class="ap-card ap-stack" aria-labelledby="h-{{ c.key }}">
+  <div class="ap-section-head"><h2 class="ap-subheading" id="h-{{ c.key }}">{{ c.title }}</h2>
+    {% if c.key == 'photos' %}<span class="ap-badge {{ TONE[p.state] }}">{% if p.share is not none %}{{ p.got_30 }} of {{ p.due_30 }}, {{ (p.share * 100)|round|int }}%{% else %}Schedule not known yet{% endif %}</span>
+    {% elif c.key == 'battery' %}<span class="ap-badge {{ TONE[h.battery.state] }}">{{ h.battery.words }}</span>
+    {% else %}<span class="ap-badge {{ TONE[h.signal.state] }}">{{ h.signal.words }}</span>{% endif %}</div>
+  <figure class="ap-tfig">{{ health_svg(c.narrow, 'hc-' ~ c.key) }}{{ health_svg(c.wide, 'hc-' ~ c.key) }}</figure>
+  <p class="ap-caption">{% if c.key == 'photos' %}Each bar is a day: the outline is the photos due ({{ p.per_day or 'none' }} a day{% if p.slots %}, at {% for m in p.slots %}{{ '%d:%02d'|format(m // 60, m % 60) }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}), the fill the ones received. Red outlines are days with photos missed.
+  {% elif c.key == 'battery' %}The day’s lowest reading. Charge below the “Low” line once it is falling; the camera stops near “Flat”.{% if h.battery.slope is not none %} Over the last week: {{ '%+.3f'|format(h.battery.slope) }} V a day{% if h.battery.days_left is not none %}, about {{ (h.battery.days_left + 0.999)|int }} days left at that rate{% endif %}.{% endif %}
+  {% else %}The day’s middle reading, in dBm: nearer 0 is stronger. Below “Weak”, photos may fail or take several tries.{% endif %}</p>
+</section>
+{% endfor %}
+</div>
+
+<details class="ap-numbers ap-card"><summary class="ap-ui">Every day as numbers</summary>
+  <div class="ap-tablewrap"><table class="ap-table">
+    <thead><tr><th>Day</th><th class="n">Photos</th><th class="n">Battery</th><th class="n">Signal</th></tr></thead>
+    <tbody>{% for r in rows|reverse %}<tr><td>{{ r.day.strftime('%a %b %-d') }}</td><td class="n">{% if r.due %}{{ r.got }} of {{ r.due }}{% else %}—{% endif %}</td>
+      <td class="n">{{ '%.2f V'|format(r.battery) if r.battery is not none else '—' }}</td><td class="n">{{ '%d dBm'|format(r.rssi) if r.rssi is not none else '—' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</details>
+{% endblock %}

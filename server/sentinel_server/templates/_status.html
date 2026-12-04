@@ -77,3 +77,13 @@
 {% elif l.state == 'watch' %}<span class="ap-badge lvl-watch" title="{{ l.text }}">Watch</span>
 {% elif l.state == 'ok' %}<span class="ap-badge lvl-ok">Under</span>{% endif %}
 {%- endmacro %}
+
+{# A count that may be wrong (health.doubts): a mark on the number, and the reason under the table. #}
+{% macro doubt_mark(why) -%}
+{% if why %}<abbr class="ap-doubt" title="{{ why }}" aria-label="may be incomplete">*</abbr>{% endif %}
+{%- endmacro %}
+
+{% macro doubt_notes(doubt, names, public=false) -%}
+{% if doubt %}<ul class="ap-doubts ap-caption">{% for tid, d in doubt.items() %}
+<li><span class="ap-doubt" aria-hidden="true">*</span> {{ names.get(tid, tid) }}: {{ d.note }}{% if not public %} <a href="/fleet/{{ tid }}">Camera health</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
+{%- endmacro %}

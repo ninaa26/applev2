@@ -156,6 +156,7 @@ def test_fleet_page_shows_only_this_farms_cameras_opens_a_tile_and_is_not_public
             db.add(card)
             db.flush()
             _photos(db, trap, card, now, battery=lambda d: 3.5 + 0.04 * d)  # falling: low
+            db.add(Checkin(trap_id=trap.id, at=now - timedelta(minutes=10)))  # heard from, whatever the hour
     client = TestClient(create_app())
     assert client.post("/login", data={"email": "a@farm.test", "password": "correct horse battery"},
                        follow_redirects=False).status_code == 303
@@ -167,3 +168,57 @@ def test_fleet_page_shows_only_this_farms_cameras_opens_a_tile_and_is_not_public
     assert "Cam A" not in client.get("/fleet?show=battery:dead").text
     assert "<form" not in page.split('<main', 1)[1].split('</main>')[0]
     assert client.get("/fleet", headers={"Tailscale-Funnel-Request": "1"}).status_code == 403
+
+
+def test_history_page_draws_30_days_and_keeps_to_the_viewers_farm():
+    from sqlalchemy import select
+
+    from sentinel_server import auth, fleetchart
+    from sentinel_server.models import Membership
+
+    now = utcnow()
+    with session_scope() as db:
+        for owner, prefix in (("a@farm.test", "A"), ("b@farm.test", "B")):
+            user = auth.add_user(db, owner, "correct horse battery", farm_name=f"Farm {prefix}")
+            farm_id = db.scalar(select(Membership.farm_id).where(Membership.user_id == user.id))
+            services.create_trap(db, f"{prefix}H", kind="hub", farm_id=farm_id)
+            services.create_trap(db, f"{prefix}C", f"Cam {prefix}", kind="esp32", hub_id=f"{prefix}H", farm_id=farm_id)
+            trap = db.get(Trap, f"{prefix}C")
+            trap.created_at = now - timedelta(days=20)
+            card = Card(trap_id=trap.id, installed_at=now - timedelta(days=20))
+            db.add(card)
+            db.flush()
+            _photos(db, trap, card, now, days=12, skip_last=1, rssi=-83)
+            db.add(Checkin(trap_id=trap.id, at=now - timedelta(minutes=10), rssi=-83))  # heard from, whatever the hour
+        h, rows = fleetchart.days_of(db, db.get(Trap, "AC"), now)
+        assert len(rows) == health.HISTORY_DAYS and rows[-2]["rssi"] == -83 and rows[-2]["battery"] == 4.1
+        charts = fleetchart.charts(rows)
+        assert [c["key"] for c in charts] == ["photos", "battery", "signal"]
+        assert charts[1]["wide"].path.startswith("M") and not charts[0]["wide"].empty
+        assert sum(b["short"] for b in charts[0]["wide"].bars) >= 1  # the day with the missed photo
+    client = TestClient(create_app())
+    client.post("/login", data={"email": "a@farm.test", "password": "correct horse battery"})
+    page = client.get("/fleet/AC")
+    assert page.status_code == 200 and "Weak signal" in page.text and "<svg" in page.text
+    assert client.get("/fleet/BC").status_code == 404  # another farm's camera
+    assert client.get("/fleet/AH").status_code == 404  # a hub has no photo history
+    assert client.get("/fleet/AC", headers={"Tailscale-Funnel-Request": "1"}).status_code == 403
+
+
+def test_counts_from_a_camera_that_stopped_or_missed_a_day_are_marked():
+    now = _local(0, 7 * 60, utcnow())
+    today = health.to_local(now).date()
+    windows = {"today": (today, today), "d7": (today - timedelta(days=6), today),
+               "old": (today - timedelta(days=13), today - timedelta(days=7)), "season": (today.replace(month=1, day=1), today)}
+    with session_scope() as db:
+        trap, card = _camera(db)
+        _photos(db, trap, card, now, skip_last=2)  # the 2:00 and 5:00 photos missing
+        d = health.doubts(health.camera(db, trap, now, history=True), windows, now)
+        assert d["today"].startswith("No photo for") and d["season"].startswith("No photo for")
+        assert "old" not in d  # a full week before
+        trap2, card2 = _camera(db, "T3")
+        times = _photos(db, trap2, card2, now)
+        gone = [t for t in times if health.to_local(t).date() == today - timedelta(days=9)]
+        db.query(Capture).filter(Capture.trap_id == "T3", Capture.captured_at.in_(gone)).delete()  # a whole day lost
+        d2 = health.doubts(health.camera(db, trap2, now, history=True), windows, now)
+        assert set(d2) == {"old"} and d2["old"].startswith("From ")

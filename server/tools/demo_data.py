@@ -135,7 +135,7 @@ def main() -> None:
                 days_ago = (now - at).total_seconds() / 86400
                 cap = Capture(trap_id=tid, card_id=card.id, uid=rel.stem, captured_at=at, received_at=at + timedelta(minutes=1),
                               image_path=str(rel), width=W, height=H, wake_reason="scheduled", temp_c=rnd.uniform(14, 24),
-                              rh=rnd.uniform(50, 85), battery_v=round(BATTERY[tid](days_ago) + rnd.uniform(-0.01, 0.01), 2),
+                              rh=rnd.uniform(50, 85), battery_v=round(min(4.15, BATTERY[tid](days_ago)) + rnd.uniform(-0.01, 0.01), 2),
                               meta={"device": {"last_error": None, "rssi": round(RSSI[tid] + rnd.uniform(-4, 4)), "sw_version": "1.4.0"}},
                               status="failed" if failed and newest else "processed",
                               error="photo not used: no liner grid found" if failed and newest else None,
@@ -152,7 +152,7 @@ def main() -> None:
                 while t < now - timedelta(minutes=4):
                     t += timedelta(minutes=rnd.randint(55, 65))
                     db.add(Checkin(trap_id=tid, at=t, rssi=round(RSSI[tid] + rnd.uniform(-4, 4)),
-                                   battery_v=round(BATTERY[tid]((now - t).total_seconds() / 86400), 2),
+                                   battery_v=round(min(4.15, BATTERY[tid]((now - t).total_seconds() / 86400)), 2),
                                    error="camera init failed (0x105)" if tid == "T4" and t > last_at else None))
                 trap.last_seen_at = t
             db.flush()

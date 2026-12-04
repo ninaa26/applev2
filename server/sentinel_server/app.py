@@ -28,7 +28,21 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import __version__, auth, catches, chart, exports, fleet, health, mail, photos, services, thresholds, weather
+from . import (
+    __version__,
+    auth,
+    catches,
+    chart,
+    exports,
+    fleet,
+    fleetchart,
+    health,
+    mail,
+    photos,
+    services,
+    thresholds,
+    weather,
+)
 from .db import get_session, init_db, session_scope
 from .models import (
     ACTOR,
@@ -846,8 +860,9 @@ def create_app(start_worker: bool = False) -> FastAPI:
                 for w in weeks:
                     n = r.counts[w]
                     levels[(r.trap.id, w)] = rl.level(None if n is None else n * 7 if per_day else n, w)
+        doubt = health.count_doubts(db, shown, {w: (w - timedelta(days=6), w) for w in weeks})
         return templates.TemplateResponse(request, "weeks.html", {
-            "levels": levels, "threshold": thresholds.for_block(None, species),
+            "levels": levels, "doubt": doubt, "threshold": thresholds.for_block(None, species),
             "no_threshold": thresholds.NO_THRESHOLD.get(species), "small_trap_note": thresholds.SMALL_TRAP_NOTE,
             "species": species, "lures": lures, "per_day": per_day, "span": span, "weeks": weeks, "today": today,
             "table": table, "others": len(traps) - len(shown),
@@ -913,6 +928,17 @@ def create_app(start_worker: bool = False) -> FastAPI:
             **f, "shown": rows, "tile": tile, "now": utcnow(), "late_after": health.LATE_AFTER,
             "need_look": sum(h.rank < 9 for h in f["rows"]),
         })
+
+    @app.get("/fleet/{trap_id}", response_class=HTMLResponse)
+    def fleet_camera(request: Request, trap_id: str, db: Session = Depends(get_session)):
+        """The history behind one camera's health words: 30 days of photos received, battery and signal."""
+        if viewer(request).public:
+            raise HTTPException(403, "This public page is view-only.")
+        trap = own_trap(db, request, trap_id, "no such camera")
+        if trap.kind == "hub":
+            raise HTTPException(404, "no such camera")
+        h, rows = fleetchart.days_of(db, trap, utcnow())
+        return templates.TemplateResponse(request, "fleet_camera.html", {"h": h, "rows": rows, "charts": fleetchart.charts(rows)})
 
     @app.post("/traps/{trap_id}/notes")
     def add_note(trap_id: str, request: Request, kind: str = Form(default="note"), text: str = Form(default=""),
@@ -1103,8 +1129,10 @@ def create_app(start_worker: bool = False) -> FastAPI:
         events = list(db.scalars(events_q.order_by(Event.at.desc()).limit(12)))
         hubs = [{"trap": h, "health": services.hub_health(h),
                  "cameras": sum(t.hub_id == h.id for t in traps)} for h in services.hubs(db, v.farms)]
+        ws = catches.window_starts(services.local_date(now))
+        doubt = health.count_doubts(db, traps, {k: (ws[k], services.local_date(now)) for k, _ in catches.WINDOWS}, now)
         return templates.TemplateResponse(request, "overview.html", {
-            "rows": rows, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
+            "rows": rows, "doubt": doubt, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
             "today": services.local_date(now), "liner_max_days": max_days, "stars": stars,
             "counts": catches.count_table(db, [r["trap"] for r in rows], services.local_date(now)), "windows": catches.WINDOWS,
             "window_starts": catches.window_starts(services.local_date(now)), "now": now, "heard_24h": heard_24h,
