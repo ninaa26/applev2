@@ -326,6 +326,45 @@ def open_card(db: Session, trap_id: str) -> Card | None:
     )
 
 
+CARD_FULL_DETECTIONS = 60  # beyond this many things stuck on a liner, counting gets less accurate: swap it
+
+
+def liner_fullness(db: Session, card: Card | None) -> dict | None:
+    """How full the liner is, from its newest processed photo: the things stuck on it (insects and debris)
+    against CARD_FULL_DETECTIONS, and the share of the photo their boxes cover. None before any photo."""
+    if card is None:
+        return None
+    cap = db.scalar(select(Capture).where(Capture.card_id == card.id, Capture.status == "processed")
+                    .order_by(Capture.captured_at.desc()).limit(1))
+    if cap is None:
+        return None
+    boxes = [(d.x2 - d.x1) * (d.y2 - d.y1) for d in cap.detections]
+    area = (cap.width or 0) * (cap.height or 0)
+    n = len(boxes)
+    return {"n": n, "limit": CARD_FULL_DETECTIONS, "share": min(1.0, n / CARD_FULL_DETECTIONS),
+            "covered": min(1.0, sum(boxes) / area) if area else None, "full": n >= CARD_FULL_DETECTIONS,
+            "at": cap.captured_at}
+
+
+NOTE_KINDS = {"note": "Note", "spray": "Spray", "upkeep": "Trap fixed or moved"}
+
+
+def add_note(db: Session, traps: list[Trap], kind: str, text: str, on: date) -> None:
+    """A note, spray or fix written on one or more traps of a farm: one event on each, with the same text."""
+    text = " ".join(text.split())[:300]
+    if kind not in NOTE_KINDS:
+        raise ValueError(f"unknown kind of note {kind!r}")
+    if not text:
+        raise ValueError("Write what the note says.")
+    if on > local_date(utcnow()):
+        raise ValueError("A note can't be for a day after today.")
+    if not traps:
+        raise ValueError("Pick at least one trap.")
+    for trap in traps:
+        db.add(Event(trap_id=trap.id, kind=f"note_{kind}",
+                     payload={"note": text, "on": on.isoformat(), "with": [t.id for t in traps if t is not trap]}))
+
+
 def card_at(db: Session, trap_id: str, at: datetime) -> Card | None:
     """The liner that was in the trap at `at`: the last one put in at or before then. A photo older than every
     liner on record (it waited in a queue while the first one was opened) goes on the first."""

@@ -154,6 +154,7 @@ EVENT_LABELS = {
     "reset_link_made": "Password reset link made", "shared": "Shown on the public address",
     "unshared": "No longer on the public address", "block_added": "Block added", "block_changed": "Block changed",
     "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed",
+    "note_note": "Note", "note_spray": "Spray", "note_upkeep": "Trap fixed or moved",
 }
 # The stylesheet's URL carries a hash of its contents, so a deploy never leaves a browser on a cached old copy.
 CSS_V = hashlib.sha256((HERE / "static" / "app.css").read_bytes()).hexdigest()[:12]
@@ -782,6 +783,20 @@ def create_app(start_worker: bool = False) -> FastAPI:
             raise HTTPException(422, str(e)) from e
         return RedirectResponse(f"/traps/{trap_id}#lure", status_code=303)
 
+    @app.post("/traps/{trap_id}/notes")
+    def add_note(trap_id: str, request: Request, kind: str = Form(default="note"), text: str = Form(default=""),
+                 on: str = Form(default=""), also: list[str] = Form(default=[]), db: Session = Depends(get_session),
+                 _: auth.Viewer = need("act")):
+        """A note, spray or fix on this trap, and on any other traps of the farm ticked with it."""
+        trap = own_trap(db, request, trap_id)
+        traps = [trap] + [t for t in (db.get(Trap, i) for i in dict.fromkeys(also) if i != trap_id)
+                          if t is not None and t.farm_id == trap.farm_id]
+        try:
+            services.add_note(db, traps, kind, text, parse_day(on))
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return RedirectResponse(f"/traps/{trap_id}#on-trap", status_code=303)
+
     @app.post("/blocks/{block_id}/lure")
     def block_lure(block_id: int, request: Request, species: str = Form(...), kind: str = Form(...),
                    on: str = Form(default=""), db: Session = Depends(get_session), _: auth.Viewer = need("act")):
@@ -927,10 +942,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
                 "pending": len(services.pending_reviews(db, t.id)), "card": card,
                 "liner_days": (now - card.installed_at).total_seconds() / 86400 if card else 0,
                 "pheno": services.phenology_status(db, t), "lure": services.lure_status(db, t),
+                "fullness": services.liner_fullness(db, card),
             })
         events_q = services.on_farms(select(Event), v.farms, Event.farm_id)
         if v.public:  # the internet sees what happened to the traps, not who did it or who was invited
-            events_q = events_q.where(Event.trap_id.is_not(None))
+            events_q = events_q.where(Event.trap_id.is_not(None), Event.kind.not_like("note_%"))
         events = list(db.scalars(events_q.order_by(Event.at.desc()).limit(12)))
         hubs = [{"trap": h, "health": services.hub_health(h),
                  "cameras": sum(t.hub_id == h.id for t in traps)} for h in services.hubs(db, v.farms)]
@@ -953,6 +969,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
         peak = max([sum(r["counts"].values()) for r in daily] + [1])
         latest = caps[0] if caps else None
         tracks = {d.track_id: db.get(Track, d.track_id) for d in latest.detections if d.track_id} if latest else {}
+        v = viewer(request)
+        events_q = select(Event).where(Event.trap_id == trap_id)
+        if v.public:
+            events_q = events_q.where(Event.kind.not_like("note_%"))  # the farm's own notes stay with the farm
+        events = list(db.scalars(events_q.order_by(Event.at.desc()).limit(15)))
         return templates.TemplateResponse(request, "trap.html", {
             "trap": trap, "caps": caps, "latest": latest, "tracks": tracks, "daily": daily, "peak": peak,
             "health": services.trap_health(db, trap), "card": services.open_card(db, trap_id),
@@ -961,6 +982,10 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "blocks": services.blocks(db, frozenset({trap.farm_id}) if trap.farm_id else None),
             "lure": services.lure_status(db, trap), "lure_kinds": services.LURE_KINDS_FOR,
             "lures": list(db.scalars(select(Lure).where(Lure.trap_id == trap_id).order_by(Lure.put_in_on.desc()).limit(8))),
+            "fullness": services.liner_fullness(db, services.open_card(db, trap_id)), "now": utcnow(),
+            "events": events, "names": {} if v.public else who_names(db, events), "note_kinds": services.NOTE_KINDS,
+            "farm_traps": [t for t in services.camera_traps(db, frozenset({trap.farm_id}) if trap.farm_id else None)
+                           if t.id != trap_id],
         })
 
     @app.get("/traps/{trap_id}/photos", response_class=HTMLResponse)

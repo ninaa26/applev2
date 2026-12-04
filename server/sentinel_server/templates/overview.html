@@ -54,6 +54,7 @@
 {% set errs = rows|selectattr('health.state', 'equalto', 'error')|list %}
 {% set old = rows|selectattr('liner_days', 'gt', liner_max_days)|list %}
 {% set lures_due = rows|selectattr('lure.state', 'equalto', 'overdue')|list %}
+{% set full = rows|selectattr('fullness')|selectattr('fullness.full')|list %}
 {% set hubs_down = hubs|selectattr('health.state', 'equalto', 'offline')|list %}
 <div class="ap-grid">
   <section class="span-8 ap-card" aria-labelledby="daily">
@@ -63,12 +64,13 @@
   </section>
   <section class="span-4 ap-card" aria-labelledby="look">
     <div class="ap-card-head"><h2 class="ap-subheading" id="look">Needs a look</h2></div>
-    {% if crit or errs or old or lures_due or hubs_down or o.pending %}
+    {% if crit or errs or old or full or lures_due or hubs_down or o.pending %}
     <ul class="ap-list">
       {% for h in hubs_down %}<li><i class="ap-sig crit"></i><p class="ap-body">Hub {{ h.trap.name or h.trap.id }} is offline: its {{ h.cameras }} camera{{ 's' if h.cameras != 1 }} can't send photos. Last checked in {{ h.health.seen_at|ago }}.</p><a href="/traps/{{ h.trap.id }}">Open hub</a></li>{% endfor %}
       {% for r in crit %}<li><i class="ap-sig crit"></i><p class="ap-body">{{ r.trap.name or r.trap.id }} hasn't sent a photo since {{ r.health.last.received_at|local('%b %-d, %H:%M') }}. Check its battery and Wi-Fi.</p><a href="/traps/{{ r.trap.id }}">Open trap</a></li>{% endfor %}
       {% for r in errs %}<li><i class="ap-sig warn"></i><p class="ap-body">{{ r.trap.name or r.trap.id }}: {{ r.health.reason }}</p><a href="{{ r.health.reason_url }}">See why</a></li>{% endfor %}
       {% for r in old %}<li><i class="ap-sig warn"></i><p class="ap-body">The liner in {{ r.trap.name or r.trap.id }} is {{ r.liner_days|round|int }} days old. Old glue catches less and blurs the count.</p>{% if can.act %}<a href="/traps/{{ r.trap.id }}">Record a new liner</a>{% endif %}</li>{% endfor %}
+      {% for r in full %}<li><i class="ap-sig warn"></i><p class="ap-body">The liner in {{ r.trap.name or r.trap.id }} is full: {{ r.fullness.n }} things stuck on it. Past about {{ r.fullness.limit }} the count gets less accurate.</p>{% if can.act %}<a href="/traps/{{ r.trap.id }}#liner">Record a new liner</a>{% endif %}</li>{% endfor %}
       {% for r in lures_due %}<li><i class="ap-sig warn"></i><p class="ap-body">The lure in {{ r.trap.name or r.trap.id }} is {{ -r.lure.left }} day{{ 's' if r.lure.left != -1 }} past its {{ r.lure.life }} days. An old lure draws fewer moths, so the count reads low.</p>{% if can.act %}<a href="/traps/{{ r.trap.id }}#lure">Record a new lure</a>{% endif %}</li>{% endfor %}
       {% if o.pending %}<li><i class="ap-sig info"></i><p class="ap-body">{{ o.pending }} insect{{ 's' if o.pending != 1 }} waiting for a person to confirm. They aren't counted until then.</p>{% if can.act %}<a href="/review">Review them</a>{% endif %}</li>{% endif %}
     </ul>

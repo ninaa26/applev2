@@ -137,6 +137,19 @@
       {% else %}<h2 class="ap-subheading" id="timing">Degree days</h2><p class="ap-body ap-muted">No degree-day model for this lure.</p>{% endif %}
     </section>
 
+    <section class="ap-card ap-stack" aria-labelledby="liner" id="liner" style="gap:var(--space-3)">
+      <div class="ap-card-head" style="margin:0"><h2 class="ap-subheading">Liner</h2>{% if fullness and fullness.full %}<span class="ap-badge crit">Full</span>{% endif %}</div>
+      {% if card %}
+      <p class="ap-body">In since {{ card.installed_at|local('%b %-d') }} ({{ ((now - card.installed_at).total_seconds() / 86400)|round|int }} days){% if card.lure %}, with {{ 'an' if SPECIES_LABELS[card.lure][0] in 'AEIOU' else 'a' }} {{ SPECIES_LABELS[card.lure]|lower }} lure{% endif %}.</p>
+      {% if fullness %}
+      <div class="ap-track" role="img" aria-label="{{ fullness.n }} of about {{ fullness.limit }} things stuck on the liner">
+        <div class="bar"><div class="fill{{ ' full' if fullness.full }}" style="width:{{ (fullness.share * 100)|round(1) }}%"></div></div>
+        <span class="ap-caption">{{ fullness.n }} thing{{ 's' if fullness.n != 1 }} stuck on it in the last photo{% if fullness.covered is not none %}, covering {{ '%.0f'|format(fullness.covered * 100) if fullness.covered >= 0.01 else 'under 1' }}% of it{% endif %}.{% if fullness.full %} Past about {{ fullness.limit }} the count gets less accurate: put in a new liner.{% else %} A new liner is due at about {{ fullness.limit }}.{% endif %}</span>
+      </div>
+      {% else %}<p class="ap-caption">No photo of this liner yet.</p>{% endif %}
+      {% else %}<p class="ap-body ap-muted">No liner recorded.</p>{% endif %}
+    </section>
+
     <section class="ap-card ap-stack" aria-labelledby="lure" id="lure" style="gap:var(--space-3)">
       <div class="ap-card-head" style="margin:0"><h2 class="ap-subheading">Lure</h2>{{ lure_badge(lure, short=true) }}</div>
       {% if lure.lure %}
@@ -165,6 +178,42 @@
   <div class="ap-card-head"><div><h2 class="ap-subheading" id="daily">New catches per day</h2><p class="ap-caption">This trap, last 30 days</p></div></div>
   {{ catch_chart(daily, peak, 'Daily new catches by species') }}
   <div style="margin-top:var(--space-4)">{{ species_key() }}</div>
+</section>
+
+<section class="ap-section" id="on-trap" aria-labelledby="on-trap-h">
+  <div class="ap-section-head">
+    <div><h2 class="ap-heading" id="on-trap-h">On this trap</h2><p class="ap-caption">Liners, lures, notes and sprays, newest first. Everything on the farm is on <a href="/history">History</a>.</p></div>
+    {% if can.act and not trap.retired_at %}
+    <details class="ap-pop" id="add-note">
+      <summary class="ap-btn">{{ icon('plus') }}Add</summary>
+      <form method="post" action="/traps/{{ trap.id }}/notes">{{ csrf_field }}
+        <h3 class="ap-subheading">Add to this trap</h3>
+        <p class="ap-caption">For a new liner or lure use <a href="#" onclick="this.closest('details').open=false;document.querySelector('.ap-pagehead details').open=true;return false">New liner</a> or <a href="#new-lure" onclick="this.closest('details').open=false;document.getElementById('new-lure').open=true">New lure</a>.</p>
+        <label class="ap-field"><span>What</span><select name="kind">{% for k, label in note_kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+        <label class="ap-field"><span>Note</span><textarea name="text" rows="3" maxlength="300" required placeholder="What was sprayed and at what rate, or what was done to the trap"></textarea></label>
+        <label class="ap-field"><span>On</span><input type="date" name="on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}" required></label>
+        {% if farm_traps %}
+        <fieldset class="ap-field ap-also"><legend>Also on</legend>
+          {% for t in farm_traps %}<label><input type="checkbox" name="also" value="{{ t.id }}"{{ ' data-block' if trap.block_id and t.block_id == trap.block_id }}> {{ t.name or t.id }} <span class="ap-faint">{{ t.id }}{% if t.block %}, {{ t.block.name }}{% endif %}</span></label>{% endfor %}
+          {% if trap.block %}<button class="ap-btn sm" type="button" onclick="this.form.querySelectorAll('input[data-block]').forEach(c => c.checked = true)">Every trap in {{ trap.block.name }}</button>{% endif %}
+        </fieldset>
+        {% endif %}
+        <button class="ap-btn primary" type="submit">Save</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% if events %}
+  <div class="ap-card flush ap-tablewrap"><table class="ap-table stack"><tbody>
+  {% for e in events %}
+  <tr>
+    <td class="wide"><span class="ap-ui">{{ EVENT_LABELS.get(e.kind, e.kind.replace('_', ' ')|capitalize) }}</span>{% if e.payload and e.payload.note %}<span class="sub">{{ e.payload.note }}{% if e.payload.with %} (also on {{ e.payload.with|join(', ') }}){% endif %}</span>{% endif %}</td>
+    <td data-label="When">{% if e.payload and e.payload.on %}{{ (e.payload.on|fromiso).strftime('%b %-d, %Y') }}{% else %}{{ e.at|local('%b %-d at %-I:%M %p') }}{% endif %}</td>
+    {% if not public %}<td data-label="Who">{{ names.get(e.user_id, 'Apple Pi') if e.user_id else 'Apple Pi' }}</td>{% endif %}
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="ap-card ap-empty"><p class="ap-body ap-muted">Nothing recorded on this trap yet.</p></div>{% endif %}
 </section>
 
 <section class="ap-section" aria-labelledby="recent">

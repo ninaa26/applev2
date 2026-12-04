@@ -402,3 +402,10 @@ button.ap-btn{font-family:var(--font-sans);appearance:none}
 .ap-bullets li+li{margin-top:var(--space-2)}
 .ap-field.ap-check{flex-direction:row;align-items:center;gap:var(--space-2);align-self:end;min-height:44px}
 .ap-field.ap-check input{width:18px;height:18px;min-height:0;padding:0;accent-color:var(--moss)}
+
+/* Liner fullness and notes on a trap */
+.ap-track .fill.full{background:var(--crit)}
+.ap-also{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}
+.ap-also legend{font:500 13.5px/1.3 var(--font-sans);color:var(--ink);padding:0;margin-bottom:6px}
+.ap-also label{display:flex;gap:var(--space-2);align-items:center;font:400 14px/1.4 var(--font-sans)}
+.ap-also .ap-btn{align-self:flex-start;margin-top:var(--space-2)}
