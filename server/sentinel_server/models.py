@@ -318,6 +318,9 @@ class Farm(Base):
     # Shown, view-only, to visitors from the internet (the Tailscale Funnel address). The first farm is,
     # since the whole dashboard was before there were farms; any other only when its owner turns it on.
     public: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Days a lure lasts, by lure type, where the farm's lures differ from LURE_TYPES (makers only say "as
+    # directed", so a farm sets what its packets say).
+    lure_days: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class Block(Base):
@@ -337,6 +340,32 @@ class Block(Base):
     disrupted_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     traps: Mapped[list[Trap]] = relationship(back_populates="block", order_by="Trap.id")
+
+
+# Lure types: label and the days one lasts before it should be replaced. Cornell gives no fixed life ("as
+# directed"); these are the usual packet figures, and a farm can change them (Farm.lure_days).
+LURE_TYPES = {
+    "1X": ("Standard (1X)", 56),
+    "10X": ("High-load (10X), for disrupted blocks", 21),
+    "L2": ("Long-life (L2)", 56),
+    "CM-DA": ("CM-DA Combo (pear ester)", 56),
+    "OBLR": ("Leafroller lure", 28),
+}
+
+
+class Lure(Base):
+    """A lure put in a trap: its pest and type, and when it went in and came out. Recording a new one closes the
+    last; days left come from its type."""
+
+    __tablename__ = "lures"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    trap_id: Mapped[str] = mapped_column(ForeignKey("traps.id"), index=True)
+    species: Mapped[str] = mapped_column(String(16))
+    kind: Mapped[str] = mapped_column(String(16))
+    put_in_on: Mapped[date] = mapped_column(Date)
+    taken_out_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=_actor)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Invite(Base):

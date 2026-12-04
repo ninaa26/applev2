@@ -14,7 +14,22 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from . import phenology
-from .models import NOT_CATCHES, Block, Capture, Card, Event, Farm, Track, Trap, WeatherDay, utcnow
+from .models import (
+    LURE_TYPES,
+    NOT_CATCHES,
+    PESTS,
+    SPECIES_LABELS,
+    Block,
+    Capture,
+    Card,
+    Event,
+    Farm,
+    Lure,
+    Track,
+    Trap,
+    WeatherDay,
+    utcnow,
+)
 from .pipeline.track import AUTO_THRESHOLD
 from .settings import get_settings
 
@@ -152,6 +167,68 @@ def update_block(db: Session, block: Block, **values: Any) -> None:
     if changed:
         db.add(Event(kind="block_changed", farm_id=block.farm_id,
                      payload={"note": f"{block.name}: {', '.join(f.replace('_', ' ') for f in changed)}"}))
+
+
+# Which lure types each pest's traps take
+LURE_KINDS_FOR = {"CM": ("1X", "10X", "L2", "CM-DA"), "OFM": ("1X", "L2"), "OBLR": ("OBLR",)}
+LURE_SOON_DAYS = 7  # a lure this close to the end of its life shows as due soon
+
+
+def lure_life(farm: Farm | None, kind: str) -> int:
+    """Days a lure of this type lasts on this farm."""
+    days = (farm.lure_days or {}).get(kind) if farm is not None else None
+    return int(days) if days else LURE_TYPES[kind][1]
+
+
+def current_lure(db: Session, trap_id: str) -> Lure | None:
+    return db.scalar(select(Lure).where(Lure.trap_id == trap_id, Lure.taken_out_on.is_(None))
+                     .order_by(Lure.put_in_on.desc(), Lure.id.desc()).limit(1))
+
+
+def record_lure(db: Session, trap: Trap, species: str, kind: str, on: date) -> Lure:
+    """A new lure went into the trap on this day: the last one comes out, and the trap's pest follows it."""
+    if species not in PESTS:
+        raise ValueError(f"unknown pest {species!r}")
+    if kind not in LURE_KINDS_FOR[species]:
+        raise ValueError(f"A {SPECIES_LABELS[species].lower()} trap takes a "
+                         f"{' or '.join(LURE_TYPES[k][0] for k in LURE_KINDS_FOR[species])} lure.")
+    if on > local_date(utcnow()):
+        raise ValueError("A lure can't go in after today.")
+    if trap.kind == "hub":
+        raise ValueError("A hub has no camera and no lure.")
+    old = current_lure(db, trap.id)
+    if old is not None:
+        old.taken_out_on = max(on, old.put_in_on)
+    lure = Lure(trap_id=trap.id, species=species, kind=kind, put_in_on=on)
+    db.add(lure)
+    if trap.lure != species:
+        trap.lure = species
+    db.add(Event(trap_id=trap.id, kind="lure_changed",
+                 payload={"note": f"{SPECIES_LABELS[species]}, {LURE_TYPES[kind][0]}, {on.strftime('%b %-d')}"}))
+    db.flush()
+    return lure
+
+
+def lure_status(db: Session, trap: Trap, today: date | None = None) -> dict:
+    """How the lure in the trap is doing: state is "none" (not entered), "ok", "soon" (a week or less left)
+    or "overdue"; with the lure, its age, its life and the days left."""
+    lure = current_lure(db, trap.id)
+    if lure is None:
+        return {"state": "none", "lure": None}
+    today = today or local_date(utcnow())
+    life = lure_life(db.get(Farm, trap.farm_id) if trap.farm_id else None, lure.kind)
+    age = (today - lure.put_in_on).days
+    left = life - age
+    state = "overdue" if left < 0 else "soon" if left <= LURE_SOON_DAYS else "ok"
+    return {"state": state, "lure": lure, "age": age, "life": life, "left": left,
+            "label": LURE_TYPES[lure.kind][0], "due": lure.put_in_on + timedelta(days=life)}
+
+
+def set_lure_days(db: Session, farm: Farm, days: dict[str, int]) -> None:
+    """The farm's own lure lives; a type left at its usual figure is not stored."""
+    farm.lure_days = {k: int(v) for k, v in days.items() if k in LURE_TYPES and int(v) != LURE_TYPES[k][1]}
+    db.add(Event(kind="lure_days_set", farm_id=farm.id,
+                 payload={"note": ", ".join(f"{k} {v} days" for k, v in farm.lure_days.items()) or "usual figures"}))
 
 
 ACRES_PER_TRAP_DISRUPTED = 5  # Cornell: at least one trap per 5 acres in a block under mating disruption

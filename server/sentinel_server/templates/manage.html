@@ -135,6 +135,19 @@ server_url = "{{ server_url }}"</pre>
   </div>
 </section>
 
+{% if farm %}
+<section class="ap-card ap-stack" id="lures" style="gap:var(--space-4)">
+  <div><h2 class="ap-subheading">How long lures last</h2>
+  <p class="ap-caption">Lure makers say to replace them "as directed", so set what your packets say. A trap's lure shows pink with a week left and red once it's past this.</p></div>
+  <form class="ap-form" method="post" action="/manage/lure-days">{{ csrf_field }}
+    {% for k, (label, usual) in LURE_TYPES.items() %}
+    <label class="ap-field"><span>{{ label }}</span><input name="days_{{ k }}" value="{{ (farm.lure_days or {}).get(k, usual) }}" inputmode="numeric" pattern="[0-9]{1,3}" required><small>days{% if (farm.lure_days or {}).get(k, usual) != usual %}, usually {{ usual }}{% endif %}</small></label>
+    {% endfor %}
+    <div class="end"><button class="ap-btn" type="submit">Save</button></div>
+  </form>
+</section>
+{% endif %}
+
 <section class="ap-section">
   <div class="ap-section-head"><h2 class="ap-heading">Hubs and cameras</h2></div>
   {% if traps %}

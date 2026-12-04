@@ -107,7 +107,7 @@ def test_two_farms_never_see_each_others_traps(two_farms):
                                       f"/blocks/{a['block_id']}", f"/traps/{a['trap_id']}/block"}
     with TestClient(app) as client:
         csrf = _login(client, b["owner"])
-        form = {"csrf": csrf, "label": "CM", "trap_id": "Z9", "lure": "CM", "date": ""}
+        form = {"csrf": csrf, "label": "CM", "trap_id": "Z9", "lure": "CM", "date": "", "species": "CM", "kind": "1X"}
         for method, path in routes:
             r = client.request(method, path, data=form if method == "POST" else None, follow_redirects=False)
             if path.startswith("/manage/waiting/"):  # the form comes back with the same words as for a made-up code

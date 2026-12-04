@@ -24,7 +24,7 @@ from sqlalchemy import select
 
 from sentinel_server import auth, services
 from sentinel_server.db import init_db, session_scope
-from sentinel_server.models import Block, Capture, Card, Detection, Event, Track, Trap, WeatherDay, utcnow
+from sentinel_server.models import Block, Capture, Card, Detection, Event, Lure, Track, Trap, WeatherDay, utcnow
 from sentinel_server.settings import get_settings
 
 W, H = 640, 480
@@ -41,6 +41,8 @@ TRAPS = [
     ("T6", "Top of the hill", "Block C", "CM", 42.4418, -76.4575, 15, 5),
 ]
 
+# the lure in each trap: type, days since it went in (T1's is overdue, T2's due soon, T4 has none entered)
+LURES = {"T1": ("1X", 63), "T2": ("10X", 16), "T3": ("1X", 20), "T5": ("L2", 10), "T6": ("CM-DA", 30)}
 # name, cultivar, acres, mating disruption product ("" for none)
 BLOCKS = [("Block A", "Honeycrisp", 6.5, ""), ("Block B", "Gala", 12.0, "Isomate CM/OFM TT"), ("Block C", "McIntosh", 4.0, "")]
 
@@ -140,6 +142,9 @@ def main() -> None:
                 for _ in range(2):
                     catch(captures[-1], lure, review="review", conf=0.58)
             db.add(Event(trap_id=tid, kind="new_card", payload={"note": ""}, at=cards[-1].installed_at))
+            if tid in LURES:
+                kind, days = LURES[tid]
+                db.add(Lure(trap_id=tid, species=lure, kind=kind, put_in_on=services.local_date(now) - timedelta(days=days)))
         db.add(Event(trap_id="T5", kind="offline", payload={"note": "no photo for 3 days"}, at=now - timedelta(days=2)))
         for role in ("owner", "scout", "consultant"):
             auth.add_user(db, f"{role}@demo.test", DEMO_PASSWORD, name=f"Demo {role}", role=role, farm_name="Demo orchard")
