@@ -31,6 +31,32 @@
     <span class="ap-caption">Not counted until a person confirms</span></div></div>
 </div>
 
+{% set ws = window_starts %}
+<section class="ap-section" aria-labelledby="counts">
+  <div class="ap-section-head">
+    <div><h2 class="ap-heading" id="counts">Catches by block</h2>
+    <p class="ap-caption">Counts are of the pest a trap's lure draws. {{ heard_24h }} of {{ rows|length }} traps sent a photo in the last 24 hours. Numbers as of {{ now|local('%H:%M') }}; the page updates itself every minute.</p></div>
+    <div class="ap-links"><a class="ap-ui" href="/weeks">Week by week</a></div>
+  </div>
+  <div class="ap-card flush ap-tablewrap ap-weeks-wrap">
+  <table class="ap-table ap-weeks ap-counts">
+    <thead><tr><th scope="col">Trap</th>
+      {% for key, label in windows %}<th scope="col" class="n{{ ' now' if key == 'today' }}">{{ label }}<span class="sub">{% if key == 'today' %}{{ today.strftime('%b %-d') }}{% elif key == 'season' %}since {{ ws.season.strftime('%b %-d') }}{% else %}{{ ws[key].strftime('%b %-d') }} to {{ today.strftime('%b %-d') }}{% endif %}</span></th>{% endfor %}</tr></thead>
+    {% for g in counts %}
+    <tbody>
+      <tr class="ap-blockrow"><th scope="rowgroup">{{ g.block or 'No block' }} <span class="ap-faint">average per trap</span></th>
+        {% for key, _ in windows %}<td class="n{{ ' now' if key == 'today' }}">{% for sp, a in g.avg[key] %}<span class="ap-avg"><i class="ap-dot sp-{{ sp }}" title="{{ SPECIES_LABELS[sp] }}"></i>{% if a.value is none %}?{% else %}{{ '%.1f'|format(a.value) }}{% if a.traps != a.of %}<span class="ap-of" title="Average of the {{ a.traps }} traps with a photo"> of {{ a.traps }}</span>{% endif %}{% endif %}</span>{% endfor %}</td>{% endfor %}</tr>
+      {% for r in g.rows %}
+      <tr><th scope="row"><a href="/traps/{{ r.trap.id }}"><i class="ap-dot sp-{{ r.trap.lure }}" title="{{ SPECIES_LABELS[r.trap.lure] }} lure"></i>{{ r.trap.name or r.trap.id }}</a></th>
+        {% for key, _ in windows %}{% set n = r.counts[key] %}<td class="n{{ ' now' if key == 'today' }}{{ ' zero' if n == 0 }}">{% if n is none %}<span class="ap-silent" title="No usable photo {{ 'today' if key == 'today' else 'in this window' }}{% if r.last_heard %}; last heard {{ r.last_heard.strftime('%b %-d') }}{% endif %}">?{% if r.last_heard and key == 'today' %} <span class="sub">last {{ r.last_heard.strftime('%b %-d') }}</span>{% endif %}</span>{% else %}{{ n }}{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="ap-caption">"?" means the trap sent no usable photo in that window, so its catch is unknown, not 0. A block's figure is the average per trap for each pest, over the traps that sent a photo; traps are never added together.</p>
+</section>
+
 <section class="ap-section" aria-labelledby="week">
   <div class="ap-section-head">
     <div><h2 class="ap-heading" id="week">This week</h2><p class="ap-caption">Pest timing from each trap's biofix and NEWA degree days</p></div>
@@ -100,14 +126,25 @@
 <section class="ap-section">
   <div class="ap-section-head">
     {% set ls = rows|map(attribute='lure.state')|list %}
-    <div><h2 class="ap-heading">Each trap</h2><p class="ap-caption">Catches are from the last 7 days. Lures: {{ ls|select('equalto', 'overdue')|list|length }} overdue, {{ ls|select('equalto', 'soon')|list|length }} due within a week, {{ ls|select('equalto', 'ok')|list|length }} fine{% set n = ls|select('equalto', 'none')|list|length %}{% if n %}, {{ n }} not entered{% endif %}.</p></div>
-    <div class="ap-links"><a class="ap-ui" href="/weeks">Weekly catches</a>{% if not public %}<a class="ap-ui" href="/preseason">Pre-season list</a>{% endif %}{% if can.manage %}<a class="ap-ui" href="/manage">Add or remove traps</a>{% endif %}</div>
+    <div><h2 class="ap-heading" id="traps">Each trap</h2><p class="ap-caption">Catches are from the last 7 days. Lures: {{ ls|select('equalto', 'overdue')|list|length }} overdue, {{ ls|select('equalto', 'soon')|list|length }} due within a week, {{ ls|select('equalto', 'ok')|list|length }} fine{% set n = ls|select('equalto', 'none')|list|length %}{% if n %}, {{ n }} not entered{% endif %}.</p></div>
+    <div class="ap-links">{% if not public %}<a class="ap-ui" href="/preseason">Pre-season list</a>{% endif %}{% if can.manage %}<a class="ap-ui" href="/manage">Add or remove traps</a>{% endif %}</div>
   </div>
+  <form class="ap-finder" method="get" action="/#traps" role="search">
+    <label class="ap-field"><span>Find a trap</span><input type="search" name="q" value="{{ q }}" placeholder="Name or id" autocomplete="off"></label>
+    <label class="ap-field"><span>Sort by</span><select name="sort">{% for k, label in sorts.items() %}<option value="{{ k }}"{% if k == sort %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    {% if only %}<input type="hidden" name="only" value="{{ only }}">{% endif %}
+    <button class="ap-btn" type="submit">Show</button>
+  </form>
+  {% set chip_labels = {'review': 'Needs review', 'upkeep': 'Needs a lure or liner', 'silent': 'Silent'} %}
+  <nav class="ap-chips" aria-label="Show only">
+    <a href="/?q={{ q|urlencode }}&sort={{ sort }}#traps"{% if not only %} aria-current="page"{% endif %}>All <b>{{ rows|length }}</b></a>
+    {% for k, label in chip_labels.items() %}<a href="/?q={{ q|urlencode }}&sort={{ sort }}&only={{ k }}#traps"{% if only == k %} aria-current="page"{% endif %}>{{ label }} <b>{{ chips[k] }}</b></a>{% endfor %}
+  </nav>
   <div class="ap-card flush ap-tablewrap">
   <table class="ap-table stack">
     <thead><tr><th>Trap</th><th>Status</th>{% for sp in PESTS %}<th class="n" title="{{ SPECIES_LABELS[sp] }}, last 7 days">{{ sp }}</th>{% endfor %}<th class="n" title="Other moths and not-yet-classified insects, last 7 days">Other</th><th class="n">To review</th><th>Lure</th><th>Liner in since</th><th class="n">Battery</th></tr></thead>
     <tbody>
-    {% for r in rows %}{% set h = r.health %}
+    {% for r in shown %}{% set h = r.health %}
     <tr>
       <td><a class="name" href="/traps/{{ r.trap.id }}">{% if r.starred %}<span class="ap-starred" title="Starred">{{ icon('star') }}</span>{% endif %}{{ r.trap.name or r.trap.id }}</a><span class="sub">{{ r.trap.id }}, {{ r.trap.lure }} lure, {% if r.trap.kind == 'esp32' %}ESP32 via {{ r.trap.hub_id }}{% else %}Pi camera{% endif %}</span></td>
       <td class="wide">{{ camera_status(h) }}</td>
@@ -118,10 +155,12 @@
       <td data-label="Liner in since">{{ r.card.installed_at|local('%b %-d') if r.card else '—' }}{% if r.card %}<span class="sub">{{ r.liner_days|round|int }} days</span>{% endif %}</td>
       <td data-label="Battery" class="one n">{{ '%.2f V'|format(h.last.battery_v) if h.last and h.last.battery_v else '—' }}</td>
     </tr>
+    {% else %}<tr><td colspan="10" class="ap-muted">No trap matches{% if q %} "{{ q }}"{% endif %}. <a href="/#traps">Show all</a></td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
+  {% if shown|length != rows|length %}<p class="ap-caption">Showing {{ shown|length }} of {{ rows|length }} traps. <a href="/#traps">Show all</a></p>{% endif %}
 </section>
 {% endif %}
 

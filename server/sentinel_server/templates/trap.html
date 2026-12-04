@@ -17,6 +17,12 @@
       {% if not trap.retired_at %}<a href="#lure">{{ lure_badge(lure) }}</a>{% endif %}
       <span>{{ trap.id }}, {% if trap.kind == 'esp32' %}ESP32 camera via <a href="/traps/{{ trap.hub_id }}">{{ trap.hub_id }}</a>{% else %}Raspberry Pi camera{% endif %}{% if trap.block %}, <a href="/blocks/{{ trap.block.id }}">{{ trap.block.name }}</a>{% endif %}</span>
     </div>
+    {% set nt = counts.counts.today %}
+    <div class="ap-trapcount">
+      <div><span class="big">{% if nt is none %}?{% else %}{{ nt }}{% endif %}</span> <span class="ap-body">{% if nt is none %}today: no usable photo yet{% if counts.last_heard %}, last heard {{ counts.last_heard.strftime('%b %-d') }}{% endif %}{% else %}new {{ SPECIES_LABELS[trap.lure]|lower }}{{ 's' if nt != 1 }} today{% endif %}</span></div>
+      <div class="ap-caption">{{ on_liner }} on this liner{% if latest %} · last photo {{ latest.received_at|ago }}, which showed {{ latest.detections|length }} thing{{ 's' if latest.detections|length != 1 }} on the liner{% endif %}</div>
+      <dl class="ap-windows">{% for key, label in windows if key != 'today' %}{% set n = counts.counts[key] %}<div><dt>{{ label }}</dt><dd>{% if n is none %}?{% else %}{{ n }}{% endif %}</dd></div>{% endfor %}</dl>
+    </div>
   </div>
   {% if not trap.retired_at and can.act %}
   <div class="ap-actions">
