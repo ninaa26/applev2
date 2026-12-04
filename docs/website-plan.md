@@ -78,18 +78,21 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 |---|---|---|---|
 | 1 | Shell and every existing page on the design system | Apple Pi design system | this pull request |
 | 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | next |
-| 3 | Lure and liner on every trap | Trapview, DTN, Cornell | |
-| 4 | Catch tiles and export | Trapview, iSCOUT, Cornell | |
-| 5 | Timing chart with thresholds | Semios, NEWA, Cornell | |
-| 6 | New and already-counted boxes, box correction | Trapview, iSCOUT | |
-| 7 | Alerts and the weekly report | Trapview, Semios, FarmSense | |
-| 8 | Map | Semios, Trapview | |
-| 9 | Fleet health | Trapview, DTN | |
-| 10 | Season and liner history, time-lapse | Trapview, iSCOUT | |
-| 11 | Timing rules matched to NEWA | Cornell IPM, NEWA | needs the other person's look |
-| 12 | Phone app: install, offline, push | all of them have an app | |
-| 13 | Set-up walkthrough | Trapview, FarmSense | |
-| 14 | Own address, backups, error reports | | |
+| 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | |
+| 4 | Weekly catch history, tiles and export | Cornell network tables, Trapview, iSCOUT | |
+| 5 | Timing chart with thresholds | Semios, NEWA, CCE | |
+| 6 | Timing rules matched to NEWA | Cornell IPM, NEWA | needs the other person's look |
+| 7 | New and already-counted boxes, box correction | Trapview, iSCOUT | |
+| 8 | Alerts and the weekly report | Trapview, Semios, FarmSense | |
+| 9 | Map, and comparing traps | Semios, Trapview, Cornell network dashboard | |
+| 10 | Scouting checks: sampling, fruit damage, bloom stages | NEWA forms, Elements of IPM | |
+| 11 | Fleet health and how far to trust a count | Trapview, DTN, Cornell | |
+| 12 | Season history and year-on-year analysis | Trapview, iSCOUT, CCE studies | |
+| 13 | Records for audits, and spray notes | Eco Apple, Elements of IPM, GLOBALG.A.P. | |
+| 14 | What only a camera can tell | MSU, UC, Utah State, Semios | |
+| 15 | Phone app: install, offline, push | all of them have an app | |
+| 16 | Set-up walkthrough | Trapview, FarmSense | |
+| 17 | Own address, backups, error reports | | |
 
 ### 1. Shell and every existing page on the design system
 
@@ -108,6 +111,8 @@ Done when: every page reads well at 390 px and 1360 px in light and dark, and th
 - Pages: Log in, Forgot password, Accept an invite, People (owner only), a farm switcher for someone in
   more than one farm.
 - Email for invites and password resets.
+- Every change a person makes (a review, a biofix date, a new liner, a threshold) records who made it
+  and when. Audit forms ask for the observer.
 - The shared team password goes away once the two of us have accounts. The public Funnel view becomes a
   per-farm "share a view-only link" switch, off by default.
 - Safety: Argon2id, 10 wrong passwords in 10 minutes locks that account and address for a while, CSRF on
@@ -116,105 +121,271 @@ Done when: every page reads well at 390 px and 1360 px in light and dark, and th
 Done when: two farms in one database cannot see each other's traps, photos or counts (tested for every
 route), and a consultant gets a 403 on every route that changes something.
 
-### 3. Lure and liner on every trap
+### 3. Blocks, and lure and liner on every trap
 
-- Record a new lure the same way as a new liner: date, type (1X, 10X, CM-DA Combo and so on).
-- Days left on the lure from its type (Utah: 10X every 3 weeks; 1X, DA and Combo every 8 weeks). Pink at
-  7 days left, red when overdue.
-- Liner fullness as a share of the sticky area covered, from the detections. "Liner is full" becomes a
-  to-do, not just an event.
-- Both shown on the trap card on the Orchard page and on the trap page.
+Blocks become a thing of their own, since every Cornell and audit record is kept per block.
 
-Done when: a trap with a 9-week-old 1X lure shows red on the Orchard page with a "Record a new lure" link.
+- **Block**: name, cultivar, acres, and whether it is under mating disruption (with the product and the
+  date the dispensers went up). A trap belongs to a block.
+- **Trap set-up, recorded once**: trap type (large delta), height in the canopy, edge or interior, and
+  the date it was hung. Catches from traps set up differently cannot be compared directly, so the
+  comparison pages say so when they differ.
+- **Placement help** on the set-up page, from Cornell: CM on the upwind edge in the top third of the
+  canopy; OFM at 5 to 6 ft; OBLR about 60 ft into the block; about 160 ft between traps of one species
+  and 60 ft between species; in a disrupted block at least 1 trap per 5 acres. The page counts traps per
+  block and says when a disrupted block has too few.
+- **When to hang traps**: a reminder per species (CM by bloom, OFM at pink, OBLR by June 1 or about
+  700 DD43 from Jan 1).
+- **Lure**: record a new lure the same way as a new liner: date, species, and type (1X, 10X, L2, CM-DA
+  Combo). Days left from its type, with the interval editable per farm since Cornell only says "as
+  directed". Starting values: 10X every 3 weeks; 1X, DA and Combo every 8 weeks; leafroller lures 4 to
+  6 weeks. Pink at 7 days left, red when overdue. A reminder to put in a new lure between generations.
+- **Liner**: fullness as a share of the sticky area covered, and the moth count against the point where
+  glue stops catching (20 to 30 moths on a small trap, scaled to our liner's area). "Liner is full"
+  becomes a to-do. A nudge to change weekly at peak flight and after petal-fall debris.
+- Lure and liner shown on the trap card on the Orchard page and on the trap page.
 
-### 4. Catch tiles and export
+Done when: a trap with a 9-week-old 1X lure shows red on the Orchard page with a "Record a new lure"
+link, and a block's page lists its cultivar, acres, disruption status and traps.
+
+### 4. Weekly catch history, tiles and export
+
+Moths per trap per week is the number every threshold, biofix rule and network table is written in.
 
 - Trap page: Today, 7 days, 14 days, Season, each split by species.
-- Weekly catch per trap, weeks Monday to Sunday, since that is how thresholds and NEWA biofix are written.
-- Download as CSV and Excel: one row per trap per day, and one per trap per week, with biofix dates and
-  sustained-catch dates.
+- **Week table**: traps (grouped by block) down the side, weeks across (Monday to Sunday, labelled by
+  week-ending date), one species at a time. This is the layout the NY network publishes.
+- **"–" is not "0"**: a week with no usable photo shows a dash; a week that was watched and caught
+  nothing shows 0. The same on every chart.
+- **Never add traps together.** A block or orchard figure is the average per trap, with the number of
+  traps beside it.
+- A switch to moths per trap per day, which older Cornell tables use.
+- **Two dates per trap and species**: first capture (the first moth) and sustained capture (the biofix),
+  kept apart, as the network does.
+- Download as CSV and Excel: per trap per day; per trap per week in the network's layout (site, species,
+  week ending, count, with "–" kept apart from 0); and the biofix sheet (block, trap, first capture,
+  sustained capture per species).
 
-Done when: the weekly numbers in the download match the page for the demo orchard.
+Done when: the weekly numbers in the download match the page for the demo orchard, and a trap that was
+offline for a week shows a dash for it.
 
 ### 5. Timing chart with thresholds
 
 One chart per trap, and one per pest for the orchard:
 
-- degree days since biofix as a line, dotted past a Today marker using the forecast;
-- catches as bars on a second axis;
-- a marker at biofix, and shaded bands for each spray or scouting window;
-- weekly catch with the threshold line (CM 5 a trap a week; OFM 30 in the first flight, then 10; OBLR has
-  no trap threshold, so none is drawn). A note that these thresholds were set on small traps.
+- degree days since biofix as a line, dotted past a Today marker using the weather forecast (today the
+  projection uses this week's rate);
+- catches as weekly bars on a second axis;
+- a marker at first capture and at biofix, and shaded bands for each spray or scouting window;
+- the threshold as a horizontal line: CM 5 a trap a week; OFM 30 in the first flight, then 10; OBLR has
+  no trap threshold, so none is drawn and the card says the decision comes from sampling.
+- A note under every threshold that it was set on a small trap and ours is a large delta, with no
+  published correction.
+- **Thresholds are settings of the block**, starting at Cornell's numbers, and the value in use is saved
+  with each week's record ("thresholds used for each block" is an audit item).
+- **Mating-disruption blocks**: any catch on a 1X lure reads "disruption may be failing" instead of
+  being compared with 5.
+- **Week over threshold**: adds a spray window 200 to 250 DD50 later (CCE's Modified PETE), on top of
+  the biofix schedule.
+- **OFM**: a high week does not mean spray today; the card says 3 to 4 days after the peak or 7 days
+  after the flight starts.
+- **Degree-day table** under the chart, like NEWA's: each day's DD, DD from Jan 1, DD from each biofix,
+  about 8 days around today with forecast rows marked, and a download.
+- **Coming events**: Cornell's expected dates for each flight and peak (mean plus or minus spread, in DD
+  and as a date) next to where this orchard is now.
+- **Ahead or behind**: this year's DD against the same date last year and against normal.
 
 Done when: the chart reads at 390 px, and every number on it can also be read as text below it.
 
-### 6. New and already-counted boxes, box correction
+### 6. Timing rules matched to NEWA
+
+This changes what a trap tells a grower to do, so the other person looks at it before it merges.
+
+- **A biofix for each generation.** OFM: three, each restarting its own clock, with NEWA's windows
+  (generation 1: 0–150, 151–375, 376–801, 802+; generation 2: 0–179, 180–235, 236–680, 681–1030, 1031+;
+  generation 3: 0–235, 236–1129, 1130+). CM: a second biofix, or 1260 DD50 from the first. OBLR: second
+  flight at 1335 DD43, its peak at 1742, season over at 2576.
+- **OFM milestones from NEWA**, replacing the UC IPM ones (50, 200, 965), with the first generation tied
+  to petal fall.
+- **CM past 250 DD**: the second spray 10 to 14 days later, the one-spray option at 360 for light
+  pressure (under 5 a week), and the second generation.
+- **OBLR past 600 DD**: 700–850 fruit damage starting, 851–1334 too late to spray.
+- The trap suggests the next generation's biofix from the catches; a person confirms it, as now.
+- **Hand-off to NEWA**: a "copy for NEWA" line with each biofix date, since NEWA takes only a typed date.
+- **Which rule is in use** is shown and can be changed per farm (more than 1 moth two weeks running, or
+  first catch), because Cornell's own pages differ.
+- **Lesser appleworm**: a warning on an OFM trap when early catches could be lesser appleworm, which
+  would set the OFM biofix early. Its own class in the model is ML work, tracked there.
+- Fix the out-of-date comment in `phenology.py` about NEWA's OBLR biofix.
+
+### 7. New and already-counted boxes, box correction
 
 - On a photo, insects first seen in that photo get a thicker box than ones counted before.
 - A person with the scout role can relabel, add, remove and resize a box. Each change is saved as a
   review, so it also becomes training data.
+- The close-up shown for review is the earliest clear photo of that insect, since glue darkens a moth.
 
 Done when: a corrected box changes the count on the Orchard page and shows who changed it.
 
-### 7. Alerts and the weekly report
+### 8. Alerts and the weekly report
 
-- Each person picks what they hear about: catch over threshold, biofix set, a spray window opening in
-  N days, a camera silent, liner full, lure due.
-- Email first. Phone push after stage 12. Text messages only if someone asks and pays for them.
-- A weekly email on Monday morning: the sentence for each trap, catches by week, what needs doing.
+- Each person picks what they hear about: catch over threshold, a catch in a disrupted block, first
+  capture, biofix set (and which generation), a spray or sampling window opening in N days, a camera
+  silent, liner full, lure due, time to hang traps.
+- Email first. Phone push after stage 15. Text messages only if someone asks and pays for them.
+- A weekly email on Monday morning: the sentence for each trap, catches by week against threshold, DD
+  and coming events, what needs doing.
 - Quiet by default: one message per thing, never repeated daily.
 
 Done when: an alert is sent once when the demo trap crosses its threshold and not again the next day.
 
-### 8. Map
+### 9. Map, and comparing traps
 
-- Traps as pins coloured by this week's catch, grey when silent. Tap a pin for the trap's sentence.
+- Traps as pins coloured by this week's catch, grey when silent, sized by catch (the network's bubble
+  map). Tap a pin for the trap's sentence.
 - Blocks drawn as shapes and named; the Orchard page can group by block.
 - Placing a trap: "Use my location" on a phone, or drag the pin.
+- **Compare**: one chart per species with a line per trap or per block, weekly counts May to September,
+  gaps where a week was missed, with filters for year, block and species.
 
 Done when: the map works on a phone with the list of traps still one tap away for anyone who cannot use it.
 
-### 9. Fleet health
+### 10. Scouting checks: sampling, fruit damage, bloom stages
 
-One page for the person who looks after the hardware: battery and its trend, signal, firmware, photos
-that arrived in the last 24, 48 and 96 hours against how many were due, blurry or dark photos, hub
-status.
+The trap says when to look. For OBLR and late-season OFM the spray decision comes from counting on the
+trees, so the site holds those counts next to the trap.
+
+- **OBLR sampling**, opened by the trap's timing (pink to bloom, and at about 600 DD43): tap "infested"
+  or "clean" per cluster or terminal on a phone; the running count is drawn against NEWA's sequential
+  chart and stops at "treat", "don't treat" or 100 samples. Threshold 3%. A reminder to sample again
+  about 100 DD later.
+- **OFM fruit checks** in July and late August: fruit looked at, fruit damaged. Under 2% and over 5 to
+  10% get Cornell's sentence about next year.
+- **Harvest damage per block**: fruit sampled, stings, entries. The only check on whether the season's
+  decisions worked.
+- **Bloom stages per block**: dates of green tip, first blossom, bloom and petal fall. Petal fall times
+  OFM generation 1 and starts the plum curculio clock; pink starts OBLR sampling.
+
+Done when: a scout can finish an OBLR sample one-handed on a phone and the result shows on the block.
+
+### 11. Fleet health and how far to trust a count
+
+One page for the person who looks after the hardware, and honest marks on the counts.
+
+- Battery and its trend, signal, firmware, hub status.
+- Photos that arrived in the last 24, 48 and 96 hours against how many were due; blurry or dark photos.
+- Each week's count carries what could make it wrong: days with no photo, a full liner, an old lure, a
+  failed photo, catches not yet reviewed.
+- Rain and wind per day from the weather station, so a zero night can read "cold" or "rain" rather than
+  "no moths".
 
 Done when: a camera that has missed two photos stands out before it goes fully silent.
 
-### 10. Season and liner history, time-lapse
+### 12. Season history and year-on-year analysis
 
-- Past liners of a trap, each with its dates, count and last photo.
-- Past seasons: catches by week, biofix dates, when each milestone was reached.
-- A time-lapse of one liner filling up.
+- Past liners of a trap, each with its dates, count and last photo; a time-lapse of one liner filling.
+- Past seasons: catches by week, first and sustained capture dates, when each milestone was reached.
+- **Season total per trap**, by block and year, two years side by side: which blocks carry the pressure
+  and need disruption or more sprays next year.
+- **Mating disruption**: disrupted against undisrupted blocks, and the change from last year.
+- **Catch against damage**: each block's season catch next to its harvest damage.
+- **Model check**: how far apart the biofix dates of the farm's traps were, and predicted flight dates
+  against what the traps saw; whether a third generation showed.
+- Peak week and how spread out each flight was, in words.
 
-### 11. Timing rules matched to NEWA
+### 13. Records for audits, and spray notes
 
-This changes what a trap tells a grower to do, so the other person looks at it before it merges.
+- **Scouting report**, weekly, as a printable page and PDF: date, block, trap, pest, catch per trap,
+  threshold used, DD and biofix, who checked. This is what Eco Apple auditors and the Elements of IPM
+  list ask for.
+- **Season record** per block for the July and December deadlines: every week's counts, biofix dates
+  documented, sampling results, harvest damage.
+- **NEWA biofix record sheet** filled in: one row per block and trap, a date per species.
+- **Spray notes**: date, block, product, target pest, with the trap's biofix, DD and catch that week
+  attached as the reason. Sprays show as marks on the timing chart. This is a note for reading the
+  chart and justifying the spray, not the legal pesticide record (rates, re-entry and pre-harvest
+  intervals, applicator stay in the grower's own system).
+- Records are kept, not deleted, when a trap is removed.
 
-- A biofix for each generation: OFM has three, each with its own clock; CM a second one (or 1260 DD);
-  OBLR second flight at 1335 DD.
-- OFM milestones from NEWA instead of UC IPM.
-- CM past 250 DD and OBLR past 850 DD, which the code does not cover yet.
-- A warning where lesser appleworm can be mistaken for OFM.
+### 14. What only a camera can tell
 
-### 12. Phone app: install, offline, push
+Things a weekly hand check cannot give. Each is shown as extra context and never changes a count by itself.
+
+- **The night of the first catch**, so the biofix is a date, not "sometime that week".
+- **When moths arrive**, by hour: CM and OFM fly around dusk, so daytime arrivals are flagged as likely
+  other insects. The temperature at dusk on each night (CM barely flies below about 55 to 60°F).
+- **Size**: forewing length in millimetres from the photo, to help tell OFM (5.0–6.5 mm) from lesser
+  appleworm (4.0–5.5 mm) and CM (6.5–11 mm). Shown to the reviewer.
+- **Share of the flight so far**, against degree days, per trap, which separates overlapping second and
+  third flights.
+- **Male or female** on CM-DA liners: noted as possible later; needs sharper photos than we have.
+- **Other moths on the liner**: counted and shown as "other moths", with lesser appleworm and the other
+  leafrollers named once the model can.
+
+### 15. Phone app: install, offline, push
 
 A manifest and icons so it installs from the browser, the last-seen Orchard page when there is no signal
-in the orchard, and push alerts.
+in the orchard, sampling counts saved on the phone until there is signal, and push alerts.
 
-### 13. Set-up walkthrough
+### 16. Set-up walkthrough
 
 Add a hub, then a camera, one step per screen: type or scan the code on the sticker, name it, pick its
-lure, place it on the map, see its first photo arrive.
+block and lure, place it on the map (with the placement help from stage 3), see its first photo arrive.
 
-### 14. Own address, backups, error reports
+### 17. Own address, backups, error reports
 
 A domain, a Cloudflare Tunnel in place of Funnel, nightly database copies off the Pi with a restore that
 has been tried, Sentry, and an outside check that the site is up.
 
+## Cornell IPM checklist
+
+Every item in `docs/delta-trap-data-catalog.md` (numbered as there) and `docs/cornell-ipm-delta-traps.md`,
+and the stage that covers it.
+
+| Cornell item | On the site | Stage |
+|---|---|---|
+| 1. Biofix per species and generation | per-generation biofix, suggested by the trap, confirmed by a person | 6 |
+| 2. DD since biofix with the management message | timing card (exists), DD table with forecast rows and download | 5, 6 |
+| 3. Weekly catch per trap | week table, per-day switch, averages never sums | 4 |
+| 4. Catch against threshold | threshold line, per-block setting, disruption rule, Modified PETE window | 5 |
+| 5. Sampling the timings trigger | OBLR sequential sampling, OFM fruit checks | 10 |
+| 6. First capture apart from sustained capture | both dates per trap and species | 4 |
+| 7. Expected pest events, normal ± SD | Coming events | 5 |
+| 8. DD against last year and normal | Ahead or behind | 5 |
+| 9. Bloom-stage dates by cultivar | bloom stages per block | 10 |
+| 10. Weather | highs and lows (exists), rain and wind added | 11 |
+| 11. Season flight curves per site | Compare chart | 9 |
+| 12. Network dashboard (line chart, bubble map, pivot, "–" vs 0) | Compare, map, week table | 4, 9 |
+| 13. Trap and block metadata (cultivar, lure type, disruption, observer, position) | blocks, trap set-up, who did what | 2, 3 |
+| 14. Certification records | scouting report, season record | 13 |
+| 15. Spray records | spray notes with the trap's reason; legal record stays outside | 13 |
+| 16. Harvest damage per block | harvest damage | 10 |
+| 17. Season total per trap by year | season totals | 12 |
+| 18. Mating disruption results | disrupted against undisrupted | 12 |
+| 19. Catch against fruit damage | catch next to harvest damage | 12 |
+| 20. Checking the models | biofix spread, predicted against seen | 12 |
+| 21. Other species on the liner | "other moths" now; named species once the model can | 14 |
+| 22. No report vs zero | dash against 0 everywhere | 4 |
+| 23. A full liner | fullness and catch limit | 3 |
+| 24. Lure age | days left by lure type | 3 |
+| 25. Trap density and position | trap set-up, placement help, per-block trap count | 3 |
+| 26. Exact first-catch night | first catch as a date | 14 |
+| 27. Arrival time and dusk temperature | arrivals by hour, dusk temperature | 14 |
+| 28. Size for telling species apart | forewing length for the reviewer | 14 |
+| 29. Sex on CM-DA liners | noted, not built until photos allow | 14 |
+| 30. Cumulative flight against DD | share of flight so far | 14 |
+| 31. How long an ID stays reliable | review shows the earliest clear photo | 7 |
+| When to hang traps, where, how far apart | reminders and placement help | 3 |
+| Check 2–3 times a week before OFM biofix | the camera does it daily; nothing to build | — |
+| OFM milestones follow NEWA; CM and OBLR later windows | timing rules | 6 |
+| Thresholds set on a small trap | note under every threshold | 5 |
+| Lesser appleworm on OFM liners | warning on OFM biofix | 6 |
+| NEWA takes only a typed biofix | "copy for NEWA" and the biofix sheet | 6, 13 |
+| Network tables are typed by hand each week | export in the network's layout | 4 |
+| Sources disagree on the biofix rule | rule shown, changeable per farm | 6 |
+
 ## Not planned
 
-Spray records, weather-station dashboards, a native app from the app stores, and automatic spray
-recommendations naming products. The site says when a window opens; the grower and their adviser pick
-the material.
+Weather-station dashboards, a native app from the app stores, the legal pesticide application record,
+and spray recommendations naming products. The site says when a window opens; the grower and their
+adviser pick the material.
