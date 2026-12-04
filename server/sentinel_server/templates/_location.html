@@ -4,17 +4,17 @@
    longitude typed without its minus sign shows at once. Used inside a form; posts `lat` and `lon`. #}
 {% macro location_fields(lat=None, lon=None) %}
 <div class="loc">
-  <label>Address
+  <label class="ap-field"><span>Address</span>
     <span class="loc-find">
       <span class="loc-combo">
         <input type="search" class="loc-q" placeholder="111 Wing Drive, Ithaca, NY" autocomplete="off"
                role="combobox" aria-autocomplete="list" aria-expanded="false">
         <ul class="loc-list" role="listbox" hidden></ul>
       </span>
-      <button type="button" class="small loc-here" title="Use where this phone or computer is">Use my location</button></span></label>
-  <label>Latitude <input name="lat" class="loc-lat" inputmode="decimal" placeholder="42.4459" value="{{ lat if lat is not none else '' }}"></label>
-  <label>Longitude <input name="lon" class="loc-lon" inputmode="decimal" placeholder="-76.4712" value="{{ lon if lon is not none else '' }}"></label>
-  <p class="loc-msg small"></p>
+      <button type="button" class="ap-btn loc-here" title="Use where this phone or computer is">Use my location</button></span></label>
+  <label class="ap-field"><span>Latitude</span><input name="lat" class="loc-lat" inputmode="decimal" placeholder="42.4459" value="{{ lat if lat is not none else '' }}"></label>
+  <label class="ap-field"><span>Longitude</span><input name="lon" class="loc-lon" inputmode="decimal" placeholder="-76.4712" value="{{ lon if lon is not none else '' }}"></label>
+  <p class="loc-msg"></p>
 </div>
 {% endmacro %}
 
@@ -37,7 +37,7 @@
           lat = box.querySelector('.loc-lat'), lon = box.querySelector('.loc-lon'), msg = box.querySelector('.loc-msg');
     let hits = [], active = -1, typing, asking, naming;
 
-    const say = (text, warn) => { msg.textContent = text; msg.className = 'loc-msg small ' + (warn ? 'warn-text' : 'faint'); };
+    const say = (text, warn) => { msg.textContent = text; msg.className = 'loc-msg ' + (warn ? 'warn-text' : ''); };
     // Where the numbers point, looked up again whenever they change.
     const where = () => {
       clearTimeout(naming);

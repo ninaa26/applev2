@@ -28,7 +28,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import __version__, fleet, services, weather
-from .db import get_session, init_db
+from .db import get_session, init_db, session_scope
 from .models import PESTS, SPECIES, SPECIES_LABELS, Capture, Detection, Event, Firmware, Review, Track, Trap, utcnow
 from .settings import get_settings
 
@@ -56,8 +56,17 @@ def is_public(request: Request) -> bool:
     return "tailscale-funnel-request" in request.headers
 
 
-templates = Jinja2Templates(directory=str(HERE / "templates"),
-                            context_processors=[lambda request: {"public": is_public(request)}])
+def _page_context(request: Request) -> dict:
+    """What every page gets: whether the visitor is view-only, and how many insects wait in the sidebar's
+    Review link (team pages only; a public visitor has no such link)."""
+    public = is_public(request)
+    if public:
+        return {"public": True, "nav_pending": 0}
+    with session_scope() as db:
+        return {"public": False, "nav_pending": len(services.pending_reviews(db))}
+
+
+templates = Jinja2Templates(directory=str(HERE / "templates"), context_processors=[_page_context])
 
 
 def _local(dt: datetime | None, fmt: str = "%b %d %H:%M") -> str:
@@ -91,8 +100,28 @@ EVENT_LABELS = {
 }
 # The stylesheet's URL carries a hash of its contents, so a deploy never leaves a browser on a cached old copy.
 CSS_V = hashlib.sha256((HERE / "static" / "app.css").read_bytes()).hexdigest()[:12]
+_icons = templates.env.get_template("_icons.html").module  # the icon and logo macros, for every template
+templates.env.globals.update(icon=_icons.icon, mark=_icons.mark)  # type: ignore[attr-defined]  # macros are attributes mypy can't see
 templates.env.globals.update(SPECIES=SPECIES, SPECIES_LABELS=SPECIES_LABELS, PESTS=PESTS, version=__version__,
                              EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V)
+
+
+def orchard_headline(rows: list[dict], hubs: list[dict]) -> str:
+    """The overview's title: the answer to "what do I do this week?" in one sentence."""
+    def n_traps(n: int, verb: tuple[str, str]) -> str:
+        return f"{'One trap' if n == 1 else f'{n} traps'} {verb[n != 1]}"
+
+    states = [r["pheno"]["outlook"]["state"] for r in rows if r["pheno"]]
+    down = sum(r["health"]["state"] == "offline" for r in rows) + sum(h["health"]["state"] == "offline" for h in hubs)
+    if not rows:
+        return "No cameras yet."
+    if states.count("now"):
+        return f"{n_traps(states.count('now'), ('has', 'have'))} something due now."
+    if states.count("soon"):
+        return f"{n_traps(states.count('soon'), ('has', 'have'))} something coming up this week."
+    if down:
+        return f"Nothing is due this week, but {down} device{' is' if down == 1 else 's are'} offline."
+    return "Nothing is due this week."
 
 
 def create_app(start_worker: bool = False) -> FastAPI:
@@ -110,7 +139,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
         yield
         stop.set()
 
-    app = FastAPI(title="Orchard Sentinel", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="Apple Pi", version=__version__, lifespan=lifespan)
     settings = get_settings()
     app.mount("/media", StaticFiles(directory=str(settings.media_dir)), name="media")
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
@@ -171,7 +200,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
                 if header:
                     wrong[who] = [*recent, now]
                 return Response("Password needed.", status_code=401,
-                                headers={"WWW-Authenticate": 'Basic realm="Orchard Sentinel", charset="UTF-8"'})
+                                headers={"WWW-Authenticate": 'Basic realm="Apple Pi", charset="UTF-8"'})
         return await call_next(request)
 
     # ---------------------------------------------------------------- device API
@@ -394,7 +423,10 @@ def create_app(start_worker: bool = False) -> FastAPI:
             raise HTTPException(404)
         from .pipeline.classify import crop
 
-        with Image.open(settings.media_dir / d.capture.image_path) as img:
+        path = settings.media_dir / d.capture.image_path
+        if not path.is_file():  # the photo was cleared away: a missing picture, not a server error
+            raise HTTPException(404)
+        with Image.open(path) as img:
             c = crop(img, d, pad=0.6).convert("RGB")
             c.thumbnail((320, 320))
             buf = io.BytesIO()
@@ -420,7 +452,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
         hubs = [{"trap": h, "health": services.hub_health(h),
                  "cameras": sum(t.hub_id == h.id for t in traps)} for h in services.hubs(db)]
         return templates.TemplateResponse(request, "overview.html", {
-            "rows": rows, "hubs": hubs, "events": events, "orchard": services.orchard_summary(db, traps),
+            "rows": rows, "hubs": hubs, "events": events, "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps),
             "today": services.local_date(now), "liner_max_days": get_settings().liner_max_days,
         })
 

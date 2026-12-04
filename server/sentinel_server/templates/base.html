@@ -2,33 +2,39 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Orchard Sentinel{% endblock %}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}Apple Pi{% endblock %}</title>
+<meta name="theme-color" content="#f8f4ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#332923" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="/static/apple-pi-favicon.svg" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/svg+xml" href="/static/apple-pi-favicon-dark.svg" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono&display=swap">
 <link rel="stylesheet" href="/static/app.css?v={{ CSS_V }}">
 {% block head %}{% endblock %}
 </head>
-<body>
-<a class="skip" href="#main">Skip to the page</a>
-<header class="top">
-  <div class="in">
-    <a class="brand" href="/" aria-label="Orchard Sentinel, the orchard overview">
-      <svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true"><path d="M2 20 13 3l11 17z" fill="none" stroke="var(--leaf)" stroke-width="2.4" stroke-linejoin="round"/><path d="M8 20h10" stroke="var(--apple)" stroke-width="2.4" stroke-linecap="round"/></svg>
-      Orchard Sentinel
-    </a>
-    <nav aria-label="Main">
-      <a href="/" class="{{ 'on' if nav == 'overview' }}" {{ 'aria-current="page"' if nav == 'overview' }}>Orchard</a>
+<body class="ap">
+<a class="ap-skip" href="#main">Skip to the page</a>
+<div class="ap-shell">
+  <aside class="ap-side">
+    <a class="ap-brand" href="/" aria-label="Apple Pi, the orchard overview">{{ mark() }}<span>Apple Pi</span></a>
+    <nav class="ap-nav" aria-label="Main">
+      <span class="ap-label">Orchard</span>
+      <a href="/" {{ 'aria-current="page"' if nav == 'overview' }}>{{ icon('sprout') }}Orchard</a>
       {% if not public %}
-      <a href="/review" class="{{ 'on' if nav == 'review' }}" {{ 'aria-current="page"' if nav == 'review' }}>Review insects</a>
-      <a href="/manage" class="{{ 'on' if nav == 'manage' }}" {{ 'aria-current="page"' if nav == 'manage' }}>Set up traps</a>
+      <a href="/review" {{ 'aria-current="page"' if nav == 'review' }}>{{ icon('scan-search') }}Review{% if nav_pending %}<span class="count">{{ nav_pending }}</span>{% endif %}</a>
+      <span class="ap-label">Manage</span>
+      <a href="/manage" {{ 'aria-current="page"' if nav == 'manage' }}>{{ icon('settings-2') }}Set up traps</a>
       {% endif %}
     </nav>
-    <span class="ver">{{ 'View only' if public else 'v' ~ version }}</span>
-  </div>
-</header>
-<main id="main">
+    <div class="ap-side-foot"><p class="ap-caption">{{ 'View only' if public else 'Version ' ~ version }}</p></div>
+  </aside>
+  <main class="ap-main" id="main">
+    <div class="ap-page">
 {% block main %}{% endblock %}
-</main>
+    </div>
+  </main>
+</div>
 </body>
 </html>
