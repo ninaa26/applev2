@@ -18,7 +18,7 @@
 </header>
 <div class="ap-grid">
   <section class="span-8 ap-card ap-stack" aria-label="The photo">
-    {{ photo_viewer(cap, boxes, cc.species, cc.prev, before_boxes) }}
+    {{ photo_viewer(cap, boxes, cc.species, cc.prev, before_boxes, edit=can.act and not public and cap.status == 'processed' and cap.width, csrf=viewer.csrf or '') }}
   </section>
   <div class="span-4 ap-stack">
     <section class="ap-card ap-stack" style="gap:var(--space-4)" aria-labelledby="about">
@@ -29,6 +29,7 @@
         <dt>Count</dt><dd>{% if cap.status != 'processed' %}–{% else %}{{ cc.lure.n }} {{ SPECIES_LABELS[trap.lure]|lower }}{{ 's' if cc.lure.n != 1 }} on the liner{% if cc.lure.new %}, {{ cc.lure.new }} new{% endif %}{% for s in cc.species if s.label != trap.lure %}<br><span class="ap-caption">and {{ s.n }} {{ SPECIES_LABELS.get(s.label, s.label)|lower }}</span>{% endfor %}{% endif %}</dd>
         <dt>How full</dt><dd>{% if cap.status != 'processed' %}–{% else %}{{ cc.full.n }} thing{{ 's' if cc.full.n != 1 }} stuck on it, {{ '%.0f'|format(cc.full.share * 100) }}% of the {{ cc.full.limit }} a liner can be counted with{% endif %}</dd>
         <dt>Quality</dt><dd>{% set q = cc.quality %}{% if q[0] == 'ok' %}{{ q[1] }}{% else %}<span class="ap-badge {{ 'warn' if q[0] == 'warn' }}">{{ q[1] }}</span>{% endif %}</dd>
+        {% if fixes %}<dt>Corrected</dt><dd><ul class="ap-plain">{% for f in fixes|reverse %}{% if loop.index <= 6 %}<li>{{ CORRECTION_LABELS.get(f.action, f.action) }}, by {{ names.get(f.user_id, 'Apple Pi' if f.user_id is none else 'someone no longer here') }} <span class="ap-caption">{{ f.created_at|ago }}</span></li>{% endif %}{% endfor %}{% if fixes|length > 6 %}<li class="ap-caption">and {{ fixes|length - 6 }} more</li>{% endif %}</ul></dd>{% endif %}
         <dt>Since the last</dt><dd>{% if cc.since %}{{ cc.since }} since the last photo{% else %}The trap's first photo{% endif %}</dd>
       </dl>
     </section>

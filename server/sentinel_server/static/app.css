@@ -327,6 +327,26 @@ button.ap-btn{font-family:var(--font-sans);appearance:none}
 .ap-photo .bx text{fill:var(--box-before);stroke:#f8f4ee;paint-order:stroke;font-family:var(--font-sans);font-weight:600;stroke-linejoin:round}
 .ap-photo .bx.new text{fill:var(--box-new)}
 .ap-viewer.no-labels .bx text{display:none}
+/* Fixing boxes */
+.ap-viewer.editing .ap-viewer-photos svg{touch-action:none}
+.ap-viewer.editing .bx rect{pointer-events:all;cursor:move}
+.ap-viewer.editing .bx text{pointer-events:none}
+.ap-viewer.adding .ap-viewer-photos svg,.ap-viewer.adding .bx rect{cursor:crosshair}
+.ap-photo .bx.sel rect{stroke:#251c16;stroke-width:3;stroke-dasharray:none}
+.ap-photo .hd{fill:#f8f4ee;stroke:#251c16;stroke-width:1.5;vector-effect:non-scaling-stroke;cursor:nwse-resize;pointer-events:all}
+.ap-photo .hd[data-h="ne"],.ap-photo .hd[data-h="sw"]{cursor:nesw-resize}
+.ap-editbar{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4);border-radius:var(--radius-md);background:var(--ground)}
+.ap-editbar[hidden],.ap-viewer-tools [hidden]{display:none}
+.ap-editbar .ap-toolbar{gap:var(--space-2)}
+.ap-field.inline{flex-direction:row;align-items:center;gap:var(--space-2)}
+.ap-field.inline > span{font-size:13px;color:var(--muted)}
+.ap-field.inline select,.ap-field.inline input{min-height:32px;padding:4px 8px;font-size:14px}
+.ap-field.inline input[type=number]{width:4.5em}
+.ap-grow{flex:1}
+.ap-editbar .ap-status{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.ap-viewer.editing .ap-filter,.ap-viewer.editing [data-compare]{display:none}
+@media (hover:none){.ap-keys{display:none}}
+@media (max-width:640px){.ap-photo .hd{transform-box:fill-box;transform-origin:center;transform:scale(1.6)}}
 .ap-filter button{display:inline-flex;gap:6px;align-items:center;padding:4px 12px;border:1px solid var(--rule);border-radius:999px;background:transparent;font:400 13px/1.4 var(--font-sans);color:var(--ink);cursor:pointer}
 .ap-filter button b{color:var(--muted);font-weight:600}
 .ap-filter button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
@@ -533,6 +553,7 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-tlegend .k-band{background:var(--moss-soft)}
 .ap-numbers summary{cursor:pointer}
 @media (max-width:600px){.ap-viewer-photos.two{grid-template-columns:1fr}}
+.ap-plain{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 
 /* Fleet health (health.py, fleet.html): tiles that open the cameras they count, then every camera worst first. */
 .ap-fleettiles{display:grid;gap:var(--space-4);grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:var(--space-6)}
