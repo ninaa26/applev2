@@ -14,7 +14,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from . import phenology
-from .models import NOT_CATCHES, Capture, Card, Event, Track, Trap, WeatherDay, utcnow
+from .models import NOT_CATCHES, Capture, Card, Event, Farm, Track, Trap, WeatherDay, utcnow
 from .pipeline.track import AUTO_THRESHOLD
 from .settings import get_settings
 
@@ -32,18 +32,32 @@ HUB_KINDS = ("hub", "pi")  # what an ESP32 camera can send its photos through
 SEEN_EVERY = timedelta(minutes=5)  # how stale last_seen_at may get before a request writes it again
 
 
-def active_traps(db: Session) -> list[Trap]:
+# `farms` below: the farm ids whose traps to include (auth.Viewer.farms); None includes every trap.
+Farms = frozenset[int] | None
+
+
+def on_farms(q, farms: Farms, column=Trap.farm_id):
+    """Keep only the rows of these farms' traps."""
+    return q if farms is None else q.where(column.in_(farms))
+
+
+def all_traps(db: Session, farms: Farms = None) -> list[Trap]:
+    """Every trap and hub, taken out of the orchard ones last."""
+    return list(db.scalars(on_farms(select(Trap), farms).order_by(Trap.retired_at.is_not(None), Trap.id)))
+
+
+def active_traps(db: Session, farms: Farms = None) -> list[Trap]:
     """Everything in the orchard that has a key, hubs included."""
-    return list(db.scalars(select(Trap).where(Trap.retired_at.is_(None)).order_by(Trap.id)))
+    return list(db.scalars(on_farms(select(Trap).where(Trap.retired_at.is_(None)), farms).order_by(Trap.id)))
 
 
-def camera_traps(db: Session) -> list[Trap]:
+def camera_traps(db: Session, farms: Farms = None) -> list[Trap]:
     """Traps that take photos: the ones with counts, liners and a row on the overview."""
-    return [t for t in active_traps(db) if t.kind != "hub"]
+    return [t for t in active_traps(db, farms) if t.kind != "hub"]
 
 
-def hubs(db: Session) -> list[Trap]:
-    return [t for t in active_traps(db) if t.kind == "hub"]
+def hubs(db: Session, farms: Farms = None) -> list[Trap]:
+    return [t for t in active_traps(db, farms) if t.kind == "hub"]
 
 
 def note_seen(trap: Trap) -> None:
@@ -60,8 +74,10 @@ def next_trap_id(db: Session) -> str:
 
 
 def create_trap(db: Session, trap_id: str, name: str = "", block: str = "", lure: str = "CM",
-                kind: str = "pi", hub_id: str | None = None, lat: float | None = None, lon: float | None = None) -> str:
-    """Register a trap and return its API key (only its hash is stored, so this is the one chance to see it)."""
+                kind: str = "pi", hub_id: str | None = None, lat: float | None = None, lon: float | None = None,
+                farm_id: int | None = None) -> str:
+    """Register a trap on a farm and return its API key (only its hash is stored, so this is the one chance to
+    see it). An ESP32 camera goes on its hub's farm, which must be this one when one is given."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}", trap_id):
         raise ValueError("trap id: letters, digits, _ and - only (max 32)")
     if db.get(Trap, trap_id) is not None:
@@ -72,15 +88,24 @@ def create_trap(db: Session, trap_id: str, name: str = "", block: str = "", lure
         raise ValueError(f"unknown kind {kind!r}")
     if kind == "esp32":
         hub = db.get(Trap, hub_id or "")
-        if hub is None or hub.kind not in HUB_KINDS or hub.retired_at is not None:
+        if hub is None or hub.kind not in HUB_KINDS or hub.retired_at is not None \
+                or (farm_id is not None and hub.farm_id != farm_id):
             raise ValueError("an ESP32 camera needs a hub in the orchard: add the hub first")
+        farm_id = hub.farm_id
     key = new_api_key()
     db.add(Trap(id=trap_id, name=name, block=block, lure=lure, kind=kind,
-                hub_id=hub_id if kind == "esp32" else None, api_key_hash=hash_key(key), lat=lat, lon=lon))
+                hub_id=hub_id if kind == "esp32" else None, api_key_hash=hash_key(key), lat=lat, lon=lon,
+                farm_id=farm_id if farm_id is not None else _only_farm(db)))
     db.flush()  # the trap row before the event that points at it
     db.add(Event(trap_id=trap_id, kind="trap_added", payload={"note": f"{TRAP_KINDS[kind]}{f' via {hub_id}' if kind == 'esp32' else ''}"}))
     db.flush()
     return key
+
+
+def _only_farm(db: Session) -> int | None:
+    """A trap added with no farm given (the command line) goes on the farm if there is just one."""
+    ids = list(db.scalars(select(Farm.id).limit(2)))
+    return ids[0] if len(ids) == 1 else None
 
 
 def retire_trap(db: Session, trap: Trap) -> None:
@@ -121,8 +146,8 @@ def hub_nodes(db: Session, hub_id: str) -> dict[str, str]:
         Trap.hub_id == hub_id, Trap.kind == "esp32", Trap.retired_at.is_(None)))}
 
 
-def orchard_summary(db: Session, traps: list[Trap]) -> dict:
-    """Totals over every trap in the orchard, for the top of the overview."""
+def orchard_summary(db: Session, traps: list[Trap], farms: Farms = None) -> dict:
+    """Totals over the orchard's traps (these farms'), for the top of the overview."""
     week: Counter = Counter()
     for t in traps:
         week.update(week_counts(db, t.id))
@@ -140,7 +165,7 @@ def orchard_summary(db: Session, traps: list[Trap]) -> dict:
         "week": week, "daily": daily, "peak": max([sum(r["counts"].values()) for r in daily] + [1]),
         "reporting": sum(s in ("online", "error") for s in health), "n_traps": len(traps),
         "problems": sum(s in ("offline", "error") for s in health), "photos_24h": photos_24h,
-        "pending": len(pending_reviews(db)),
+        "pending": len(pending_reviews(db, farms=farms)),
     }
 
 
@@ -242,7 +267,7 @@ def week_counts(db: Session, trap_id: str) -> Counter:
 AUDIT_EVERY = 10  # one in this many automatic labels is also shown to a person
 
 
-def pending_reviews(db: Session, trap_id: str | None = None) -> list[Track]:
+def pending_reviews(db: Session, trap_id: str | None = None, farms: Farms = None) -> list[Track]:
     """Insects for a person to look at: everything the model wasn't sure of, plus a spot check of what it was
     sure of. Without the spot check a confident mistake is never seen, so it is never corrected, never becomes
     training data, and nobody knows how often the automatic count is wrong."""
@@ -253,6 +278,8 @@ def pending_reviews(db: Session, trap_id: str | None = None) -> list[Track]:
     )
     if trap_id:
         q = q.where(Card.trap_id == trap_id)
+    if farms is not None:
+        q = q.join(Trap, Card.trap_id == Trap.id).where(Trap.farm_id.in_(farms))
     return list(db.scalars(q.order_by(Track.first_seen_at)))
 
 

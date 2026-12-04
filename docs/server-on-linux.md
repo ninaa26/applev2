@@ -53,6 +53,11 @@ it; from then on every page asks for a login:
 .venv/bin/sentinel-server users
 ```
 
+Each person is on a farm, and only sees that farm's traps, photos and counts; someone on more than one
+picks the farm in the sidebar or on their Account page. The first farm made takes every trap already on
+the server and stays visible on the public Funnel address, as the dashboard was; a later farm is private.
+Traps added on the dashboard go on the farm being looked at (`add-trap --farm` from the command line).
+
 Roles: **owner** does everything, **scout** reviews insects, records liners and asks for photos, and
 **consultant** only looks. A forgotten password is reset with `sentinel-server set-password <email>`,
 which also logs that person out everywhere. Passwords are kept as Argon2id hashes, and 10 wrong ones in

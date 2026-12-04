@@ -22,6 +22,15 @@
       <dt>Account made</dt><dd>{{ user.created_at|local('%b %-d, %Y') }}</dd>
     </dl>
   </section>
+  {% if viewer.choices %}
+  <section class="span-6 ap-card ap-stack">
+    <h2 class="ap-subheading">Your farms</h2>
+    <p class="ap-caption">Pages show one farm at a time. You're looking at {{ viewer.farm or 'every farm' }}.</p>
+    <ul class="ap-list ap-farms">
+      {% for id, name in viewer.choices %}<li><p class="ap-body">{{ name }}</p>{% if id == viewer.farm_id %}<span class="ap-badge ok">Showing</span>{% else %}<form method="post" action="/farm">{{ csrf_field }}<input type="hidden" name="farm_id" value="{{ id if id is not none else '' }}"><input type="hidden" name="next" value="/account"><button class="ap-btn sm" type="submit">Show this farm</button></form>{% endif %}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   <section class="span-6 ap-card ap-stack">
     <h2 class="ap-subheading">Change your password</h2>
     <form class="ap-stack" method="post" action="/account/password">

@@ -64,6 +64,9 @@ class Trap(Base):
     # to install. Its hub offers the target at each contact until the camera reports running it.
     firmware_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     firmware_target: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # The farm it belongs to; only that farm's people see it. None only before the first farm was made
+    # (the first farm takes every trap that has none: auth.farm_for).
+    farm_id: Mapped[int | None] = mapped_column(ForeignKey("farms.id"), nullable=True, index=True)
     cards: Mapped[list[Card]] = relationship(back_populates="trap", order_by="Card.installed_at")
 
 
@@ -269,6 +272,9 @@ class LoginSession(Base):
     last_used_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     ip: Mapped[str] = mapped_column(String(64), default="")
     user_agent: Mapped[str] = mapped_column(String(200), default="")
+    # The farm this browser is looking at, for a person on more than one (None: their first; for an admin
+    # with none picked, every farm).
+    farm_id: Mapped[int | None] = mapped_column(ForeignKey("farms.id"), nullable=True)
     user: Mapped[User] = relationship()
 
 
@@ -277,6 +283,9 @@ class Farm(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Shown, view-only, to visitors from the internet (the Tailscale Funnel address). The first farm is,
+    # since the whole dashboard was before there were farms; any other only when its owner turns it on.
+    public: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
 class Membership(Base):

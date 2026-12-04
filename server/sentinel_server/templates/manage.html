@@ -140,12 +140,14 @@ server_url = "{{ server_url }}"</pre>
 
 <section class="ap-card ap-stack" id="firmware" style="gap:var(--space-4)">
   <div><h2 class="ap-subheading">Camera firmware</h2>
-  <p class="ap-caption">Update the ESP32 cameras without taking them down: each one gets the new firmware from its hub at its next check-in, and goes back to the old one by itself if the new one can't reach the hub. Build it with <code class="ap-code">device/esp32-node/release.sh</code>, upload the file here, then send it to one camera first.</p></div>
+  <p class="ap-caption">Update the ESP32 cameras without taking them down: each one gets the new firmware from its hub at its next check-in, and goes back to the old one by itself if the new one can't reach the hub. {% if can.fleet %}Build it with <code class="ap-code">device/esp32-node/release.sh</code>, upload the file here, then send it to one camera first.{% else %}New versions appear here once we release them; send one to a single camera first.{% endif %}</p></div>
+  {% if can.fleet %}
   <form class="ap-form" method="post" action="/manage/firmware" enctype="multipart/form-data">{{ csrf_field }}
     <label class="ap-field"><span>Firmware file</span><input type="file" name="file" accept=".bin" required></label>
     <label class="ap-field"><span>Note</span><input name="note" placeholder="What changed" maxlength="200"></label>
     <div class="end"><button class="ap-btn" type="submit">Upload</button></div>
   </form>
+  {% endif %}
   {% if firmware %}
   <form class="ap-form" method="post" action="/manage/firmware/target">{{ csrf_field }}
     <label class="ap-field"><span>Version</span>
