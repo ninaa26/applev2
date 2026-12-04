@@ -19,7 +19,8 @@
     </div>
     <p class="ap-caption">{% if it.trap %}{{ it.trap.name or it.trap.id }}, {% endif %}first seen {{ t.first_seen_at|local('%b %-d, %H:%M') }}, in {{ t.n_seen }} photo{{ 's' if t.n_seen != 1 }}{% if t.review_status == 'auto' %}. Spot check of a label the model was sure of.{% endif %}</p>
     {% if t.n_insects > 1 %}<div class="ap-callout warn ap-small">{{ icon('info') }}<p>Looks like {{ t.n_insects }} insects touching. Counted as {{ t.n_insects }}; change the number if that's wrong.</p></div>{% endif %}
-    <form method="post" action="/tracks/{{ t.id }}/review" class="ap-stack" style="gap:var(--space-3);margin-top:auto">
+    {% if can.act %}
+    <form method="post" action="/tracks/{{ t.id }}/review" class="ap-stack" style="gap:var(--space-3);margin-top:auto">{{ csrf_field }}
       <input type="hidden" name="next" value="/review">
       {% if t.n_insects > 1 %}<label class="ap-field"><span>How many insects?</span><input type="number" name="count" min="1" max="50" value="{{ t.n_insects }}"></label>{% endif %}
       <div class="ap-btns">
@@ -34,6 +35,7 @@
         </div>
       </details>
     </form>
+    {% endif %}
   </article></div>
   {% endfor %}
 </div>

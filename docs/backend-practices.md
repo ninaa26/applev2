@@ -121,6 +121,12 @@ against the repo (new section below). Round 15: all eight organization ideas don
    sends the password in every request.
    Since Nov 5 2026 the public Funnel address shows a view-only subset with no password and refuses
    everything else (`docs/server-on-linux.md`); the password still guards the tailnet address.
+   **Since Dec 4 2026: people have their own accounts** (`sentinel-server add-user`). Once one
+   exists, every page asks for a login: sessions kept in the database (only a hash of the cookie's
+   token), Argon2id passwords, 10 wrong passwords in 10 minutes lock that address and that account,
+   and a role per person (owner, scout, consultant) checked on every form. The shared password only
+   applies until the first account is made. HTTPS is still to do (stage 17 of `docs/website-plan.md`);
+   the cookie is marked Secure whenever the request came over HTTPS.
 9. **Ops basics.** Already done: `/healthz` with deploy rollback, `logging`, WAL mode and backups
    pushed off the SD card. JSON log output is the only thing left, and it's only worth adding if
    logs go to a collector.
@@ -159,6 +165,9 @@ against the repo (new section below). Round 15: all eight organization ideas don
     `Referer`) isn't the server's own address. While there, add security headers:
     `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` or CSP `frame-ancestors 'none'`,
     and HSTS once HTTPS is on.
+    Done: the `Origin` check and headers came first; since Dec 4 2026 every form from a logged-in
+    browser also carries its session's secret, checked before the route runs, and the login cookie is
+    `SameSite=Lax` and `HttpOnly`. HSTS waits for HTTPS.
 
 17. **Repo housekeeping (Settings → General).** Add topics (for example `raspberry-pi`, `esp32`,
     `fastapi`, `computer-vision`, `integrated-pest-management`) so the project can be found, which

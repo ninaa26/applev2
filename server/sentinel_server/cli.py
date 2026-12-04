@@ -15,12 +15,19 @@
     sentinel-server detect photo.jpg --out overlays/   # try the detector on photos, draw what it found
     sentinel-server set-mask T1 --none     # lure not in view: don't ignore any area
     sentinel-server set-scale T2 10.3      # the camera's measured px/mm: photos far from it are left out
+    sentinel-server add-user nina@example.com --name Nina --role owner --farm "Cornell orchards"
+    sentinel-server set-password nina@example.com   # asks for the new one; logs out every browser
+    sentinel-server users                  # who has an account, and their role on which farm
+
+Once anyone has an account, every dashboard page asks for a login (and the shared
+SENTINEL_DASHBOARD_PASSWORD stops being used).
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import getpass
 import logging
 import sys
 from datetime import date
@@ -28,8 +35,9 @@ from pathlib import Path
 
 from sqlalchemy import select
 
+from . import auth
 from .db import init_db, session_scope
-from .models import Trap, WeatherDay
+from .models import ROLES, Membership, Trap, User, WeatherDay
 from .services import TRAP_KINDS, create_trap, hash_key, new_api_key, set_kind
 from .settings import get_settings
 
@@ -285,6 +293,59 @@ def cmd_evaluate(args) -> int:
     return 0
 
 
+def _ask_password(args) -> str:
+    """From stdin when it isn't a terminal (scripts), else asked twice without showing it."""
+    if args.password_stdin or not sys.stdin.isatty():
+        return sys.stdin.readline().rstrip("\n")
+    first = getpass.getpass("Password: ")
+    if getpass.getpass("Same again: ") != first:
+        raise ValueError("The two passwords aren't the same.")
+    return first
+
+
+def cmd_add_user(args) -> int:
+    init_db()
+    try:
+        password = _ask_password(args)
+        with session_scope() as db:
+            user = auth.add_user(db, args.email, password, args.name, None if args.no_farm else args.role,
+                                 args.farm, is_admin=args.admin)
+            where = db.scalar(select(Membership).where(Membership.user_id == user.id))
+            print(f"Added {user.email}" + (f" as {where.role} on {where.farm.name}" if where else "")
+                  + (" (admin)" if user.is_admin else "") + ".")
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_set_password(args) -> int:
+    init_db()
+    try:
+        password = _ask_password(args)
+        with session_scope() as db:
+            auth.set_password(db, args.email, password)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 1
+    print(f"New password set for {auth.normal_email(args.email)}; it is logged out everywhere.")
+    return 0
+
+
+def cmd_users(args) -> int:
+    init_db()
+    with session_scope() as db:
+        users = list(db.scalars(select(User).order_by(User.email)))
+        if not users:
+            print("No accounts yet: the dashboard is open (or behind SENTINEL_DASHBOARD_PASSWORD).")
+        for u in users:
+            roles = ", ".join(f"{m.role} on {m.farm.name}" for m in
+                              db.scalars(select(Membership).where(Membership.user_id == u.id))) or "no farm"
+            flags = (" admin" if u.is_admin else "") + (" turned off" if u.disabled_at else "")
+            print(f"{u.email:32} {u.name:20} {roles}{flags}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="sentinel-server", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -372,6 +433,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--iomin", type=float, default=0.5, help="detection match threshold (default 0.5)")
     p.add_argument("--biofix-days", type=int, default=1, help="biofix passes if within this many days (default 1)")
     p.set_defaults(fn=cmd_evaluate)
+
+    p = sub.add_parser("add-user", help="give a person an account (asks for their password)")
+    p.add_argument("email")
+    p.add_argument("--name", default="")
+    p.add_argument("--role", choices=list(ROLES), default="owner", help="; ".join(f"{r}: {d}" for r, d in ROLES.items()))
+    p.add_argument("--farm", default="", help="the farm's name (made if new; may be left out while there is one farm)")
+    p.add_argument("--admin", action="store_true", help="may do everything on every farm (us)")
+    p.add_argument("--no-farm", action="store_true", help="on no farm (an admin)")
+    p.add_argument("--password-stdin", action="store_true", help="read the password from the first line of stdin")
+    p.set_defaults(fn=cmd_add_user)
+
+    p = sub.add_parser("set-password", help="set a person's password (logs them out everywhere)")
+    p.add_argument("email")
+    p.add_argument("--password-stdin", action="store_true", help="read the password from the first line of stdin")
+    p.set_defaults(fn=cmd_set_password)
+
+    sub.add_parser("users", help="list accounts and their roles").set_defaults(fn=cmd_users)
 
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")

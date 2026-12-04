@@ -59,7 +59,7 @@ server_url = "{{ server_url }}"</pre>
   <div><h2 class="ap-subheading">New cameras waiting</h2>
   <p class="ap-caption">These cameras were switched on near a hub and are asking to be added. Match the code with the sticker on the camera.</p></div>
   {% for w in waiting %}
-  <form class="ap-form" method="post" action="/manage/waiting/{{ w.code }}">
+  <form class="ap-form" method="post" action="/manage/waiting/{{ w.code }}">{{ csrf_field }}
     <div class="wide"><span class="ap-code">{{ w.code }}</span> <span class="ap-caption">near hub {{ w.hub_id }}{% if w.rssi is not none %}, signal {{ w.rssi }} dBm{% endif %}, first seen {{ w.first_seen_at|ago }}</span></div>
     <label class="ap-field"><span>Trap id</span><input name="trap_id" value="{{ suggest_id }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" maxlength="32"></label>
     <label class="ap-field"><span>Name</span><input name="name" placeholder="Row 4, east end" maxlength="120"></label>
@@ -75,7 +75,7 @@ server_url = "{{ server_url }}"</pre>
 <div class="ap-grid">
   <section class="span-8 ap-card ap-stack" style="gap:var(--space-4)">
     <h2 class="ap-subheading">Add a hub or camera</h2>
-    <form class="ap-form" method="post" action="/manage/traps">
+    <form class="ap-form" method="post" action="/manage/traps">{{ csrf_field }}
       <label class="ap-field"><span>What it is</span>
         <select name="kind" id="kind">
           <option value="esp32" {{ 'selected' if hubs }}>ESP32 camera (through a hub)</option>
@@ -124,10 +124,10 @@ server_url = "{{ server_url }}"</pre>
       <td data-label="Added" class="ap-muted" style="white-space:nowrap">{{ t.created_at|local('%b %d, %Y') }}</td>
       <td class="wide acts">
         {% if t.retired_at %}
-        <form method="post" action="/manage/traps/{{ t.id }}/restore"><button type="submit" class="ap-btn sm">Put back</button></form>
+        <form method="post" action="/manage/traps/{{ t.id }}/restore">{{ csrf_field }}<button type="submit" class="ap-btn sm">Put back</button></form>
         {% else %}
-        <form method="post" action="/manage/traps/{{ t.id }}/new-key" onsubmit="return confirm('Give {{ t.id }} a new key? The old one stops working until the device has the new one.')"><button type="submit" class="ap-btn sm">New key</button></form>
-        <form method="post" action="/manage/traps/{{ t.id }}/remove" onsubmit="return confirm('Remove {{ t.id }} from the orchard? Its photos and counts are kept; it can be put back later.')"><button type="submit" class="ap-btn sm danger">Remove</button></form>
+        <form method="post" action="/manage/traps/{{ t.id }}/new-key" onsubmit="return confirm('Give {{ t.id }} a new key? The old one stops working until the device has the new one.')">{{ csrf_field }}<button type="submit" class="ap-btn sm">New key</button></form>
+        <form method="post" action="/manage/traps/{{ t.id }}/remove" onsubmit="return confirm('Remove {{ t.id }} from the orchard? Its photos and counts are kept; it can be put back later.')">{{ csrf_field }}<button type="submit" class="ap-btn sm danger">Remove</button></form>
         {% endif %}
       </td>
     </tr>
@@ -141,13 +141,13 @@ server_url = "{{ server_url }}"</pre>
 <section class="ap-card ap-stack" id="firmware" style="gap:var(--space-4)">
   <div><h2 class="ap-subheading">Camera firmware</h2>
   <p class="ap-caption">Update the ESP32 cameras without taking them down: each one gets the new firmware from its hub at its next check-in, and goes back to the old one by itself if the new one can't reach the hub. Build it with <code class="ap-code">device/esp32-node/release.sh</code>, upload the file here, then send it to one camera first.</p></div>
-  <form class="ap-form" method="post" action="/manage/firmware" enctype="multipart/form-data">
+  <form class="ap-form" method="post" action="/manage/firmware" enctype="multipart/form-data">{{ csrf_field }}
     <label class="ap-field"><span>Firmware file</span><input type="file" name="file" accept=".bin" required></label>
     <label class="ap-field"><span>Note</span><input name="note" placeholder="What changed" maxlength="200"></label>
     <div class="end"><button class="ap-btn" type="submit">Upload</button></div>
   </form>
   {% if firmware %}
-  <form class="ap-form" method="post" action="/manage/firmware/target">
+  <form class="ap-form" method="post" action="/manage/firmware/target">{{ csrf_field }}
     <label class="ap-field"><span>Version</span>
       <select name="version">{% for f in firmware %}<option value="{{ f.version }}">{{ f.version }}{% if f.note %}: {{ f.note }}{% endif %}</option>{% endfor %}</select></label>
     <label class="ap-field"><span>Send to</span>
@@ -155,7 +155,7 @@ server_url = "{{ server_url }}"</pre>
     <div class="end"><button class="ap-btn primary" type="submit">Send update</button></div>
   </form>
   {% if esp32s|selectattr('firmware_target')|list %}
-  <form method="post" action="/manage/firmware/target"><input type="hidden" name="version" value=""><input type="hidden" name="trap_id" value="all"><button type="submit" class="ap-btn sm">Stop sending updates</button></form>
+  <form method="post" action="/manage/firmware/target">{{ csrf_field }}<input type="hidden" name="version" value=""><input type="hidden" name="trap_id" value="all"><button type="submit" class="ap-btn sm">Stop sending updates</button></form>
   {% endif %}
   {% else %}<p class="ap-body ap-muted">No firmware uploaded yet.</p>{% endif %}
 </section>

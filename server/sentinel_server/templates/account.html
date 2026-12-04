@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% set nav = 'account' %}
+{% block title %}Your account · Apple Pi{% endblock %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <h1 class="ap-title">{{ user.name or user.email }}</h1>
+    <p class="ap-lead">{{ viewer.role|capitalize }}{% if viewer.farm %} on {{ viewer.farm }}{% endif %}. {{ ROLES[viewer.role] if viewer.role in ROLES else 'Can do everything, on every farm.' }}</p>
+  </div>
+  <div class="ap-actions">
+    <form method="post" action="/logout">{{ csrf_field }}<button class="ap-btn" type="submit">{{ icon('log-out') }}Log out</button></form>
+  </div>
+</header>
+{% if done %}<div class="ap-callout ok" role="status">{{ icon('check') }}<p>{{ done }}</p></div>{% endif %}
+{% if error %}<div class="ap-callout crit" role="alert">{{ icon('info') }}<p>{{ error }}</p></div>{% endif %}
+<div class="ap-grid">
+  <section class="span-6 ap-card ap-stack">
+    <h2 class="ap-subheading">You</h2>
+    <dl class="ap-kv">
+      <dt>Email</dt><dd>{{ user.email }}</dd>
+      <dt>Last logged in</dt><dd>{{ user.last_login_at|local('%b %-d at %-I:%M %p') }}</dd>
+      <dt>Account made</dt><dd>{{ user.created_at|local('%b %-d, %Y') }}</dd>
+    </dl>
+  </section>
+  <section class="span-6 ap-card ap-stack">
+    <h2 class="ap-subheading">Change your password</h2>
+    <form class="ap-stack" method="post" action="/account/password">
+      {{ csrf_field }}
+      <input type="text" name="username" value="{{ user.email }}" autocomplete="username" hidden>
+      <label class="ap-field"><span>Password now</span><input type="password" name="current" autocomplete="current-password" required maxlength="200"></label>
+      <label class="ap-field"><span>New password</span><input type="password" name="new" autocomplete="new-password" required minlength="{{ min_password }}" maxlength="200"><small>At least {{ min_password }} characters. A few words in a row is easy to remember and hard to guess.</small></label>
+      <div><button class="ap-btn primary" type="submit">Change password</button></div>
+    </form>
+    <p class="ap-caption">Changing it logs you out on every other phone and computer.</p>
+  </section>
+</div>
+{% endblock %}

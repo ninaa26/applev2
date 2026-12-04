@@ -14,11 +14,11 @@
   </div>
 </header>
 
-{% if trap.retired_at %}<div class="ap-callout warn">{{ icon('info') }}<p>Taken out of the orchard {{ trap.retired_at|local('%b %-d, %Y') }}.{% if not public %} <a href="/manage">Set up traps</a> to put it back.{% endif %}</p></div>{% endif %}
+{% if trap.retired_at %}<div class="ap-callout warn">{{ icon('info') }}<p>Taken out of the orchard {{ trap.retired_at|local('%b %-d, %Y') }}.{% if can.manage %} <a href="/manage">Set up traps</a> to put it back.{% endif %}</p></div>{% endif %}
 
 <div class="ap-grid">
   <section class="span-8 ap-section">
-    <div class="ap-section-head"><h2 class="ap-heading">Its cameras</h2>{% if not public %}<a class="ap-ui" href="/manage">Add a camera</a>{% endif %}</div>
+    <div class="ap-section-head"><h2 class="ap-heading">Its cameras</h2>{% if can.manage %}<a class="ap-ui" href="/manage">Add a camera</a>{% endif %}</div>
     {% if cameras %}
     <div class="ap-card flush ap-tablewrap"><table class="ap-table"><tbody>
     {% for c in cameras %}
@@ -28,20 +28,20 @@
     </tr>
     {% endfor %}
     </tbody></table></div>
-    {% else %}<div class="ap-card ap-empty"><h3 class="ap-subheading">No cameras use this hub yet</h3>{% if not public %}<a class="ap-btn" href="/manage">Add one</a>{% endif %}</div>{% endif %}
+    {% else %}<div class="ap-card ap-empty"><h3 class="ap-subheading">No cameras use this hub yet</h3>{% if can.manage %}<a class="ap-btn" href="/manage">Add one</a>{% endif %}</div>{% endif %}
   </section>
 
-  {% if not public %}
+  {% if can.manage %}
   <section class="span-4 ap-card ap-stack" id="location" style="gap:var(--space-3)">
     <h2 class="ap-subheading">Location</h2>
     {% if trap.lat is not none %}<p class="ap-body">{{ '%.4f, %.4f'|format(trap.lat, trap.lon) }}</p><p class="ap-caption">Its cameras' photos get the temperature and humidity from the nearest National Weather Service station, since the ESP32s have no sensor.</p>
     {% else %}<p class="ap-body ap-muted">Not set.</p><p class="ap-caption">Set it and its cameras' photos get the temperature and humidity from the nearest National Weather Service station (US only), since the ESP32s have no sensor.</p>{% endif %}
-    <form class="ap-form" method="post" action="/traps/{{ trap.id }}/location">
+    <form class="ap-form" method="post" action="/traps/{{ trap.id }}/location">{{ csrf_field }}
       {{ location_fields(trap.lat, trap.lon) }}
       <div class="wide"><button class="ap-btn primary" type="submit">Save location</button></div>
     </form>
   </section>
   {% endif %}
 </div>
-{% if not public %}{{ location_script() }}{% endif %}
+{% if can.manage %}{{ location_script() }}{% endif %}
 {% endblock %}

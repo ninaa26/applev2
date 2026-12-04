@@ -35,7 +35,6 @@ The classifier's head is not in git: copy it from the machine that trained it, f
 ```
 SENTINEL_CLASSIFIER=bioclip-v1
 SENTINEL_CLASSIFIER_HEAD=../ml/models/classifier/bioclip_head/current/head.npz
-SENTINEL_DASHBOARD_PASSWORD=<something>
 ```
 
 Then create the database and the hub:
@@ -44,6 +43,20 @@ Then create the database and the hub:
 .venv/bin/sentinel-server init
 .venv/bin/sentinel-server add-trap T1 --kind hub --name "Fieldhouse hub"     # prints the hub's key
 ```
+
+Give each person an account. Until the first one exists the dashboard is open to anyone who can reach
+it; from then on every page asks for a login:
+
+```bash
+.venv/bin/sentinel-server add-user nina@example.com --name Nina --role owner --farm "Cornell orchards"
+.venv/bin/sentinel-server add-user advisor@example.com --name Sam --role consultant   # sees, can't change
+.venv/bin/sentinel-server users
+```
+
+Roles: **owner** does everything, **scout** reviews insects, records liners and asks for photos, and
+**consultant** only looks. A forgotten password is reset with `sentinel-server set-password <email>`,
+which also logs that person out everywhere. Passwords are kept as Argon2id hashes, and 10 wrong ones in
+10 minutes lock that address and that account for a while.
 
 The ESP32 cameras are added on the dashboard (**Set up traps**). A database from before hubs had their
 own kind has the hub as a Pi camera trap: `sentinel-server set-kind T1 hub` turns it into a hub, which

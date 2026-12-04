@@ -250,6 +250,12 @@
 .ap-squiggle{display:block;width:72px;height:12px}
 .ap-squiggle path{fill:none;stroke:var(--lime);stroke-width:2;stroke-linecap:round}
 
+/* ---------- Log in (a page with no sidebar) ---------- */
+.ap-bare{min-height:100vh;display:grid;place-items:center;padding:var(--space-6) var(--space-4)}
+.ap-login{width:100%;max-width:400px;gap:var(--space-5)}
+.ap-login > .ap-brand{align-self:center}
+.ap-login .ap-card{gap:var(--space-4)}
+
 /* ---------- Responsive ---------- */
 @media (max-width:1100px){.span-3{grid-column:span 6}.span-4,.span-5,.span-7,.span-8{grid-column:1/-1}}
 @media (max-width:800px){
