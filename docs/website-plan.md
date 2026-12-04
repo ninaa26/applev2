@@ -95,7 +95,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 |---|---|---|---|
 | 1 | Shell and every existing page on the design system | Apple Pi design system | done |
 | 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | done |
-| 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | blocks and lures done; liners next |
+| 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | blocks, lures, liners and notes done; the rest next |
 | 4 | Weekly catch history, tiles and export | Cornell network tables, Trapview, iSCOUT | |
 | 5 | Timing chart with thresholds | Semios, NEWA, CCE | |
 | 6 | Timing rules matched to NEWA | Cornell IPM, NEWA | needs the other person's look |
@@ -205,7 +205,13 @@ In pull requests:
    the Orchard and trap pages, an overdue lure in "Needs a look", the count of overdue / due / fine /
    not entered, and one new lure for every trap of a pest in a block. Still to do: the reminder to put
    in a new lure between generations (with the timing stages).
-3. **Liners and trap notes**: fullness, the full-liner to-do, the event list with an Add button.
+3. **Liners and trap notes** (done): how full the liner is from its newest photo (things stuck on it
+   against the 60 the photo worker already flags, and the share of the photo they cover), a full liner
+   in "Needs a look", and an "On this trap" list with an Add button for a note, spray or fix, which can
+   go on several traps at once (every trap in the block in one click). Notes never show on the public
+   address. Still to do: the nudge to change liners weekly at peak flight and after petal fall (with the
+   timing stages), and turning the share covered into the glue's real limit once we have liners to
+   measure it on.
 4. **The rest**: when to hang traps, swapping a camera, favourites, the pre-season list.
 
 ### 4. Weekly catch history, tiles and export

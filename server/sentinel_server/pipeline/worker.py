@@ -282,7 +282,7 @@ def _keep_liner_if_unchanged(db: Session, cap: Capture, boxes: list[trk.Rect]) -
                                          "(battery swap or accidental button press?)")
 
 
-CARD_FULL_DETECTIONS = 60  # beyond this, accuracy drops and the liner should be swapped
+CARD_FULL_DETECTIONS = services.CARD_FULL_DETECTIONS
 
 
 def _event_once(db: Session, cap: Capture, kind: str, payload: dict) -> None:
