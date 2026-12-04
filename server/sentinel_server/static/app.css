@@ -485,3 +485,18 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-pestbar .bar i{display:block}
 .ap-pestbar .bar .ok{background:var(--ok)}.ap-pestbar .bar .watch{background:var(--rose)}.ap-pestbar .bar .act{background:var(--red)}.ap-pestbar .bar .silent{background:var(--border)}
 .ap-thform{display:grid;gap:var(--space-3);grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}
+
+/* Timing chart (chart.py, _chart.html): a narrow drawing for phones and a wide one, never both. */
+.ap-tfig{margin:0}
+.ap-tchart{display:block;height:auto;overflow:visible}
+.ap-tchart.narrow{display:none}
+@media (max-width:600px){.ap-tchart.narrow{display:block}.ap-tchart.wide{display:none}}
+.ap-tfig.hide-bars .s-bars,.ap-tfig.hide-dd .s-dd,.ap-tfig.hide-thresholds .s-thresholds,.ap-tfig.hide-events .s-events,.ap-tfig.hide-bands .s-bands{display:none}
+.ap-tlegend{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.ap-tlegend button{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--rule);border-radius:var(--radius-full);background:none;color:var(--ink);font:500 12.5px/1.3 var(--font-sans);cursor:pointer}
+.ap-tlegend button[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.ap-tlegend i{display:inline-block;width:14px;height:10px}
+.ap-tlegend .k-bar{background:var(--ink);opacity:.8}.ap-tlegend .k-dd{height:3px;background:var(--moss)}
+.ap-tlegend .k-th{height:0;border-top:2px dashed var(--red)}.ap-tlegend .k-ev{width:0;height:12px;border-left:1px dashed var(--muted)}
+.ap-tlegend .k-band{background:var(--moss-soft)}
+.ap-numbers summary{cursor:pointer}

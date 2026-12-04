@@ -6,7 +6,7 @@
   <div>
     <a class="ap-back" href="/traps/{{ trap.id }}">{{ trap.name or trap.id }}</a>
     <h1 class="ap-title">All photos</h1>
-    <p class="ap-lead">{{ total }} photo{{ 's' if total != 1 }}, newest first.</p>
+    <p class="ap-lead">{{ total }} photo{{ 's' if total != 1 }}{% if days %} from {{ days[0].strftime('%b %-d') }}{% if days[1] != days[0] %} to {{ days[1].strftime('%b %-d') }}{% endif %}{% endif %}, newest first.{% if days %} <a href="/traps/{{ trap.id }}/photos">All photos</a>{% endif %}</p>
   </div>
 </header>
 {% if caps %}
@@ -18,9 +18,9 @@
 </div>
 {% if pages > 1 %}
 <nav class="ap-pager" aria-label="Pages">
-  {% if page > 1 %}<a class="ap-btn sm" href="?page={{ page - 1 }}">Newer</a>{% endif %}
+  {% if page > 1 %}<a class="ap-btn sm" href="?page={{ page - 1 }}{% if days %}&from={{ days[0].isoformat() }}&to={{ days[1].isoformat() }}{% endif %}">Newer</a>{% endif %}
   <span>page {{ page }} of {{ pages }}</span>
-  {% if page < pages %}<a class="ap-btn sm" href="?page={{ page + 1 }}">Older</a>{% endif %}
+  {% if page < pages %}<a class="ap-btn sm" href="?page={{ page + 1 }}{% if days %}&from={{ days[0].isoformat() }}&to={{ days[1].isoformat() }}{% endif %}">Older</a>{% endif %}
 </nav>
 {% endif %}
 {% else %}

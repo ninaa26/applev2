@@ -18,7 +18,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
-from fastapi import Cookie, Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import Cookie, Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import __version__, auth, catches, exports, fleet, mail, services, thresholds, weather
+from . import __version__, auth, catches, chart, exports, fleet, mail, services, thresholds, weather
 from .db import get_session, init_db, session_scope
 from .models import (
     ACTOR,
@@ -1145,8 +1145,38 @@ def create_app(start_worker: bool = False) -> FastAPI:
             return thresholds_page(request, db, error=f"{block.name}: {msg}")
         return RedirectResponse(f"/thresholds#block-{block_id}", status_code=303)
 
+    def timing_chart(db: Session, trap: Trap, period: str, mode: str, start: str, end: str) -> dict:
+        """The trap page's timing chart and its controls, from the query string."""
+        today = services.local_date(utcnow())
+        period = period if period in chart.PERIODS else "30"
+        try:
+            chosen = (date.fromisoformat(start), date.fromisoformat(end)) if start and end else (None, None)
+        except ValueError:
+            chosen = (None, None)
+        a, b = chart.period_dates(period, today, *chosen)
+        if period == "season" and not chosen[0]:  # start at the trap's first photo of the season, not Jan 1
+            seen = catches.watched_days(db, trap.id, a, b)
+            a = min(seen) if seen else a
+        c = chart.build(db, trap, a, b, mode)
+        return {"tc": c, "tc_narrow": chart.geometry(c, 360), "tc_wide": chart.geometry(c, 860),
+                "tc_period": "dates" if chosen[0] else period, "tc_periods": chart.PERIODS, "tc_modes": chart.MODES}
+
+    @app.get("/traps/{trap_id}/chart.svg")
+    def trap_chart_svg(trap_id: str, request: Request, period: str = "30", mode: str = "daily", start: str = "",
+                       end: str = "", db: Session = Depends(get_session)):
+        """The timing chart as a picture to download."""
+        trap = own_trap(db, request, trap_id)
+        if trap.kind == "hub":
+            raise HTTPException(404, "A hub has no catches.")
+        tc = timing_chart(db, trap, period, mode, start, end)
+        svg = templates.get_template("_chart.html").module.timing_svg(tc["tc"], tc["tc_wide"], trap_id, standalone=True)  # type: ignore[attr-defined]
+        name = f"apple-pi-{trap_id}-{tc['tc'].start.isoformat()}-to-{tc['tc'].end.isoformat()}.svg"
+        return Response('<?xml version="1.0" encoding="UTF-8"?>\n' + str(svg), media_type="image/svg+xml",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
     @app.get("/traps/{trap_id}", response_class=HTMLResponse)
-    def trap_page(trap_id: str, request: Request, db: Session = Depends(get_session)):
+    def trap_page(trap_id: str, request: Request, period: str = "30", mode: str = "daily", start: str = "",
+                  end: str = "", db: Session = Depends(get_session)):
         trap = own_trap(db, request, trap_id)
         if trap.kind == "hub":  # no photos or liner: its status and its cameras
             cameras = [{"trap": t, "health": services.trap_health(db, t)}
@@ -1175,7 +1205,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "fullness": services.liner_fullness(db, services.open_card(db, trap_id)), "now": utcnow(),
             "starred": trap_id in services.starred(db, v.user_id),
             "counts": catches.trap_counts(db, trap), "windows": catches.WINDOWS,
-            **threshold_card(db, trap),
+            **threshold_card(db, trap), **timing_chart(db, trap, period, mode, start, end),
             "on_liner": catches.liner_catch(db, trap, card.id if (card := services.open_card(db, trap_id)) else None),
             "events": events, "names": {} if v.public else who_names(db, events), "note_kinds": services.NOTE_KINDS,
             "farm_traps": [t for t in services.camera_traps(db, frozenset({trap.farm_id}) if trap.farm_id else None)
@@ -1183,16 +1213,31 @@ def create_app(start_worker: bool = False) -> FastAPI:
         })
 
     @app.get("/traps/{trap_id}/photos", response_class=HTMLResponse)
-    def trap_photos(trap_id: str, request: Request, page: int = 1, db: Session = Depends(get_session)):
+    def trap_photos(trap_id: str, request: Request, page: int = 1, db: Session = Depends(get_session),
+                    from_: str = Query(default="", alias="from"), to: str = ""):
+        """Every photo from the trap, newest first; `from` and `to` (local days) narrow it, as a chart bar does."""
         trap = own_trap(db, request, trap_id)
         per_page = 48
-        total = db.scalar(select(func.count(Capture.id)).where(Capture.trap_id == trap_id))
-        pages = max(1, -(-(total or 0) // per_page))  # count() always returns a number
+        where = [Capture.trap_id == trap_id]
+        try:
+            days = (date.fromisoformat(from_), date.fromisoformat(to or from_)) if from_ else None
+        except ValueError:
+            days = None
+        if days:  # a little wider in UTC, then exact on the local day
+            where += [Capture.captured_at >= datetime.combine(days[0] - timedelta(days=1), datetime.min.time()),
+                      Capture.captured_at < datetime.combine(days[1] + timedelta(days=2), datetime.min.time())]
+        q = select(Capture).where(*where).order_by(Capture.captured_at.desc())
+        if days:
+            every = [c for c in db.scalars(q) if days[0] <= services.local_date(c.captured_at) <= days[1]]
+            total = len(every)
+        else:
+            total = db.scalar(select(func.count(Capture.id)).where(*where)) or 0
+        pages = max(1, -(-total // per_page))
         page = min(max(1, page), pages)
-        caps = list(db.scalars(select(Capture).where(Capture.trap_id == trap_id).order_by(Capture.captured_at.desc())
-                               .offset((page - 1) * per_page).limit(per_page)))
+        caps = every[(page - 1) * per_page:page * per_page] if days else \
+            list(db.scalars(q.offset((page - 1) * per_page).limit(per_page)))
         return templates.TemplateResponse(request, "photos.html", {
-            "trap": trap, "caps": caps, "page": page, "pages": pages, "total": total,
+            "trap": trap, "caps": caps, "page": page, "pages": pages, "total": total, "days": days,
         })
 
     def manage_page(request: Request, db: Session, new_key: dict | None = None, error: str | None = None,

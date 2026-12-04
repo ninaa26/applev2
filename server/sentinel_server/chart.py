@@ -1,0 +1,302 @@
+"""A trap's timing chart: catches as bars, degree days since biofix as a line on a second axis (dotted past
+today, projected at this week's rate), markers for first capture, biofix, new liners, lures and sprays,
+shaded Modified PETE spray windows, and the threshold lines.
+
+The data (`build`) is kept apart from the drawing (`geometry`), and the page also lists every number as text
+under the chart, so nothing on it can only be read off a picture. The drawing is made twice, for a narrow
+and a wide screen, so the labels stay readable on a phone instead of shrinking with the whole picture.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import catches, phenology, thresholds
+from .models import Card, Event, Lure, Trap
+from .services import counted_tracks, local_date, phenology_status, utcnow, weather_days
+
+PERIODS = {"7": "7 days", "30": "30 days", "season": "Season"}
+MODES = {"daily": "Per day", "total": "Running total", "avg": "7-day average"}
+PROJECT_DAYS = 7  # how far past today the degree-day line is projected
+
+
+@dataclass
+class Bar:
+    start: date
+    end: date
+    n: float | None  # None: no usable photo in it
+    sure: int = 0
+    unsure: int = 0  # still the model's unsure guess, waiting for a person
+    today: bool = False  # the day (or week) isn't over
+    level: str = ""  # threshold level, weekly bars only
+
+    @property
+    def label(self) -> str:
+        if self.start == self.end:
+            return self.start.strftime("%b %-d")
+        return f"{self.start.strftime('%b %-d')} to {self.end.strftime('%b %-d')}"
+
+
+@dataclass
+class Marker:
+    on: date
+    kind: str  # first, biofix, liner, lure, spray
+    text: str
+
+
+@dataclass
+class Chart:
+    trap: Trap
+    start: date
+    end: date  # the last day with data (today at most)
+    unit: str  # day or week
+    mode: str
+    bars: list[Bar]
+    dd: dict[date, float] = field(default_factory=dict)  # cumulative DD since biofix, measured days
+    dd_projected: dict[date, float] = field(default_factory=dict)
+    markers: list[Marker] = field(default_factory=list)
+    bands: list[tuple[date, date, str]] = field(default_factory=list)
+    lines: list[tuple[float, str]] = field(default_factory=list)  # (moths, watch|act)
+    biofix: date | None = None
+    model: phenology.PestModel | None = None
+    rate: float | None = None  # DD a day this week, used for the projection
+
+    @property
+    def last_day(self) -> date:
+        return max([self.end, *self.dd_projected]) if self.dd_projected else self.end
+
+    @property
+    def watched(self) -> list[Bar]:
+        return [b for b in self.bars if b.n is not None]
+
+    @property
+    def stats(self) -> dict:
+        new = sum(b.sure + b.unsure for b in self.bars)
+        vals: list[float] = [b.n for b in self.watched if not b.today and b.n is not None] or \
+            [b.n for b in self.watched if b.n is not None]
+        return {"new": new, "least": min(vals) if vals else None, "most": max(vals) if vals else None,
+                "average": round(sum(vals) / len(vals), 1) if vals else None,
+                "unsure": sum(b.unsure for b in self.bars), "missing": sum(b.n is None for b in self.bars)}
+
+
+def period_dates(period: str, today: date, start: date | None = None, end: date | None = None) -> tuple[date, date]:
+    if start and end:
+        start, end = min(start, end), min(max(start, end), today)
+        return start, end
+    if period == "season":
+        return date(today.year, 1, 1), today
+    return today - timedelta(days=(7 if period == "7" else 30) - 1), today
+
+
+def build(db: Session, trap: Trap, start: date, end: date, mode: str = "daily") -> Chart:
+    today = local_date(utcnow())
+    mode = mode if mode in MODES else "daily"
+    unit = "week" if (end - start).days > 62 else "day"
+    if unit == "week":
+        mode = "daily" if mode == "avg" else mode
+    seen = catches.watched_days(db, trap.id, start - timedelta(days=6), end)
+    sure: dict[date, int] = {}
+    unsure: dict[date, int] = {}
+    since = datetime.combine(start - timedelta(days=7), datetime.min.time())
+    for t in counted_tracks(db, trap.id, since):
+        if t.label != trap.lure:
+            continue
+        d = local_date(t.first_seen_at)
+        bucket = sure if (t.reviewed or t.review_status == "auto") else unsure
+        bucket[d] = bucket.get(d, 0) + t.n_insects
+
+    rule = thresholds.rule(db, trap)
+    bars: list[Bar] = []
+    if unit == "day":
+        days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
+        for d in days:
+            s, u = sure.get(d, 0), unsure.get(d, 0)
+            bars.append(Bar(d, d, (s + u) if d in seen else None, s, u, today=d == today))
+        if mode == "avg":
+            for b in bars:
+                window = [b.start - timedelta(days=i) for i in range(7)]
+                n_seen = sum(d in seen for d in window)
+                b.n = round(sum(sure.get(d, 0) + unsure.get(d, 0) for d in window) / n_seen, 1) if n_seen else None
+    else:
+        first = catches.week_ending(start)
+        for i in range((catches.week_ending(end) - first).days // 7 + 1):
+            w = first + timedelta(weeks=i)
+            in_week = [w - timedelta(days=k) for k in range(7)]
+            s = sum(sure.get(d, 0) for d in in_week)
+            u = sum(unsure.get(d, 0) for d in in_week)
+            watched = any(d in seen for d in in_week)
+            bar = Bar(w - timedelta(days=6), w, (s + u) if watched else None, s, u, today=w >= today)
+            if mode == "daily":
+                bar.level = rule.level(bar.n, w).state
+            bars.append(bar)
+    if mode == "total":
+        run = 0.0
+        for b in bars:
+            run += b.sure + b.unsure
+            b.n = run if b.n is not None or run else b.n
+
+    chart = Chart(trap, start, end, unit, mode, bars)
+    fig = thresholds.for_block(trap.block, trap.lure)
+    if unit == "week" and mode == "daily" and fig and not rule.masked:
+        later = rule.later_from is not None
+        chart.lines = [(fig["watch_later" if later and "watch_later" in fig else "watch"], "watch"),
+                       (fig["act_later" if later and "act_later" in fig else "act"], "act")]
+
+    # Degree days since biofix, and the projection past today at this week's rate.
+    status = phenology_status(db, trap)
+    if status and status.get("biofix"):
+        model, biofix = status["model"], status["biofix"]
+        chart.model, chart.biofix = model, biofix
+        weather, _ = weather_days(db, trap.id)
+        total, d = 0.0, biofix
+        while d <= end:
+            if d in weather:
+                total += phenology.be_degree_days(*weather[d], model.base_f)
+            if d >= start:
+                chart.dd[d] = round(total, 1)
+            d += timedelta(days=1)
+        chart.rate = phenology.recent_dd_per_day(weather, today, model.base_f)
+        if end == today and chart.rate is not None and chart.dd:
+            for i in range(1, PROJECT_DAYS + 1):
+                chart.dd_projected[today + timedelta(days=i)] = round(total + chart.rate * i, 1)
+        if trap.lure == "CM" and fig and not rule.masked:
+            weekly = catches.trap_weeks(db, trap, "CM", catches.season_weeks(today)).counts
+            for win in thresholds.pete_windows(weekly, fig["act"], weather, today):
+                if win["opened"]:
+                    chart.bands.append((win["opened"], win["closed"] or today, "Spray window (Modified PETE)"))
+
+    dates = catches.capture_dates(db, trap, start.year)
+    if dates["first"]:
+        chart.markers.append(Marker(dates["first"], "first", "First catch"))
+    if chart.biofix:
+        chart.markers.append(Marker(chart.biofix, "biofix", "Biofix" + (" (set by a person)" if status and status.get("biofix_set") else "")))
+    for card in db.scalars(select(Card).where(Card.trap_id == trap.id)):
+        chart.markers.append(Marker(local_date(card.installed_at), "liner", "New liner"))
+    for lure in db.scalars(select(Lure).where(Lure.trap_id == trap.id)):
+        chart.markers.append(Marker(lure.put_in_on, "lure", f"New lure ({lure.kind})"))
+    for e in db.scalars(select(Event).where(Event.trap_id == trap.id, Event.kind == "note_spray")):
+        on = (e.payload or {}).get("on")
+        try:
+            chart.markers.append(Marker(date.fromisoformat(on) if on else local_date(e.at), "spray",
+                                        "Spray: " + str((e.payload or {}).get("note", ""))[:60]))
+        except ValueError:
+            continue
+    chart.markers = sorted((m for m in chart.markers if start <= m.on <= chart.last_day), key=lambda m: m.on)
+    chart.bands = [(max(a, start), min(b, chart.last_day), text) for a, b, text in chart.bands
+                   if b >= start and a <= chart.last_day]
+    return chart
+
+
+def nice_max(v: float) -> float:
+    """A round top for an axis: 1, 2 or 5 times a power of ten, at least v."""
+    if v <= 0:
+        return 1
+    p = 10 ** math.floor(math.log10(v))
+    for m in (1, 2, 5, 10):
+        if m * p >= v:
+            return m * p
+    return 10 * p
+
+
+def flags(markers: list[Marker], x, day_w: float) -> list[dict]:
+    """Labels for first catch and biofix at the top of the plot: one label when they fall on the same day,
+    and the second dropped a line when they are close."""
+    out: list[dict] = []
+    for m in markers:
+        if m.kind not in ("first", "biofix"):
+            continue
+        text = "Biofix" if m.kind == "biofix" else "First catch"
+        if out and out[-1]["on"] == m.on:
+            out[-1]["text"] = "First catch, biofix"
+            continue
+        row = 1 if out and abs(x(m.on) - out[-1]["x"]) < 60 and out[-1]["row"] == 0 else 0
+        out.append({"x": x(m.on) + day_w / 2, "on": m.on, "text": text, "row": row})
+    return out
+
+
+def geometry(chart: Chart, width: int) -> dict:
+    """Coordinates for one drawing of the chart, `width` units wide (the page draws a narrow and a wide one)."""
+    narrow = width < 500
+    left, right, top, bottom = (30, 34, 22, 40) if narrow else (40, 48, 26, 44)
+    height = 250 if narrow else 300
+    plot_w, plot_h = width - left - right, height - top - bottom
+    first, last = chart.start if chart.unit == "day" else chart.bars[0].start, chart.last_day
+    if chart.unit == "week":
+        last = max(last, chart.bars[-1].end)
+    n_days = (last - first).days + 1
+
+    def x(d: date) -> float:
+        return left + plot_w * (d - first).days / n_days
+
+    day_w = plot_w / n_days
+    top_n = nice_max(max([b.n or 0 for b in chart.bars] + [v for v, _ in chart.lines] + [1]))
+
+    def y(v: float) -> float:
+        return top + plot_h * (1 - v / top_n)
+
+    bars = []
+    for b in chart.bars:
+        x0 = x(b.start)
+        w = day_w * ((b.end - b.start).days + 1)
+        gap = min(2.0, w * 0.2)
+        if b.n is None:
+            bars.append({"bar": b, "x": x0 + gap / 2, "w": w - gap, "missing": True})
+            continue
+        h_total = plot_h * b.n / top_n
+        share = (b.unsure / (b.sure + b.unsure)) if (b.sure + b.unsure) and chart.mode == "daily" else 0
+        bars.append({"bar": b, "x": x0 + gap / 2, "w": w - gap, "y": top + plot_h - h_total, "h": h_total,
+                     "h_unsure": h_total * share, "label_y": top + plot_h - h_total - 3,
+                     "show_n": w >= (9 if narrow else 7) and b.n > 0})
+    dd_all = {**chart.dd, **chart.dd_projected}
+    dd_top = nice_max(max(list(dd_all.values()) + [1]))
+
+    def ydd(v: float) -> float:
+        return top + plot_h * (1 - v / dd_top)
+
+    def path(points: dict[date, float]) -> str:
+        return " ".join(f"{'M' if i == 0 else 'L'}{x(d) + day_w / 2:.1f},{ydd(v):.1f}"
+                        for i, (d, v) in enumerate(sorted(points.items())))
+
+    measured = path(chart.dd)
+    proj_pts = dict(chart.dd_projected)
+    if chart.dd and proj_pts:
+        last_measured = max(chart.dd)
+        proj_pts[last_measured] = chart.dd[last_measured]
+    milestones: list[dict[str, Any]] = []
+    if chart.model and dd_all:
+        for m in chart.model.milestones:
+            hit = next((d for d, v in sorted(dd_all.items()) if v >= m.dd), None)
+            crossed_here = hit is not None and (hit == chart.biofix or dd_all.get(hit - timedelta(days=1), m.dd) < m.dd)
+            if hit and crossed_here and m.dd <= dd_top:
+                milestones.append({"x": x(hit) + day_w / 2, "y": ydd(m.dd), "text": m.short or m.label,
+                                   "on": hit, "projected": hit in chart.dd_projected})
+    for i, ms in enumerate(milestones):  # labels sit up and to the left; drop one that would touch the last
+        ms["ty"] = ms["y"] - 8
+        if i and abs(ms["x"] - milestones[i - 1]["x"]) < 110 and abs(ms["ty"] - milestones[i - 1]["ty"]) < 13:
+            ms["ty"] = milestones[i - 1]["ty"] - 13
+    # x labels: about 4 on a phone, 8 on a wide screen
+    n_labels = 4 if narrow else 8
+    step = max(1, math.ceil(n_days / n_labels))
+    xlabels = [{"x": x(first + timedelta(days=i)) + day_w / 2, "text": (first + timedelta(days=i)).strftime("%b %-d")}
+               for i in range(0, n_days, step)]
+    today = local_date(utcnow())
+    return {
+        "width": width, "height": height, "left": left, "top": top, "plot_w": plot_w, "plot_h": plot_h,
+        "narrow": narrow, "bars": bars, "top_n": top_n, "dd_top": dd_top,
+        "yticks": [{"y": y(v), "text": f"{v:g}"} for v in (0, top_n / 2, top_n) if v == int(v)],
+        "ddticks": [{"y": ydd(v), "text": f"{v:g}"} for v in (0, dd_top / 2, dd_top)] if dd_all else [],
+        "dd_path": measured, "proj_path": path(proj_pts) if proj_pts else "",
+        "milestones": milestones,
+        "lines": [{"y": y(v), "v": v, "kind": k} for v, k in chart.lines],
+        "markers": [{"x": x(m.on) + day_w / 2, "m": m} for m in chart.markers],
+        "flags": flags(chart.markers, x, day_w),
+        "bands": [{"x": x(a), "w": x(b) + day_w - x(a), "text": t} for a, b, t in chart.bands],
+        "today_x": x(today) + day_w / 2 if first <= today <= last else None,
+        "xlabels": xlabels, "base_y": top + plot_h,
+    }

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_chart.html" import timing_svg %}
 {% from "_status.html" import camera_status, outlook_badge, ddtrack, catch_chart, species_key, lure_badge, lure_fields, level_badge %}
 {% set nav = 'overview' %}
 {% block title %}{{ trap.name or trap.id }} · Apple Pi{% endblock %}
@@ -196,8 +197,64 @@
   </div>
 </div>
 
+{% set st = tc.stats %}{% set q = 'period=' ~ tc_period ~ '&mode=' ~ tc.mode ~ ('&start=' ~ tc.start.isoformat() ~ '&end=' ~ tc.end.isoformat() if tc_period == 'dates' else '') %}
+<section class="ap-card ap-stack" id="chart" aria-labelledby="chart-h" style="gap:var(--space-4)">
+  <div class="ap-card-head" style="margin:0"><div>
+    <h2 class="ap-subheading" id="chart-h">{{ SPECIES_LABELS[trap.lure] }}: {{ st.new }} new in this period</h2>
+    <p class="ap-caption">{{ tc.start.strftime('%b %-d') }} to {{ tc.end.strftime('%b %-d, %Y') }}, {{ 'per week' if tc.unit == 'week' else 'per day' }}{% if tc.mode == 'total' %}, running total{% elif tc.mode == 'avg' %}, 7-day average{% endif %}{% if tc.dd %}, with degree days since biofix ({{ tc.biofix.strftime('%b %-d') }}){% endif %}</p>
+  </div></div>
+  <div class="ap-toolbar" style="margin:0">
+    <nav class="ap-seg" aria-label="Period">{% for k, label in tc_periods.items() %}<a href="?period={{ k }}&mode={{ tc.mode }}#chart"{% if tc_period == k %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+    <nav class="ap-seg" aria-label="Show">{% for k, label in tc_modes.items() if not (k == 'avg' and tc.unit == 'week') %}<a href="?period={{ tc_period if tc_period != 'dates' else '30' }}&mode={{ k }}{% if tc_period == 'dates' %}&start={{ tc.start.isoformat() }}&end={{ tc.end.isoformat() }}&period=dates{% endif %}#chart"{% if tc.mode == k %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+    {% if not public %}<details class="ap-pop"><summary class="ap-btn sm{{ ' primary' if tc_period == 'dates' }}">Dates</summary>
+      <form method="get" action="#chart"><h3 class="ap-subheading">Choose dates</h3>
+        <input type="hidden" name="period" value="dates"><input type="hidden" name="mode" value="{{ tc.mode }}">
+        <label class="ap-field"><span>From</span><input type="date" name="start" value="{{ tc.start.isoformat() }}" max="{{ today.isoformat() }}"></label>
+        <label class="ap-field"><span>To</span><input type="date" name="end" value="{{ tc.end.isoformat() }}" max="{{ today.isoformat() }}"></label>
+        <button class="ap-btn primary" type="submit">Show</button></form>
+    </details>{% endif %}
+  </div>
+  <div class="ap-tlegend" role="group" aria-label="Show or hide parts of the chart">
+    <button type="button" aria-pressed="true" data-series="bars"><i class="k-bar"></i>Catches{% if st.unsure %} (light: not yet confirmed){% endif %}</button>
+    {% if tc.dd %}<button type="button" aria-pressed="true" data-series="dd"><i class="k-dd"></i>Degree days (dotted: projected)</button>{% endif %}
+    {% if tc.lines %}<button type="button" aria-pressed="true" data-series="thresholds"><i class="k-th"></i>Thresholds</button>{% endif %}
+    {% if tc.markers %}<button type="button" aria-pressed="true" data-series="events"><i class="k-ev"></i>Liner, lure, spray</button>{% endif %}
+    {% if tc.bands %}<button type="button" aria-pressed="true" data-series="bands"><i class="k-band"></i>Spray window</button>{% endif %}
+  </div>
+  <figure class="ap-tfig" id="tchart">
+    {{ timing_svg(tc, tc_narrow, trap.id) }}
+    {{ timing_svg(tc, tc_wide, trap.id) }}
+    <figcaption class="ap-caption">Tap a bar to see that {{ 'week' if tc.unit == 'week' else 'day' }}'s photos. A dashed stub at the foot means no usable photo, not 0.{% if tc.unit == 'day' and not tc.lines %} Thresholds are per week: switch to Season to see them as lines.{% endif %}</figcaption>
+  </figure>
+  <dl class="ap-windows">
+    <div><dt>Total</dt><dd>{{ st.new }}</dd></div>
+    <div><dt>Average a {{ tc.unit }}</dt><dd>{{ st.average if st.average is not none else '?' }}</dd></div>
+    <div><dt>Least</dt><dd>{{ (st.least|round(1)|replace('.0', '')) if st.least is not none else '?' }}</dd></div>
+    <div><dt>Most</dt><dd>{{ (st.most|round(1)|replace('.0', '')) if st.most is not none else '?' }}</dd></div>
+    {% if st.missing %}<div><dt>No photo</dt><dd>{{ st.missing }} {{ tc.unit }}{{ 's' if st.missing != 1 }}</dd></div>{% endif %}
+  </dl>
+  {% if tc.dd %}<p class="ap-caption">{{ '%.0f'|format(tc.dd[tc.dd|max]) }} DD since biofix{% if tc.rate %}, about {{ '%.0f'|format(tc.rate) }} a day this week (the dotted line carries that on for {{ tc.dd_projected|length }} days){% endif %}.{% for m in tc_wide.milestones %} {{ m.text }}: {{ m.on.strftime('%b %-d') }}{{ ' (projected)' if m.projected }}.{% endfor %}</p>{% endif %}
+  {% if tc.markers %}<p class="ap-caption">{% for m in tc.markers %}{{ m.text }} {{ m.on.strftime('%b %-d') }}{{ '; ' if not loop.last else '.' }}{% endfor %}{% for b in tc.bands %} {{ b[2] }}: {{ b[0].strftime('%b %-d') }} to {{ b[1].strftime('%b %-d') }}.{% endfor %}</p>{% endif %}
+  <details class="ap-numbers"><summary class="ap-ui">Every number in the chart, as a table</summary>
+    <div class="ap-tablewrap"><table class="ap-table"><thead><tr><th scope="col">{{ 'Week' if tc.unit == 'week' else 'Day' }}</th><th scope="col" class="n">{{ 'Running total' if tc.mode == 'total' else '7-day average' if tc.mode == 'avg' else 'Moths' }}</th><th scope="col" class="n">Not yet confirmed</th>{% if tc.dd %}<th scope="col" class="n">DD since biofix</th>{% endif %}</tr></thead><tbody>
+    {% for b in tc.bars %}<tr><th scope="row">{{ b.label }}{{ ', not over' if b.today }}</th><td class="n{{ ' lvl-' ~ b.level if b.level in ('watch', 'act') }}">{% if b.n is none %}– <span class="ap-faint">no photo</span>{% else %}{{ b.n|round(1)|replace('.0', '') }}{% endif %}</td><td class="n">{{ b.unsure or '' }}</td>{% if tc.dd %}<td class="n">{{ '%.0f'|format(tc.dd[b.end]) if b.end in tc.dd else '' }}</td>{% endif %}</tr>{% endfor %}
+    {% for d, v in tc.dd_projected|dictsort %}<tr class="ap-faint"><th scope="row">{{ d.strftime('%b %-d') }}, forecast</th><td class="n"></td><td class="n"></td><td class="n">{{ '%.0f'|format(v) }} (projected)</td></tr>{% endfor %}
+    </tbody></table></div>
+  </details>
+  {% if not public %}<p class="ap-caption"><a href="/export/daily.csv?trap={{ trap.id }}&start={{ tc.start.isoformat() }}&end={{ tc.end.isoformat() }}">Download the days as CSV</a> · <a href="/traps/{{ trap.id }}/chart.svg?{{ q }}">Download the picture</a></p>{% endif %}
+</section>
+<script>
+document.querySelectorAll('.ap-tlegend button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    document.getElementById('tchart').classList.toggle('hide-' + b.dataset.series, !on);
+  });
+});
+</script>
+
 <section class="ap-card" aria-labelledby="daily">
-  <div class="ap-card-head"><div><h2 class="ap-subheading" id="daily">New catches per day</h2><p class="ap-caption">This trap, last 30 days</p></div></div>
+  <div class="ap-card-head"><div><h2 class="ap-subheading" id="daily">Everything caught, per day</h2><p class="ap-caption">Every species on this trap, last 30 days</p></div></div>
   {{ catch_chart(daily, peak, 'Daily new catches by species') }}
   <div style="margin-top:var(--space-4)">{{ species_key() }}</div>
 </section>
