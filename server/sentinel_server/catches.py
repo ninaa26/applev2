@@ -47,6 +47,7 @@ def watched_days(db: Session, trap_id: str, start: date, end: date) -> set[date]
     since = datetime.combine(start - timedelta(days=1), datetime.min.time())
     until = datetime.combine(end + timedelta(days=2), datetime.min.time())
     rows = db.scalars(select(Capture.captured_at).where(Capture.trap_id == trap_id, Capture.status == "processed",
+                                                        Capture.ignored_at.is_(None),
                                                         Capture.captured_at >= since, Capture.captured_at < until))
     return {d for d in map(local_date, rows) if start <= d <= end}
 
@@ -156,7 +157,8 @@ def trap_counts(db: Session, trap: Trap, today: date | None = None) -> TrapCount
         counts[key] = sum(c[trap.lure] for d, c in daily.items() if start <= d <= today)
     last = max(seen) if seen else None
     if last is None:  # nothing this season: look further back for when it was last heard
-        cap = db.scalar(select(Capture.captured_at).where(Capture.trap_id == trap.id, Capture.status == "processed")
+        cap = db.scalar(select(Capture.captured_at).where(Capture.trap_id == trap.id, Capture.status == "processed",
+                                                          Capture.ignored_at.is_(None))
                         .order_by(Capture.captured_at.desc()))
         last = local_date(cap) if cap else None
     return TrapCounts(trap, counts, last)

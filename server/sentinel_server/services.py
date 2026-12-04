@@ -22,6 +22,7 @@ from .models import (
     Block,
     Capture,
     Card,
+    Detection,
     Event,
     Farm,
     Favourite,
@@ -335,7 +336,8 @@ def liner_fullness(db: Session, card: Card | None) -> dict | None:
     against CARD_FULL_DETECTIONS, and the share of the photo their boxes cover. None before any photo."""
     if card is None:
         return None
-    cap = db.scalar(select(Capture).where(Capture.card_id == card.id, Capture.status == "processed")
+    cap = db.scalar(select(Capture).where(Capture.card_id == card.id, Capture.status == "processed",
+                                          Capture.ignored_at.is_(None))
                     .order_by(Capture.captured_at.desc()).limit(1))
     if cap is None:
         return None
@@ -467,15 +469,69 @@ def undo_new_card(db: Session, card: Card, why: str) -> Card | None:
 
 
 def counted_tracks(db: Session, trap_id: str, since: datetime | None = None) -> list[Track]:
-    """Confirmed moths that count as catches (not rejected, not bycatch or debris)."""
+    """Confirmed moths that count as catches (not rejected, not bycatch or debris), after a person's corrections
+    to whole photos (photo_corrections)."""
     q = (
         select(Track)
         .join(Card, Track.card_id == Card.id)
         .where(Card.trap_id == trap_id, Track.status == "confirmed", Track.review_status != "rejected")
     )
-    if since is not None:
+    fixed = list(db.scalars(select(Capture).where(
+        Capture.trap_id == trap_id, or_(Capture.ignored_at.is_not(None), Capture.count_fix.is_not(None)))))
+    if since is not None and not fixed:
         q = q.where(Track.first_seen_at >= since)
-    return [t for t in db.scalars(q) if t.label not in NOT_CATCHES]
+    tracks = [t for t in db.scalars(q) if t.label not in NOT_CATCHES]
+    if fixed:
+        tracks = photo_corrections(db, tracks, fixed)
+        if since is not None:
+            tracks = [t for t in tracks if t.first_seen_at >= since]
+    return tracks
+
+
+_TRACK_COLUMNS = [c.key for c in Track.__table__.columns]
+
+
+def _copy(t: Track, **changes: Any) -> Track:
+    """A stand-in for a track with some fields changed, for counting only: never added to the session."""
+    return Track(**{**{k: getattr(t, k) for k in _TRACK_COLUMNS}, **changes})
+
+
+def photo_corrections(db: Session, tracks: list[Track], fixed: list[Capture]) -> list[Track]:
+    """The catches once a person's corrections to whole photos are applied:
+
+    - A photo left out of the counts (ignored, a junk photo): an insect first seen in it counts from the next
+      photo it is in, and not at all if it is in no other.
+    - A count typed in for a photo (count_fix, {species: n}): the insects of that species first seen in it are
+      replaced by n of them.
+    """
+    ignored = {c.id for c in fixed if c.ignored_at is not None}
+    if ignored:
+        moved = [t for t in tracks if t.first_capture_id in ignored]
+        later: dict[int, tuple[datetime, int]] = {}
+        if moved:
+            rows = db.execute(select(Detection.track_id, Capture.captured_at, Capture.id)
+                              .join(Capture, Detection.capture_id == Capture.id)
+                              .where(Detection.track_id.in_([t.id for t in moved]), Capture.ignored_at.is_(None),
+                                     Capture.status == "processed")
+                              .order_by(Capture.captured_at))
+            for track_id, at, cap_id in rows:
+                if track_id is not None:  # the query keeps only these tracks' boxes
+                    later.setdefault(track_id, (at, cap_id))
+        tracks = [t if t.first_capture_id not in ignored else
+                  _copy(t, first_seen_at=later[t.id][0], first_capture_id=later[t.id][1])
+                  for t in tracks if t.first_capture_id not in ignored or t.id in later]
+    for cap in fixed:
+        if cap.ignored_at is not None or not cap.count_fix:
+            continue
+        species = set(cap.count_fix)
+        tracks = [t for t in tracks if not (t.first_capture_id == cap.id and t.label in species)]
+        for sp, n in cap.count_fix.items():
+            if n > 0:
+                tracks.append(Track(card_id=cap.card_id, first_seen_at=cap.captured_at, last_seen_at=cap.captured_at,
+                                    first_capture_id=cap.id, x1=0, y1=0, x2=0, y2=0, status="confirmed",
+                                    species=sp, species_conf=0.0, reviewed_label=sp, review_status="confirmed",
+                                    n_insects=int(n)))
+    return tracks
 
 
 def daily_counts(db: Session, trap_id: str, days: int = 30) -> list[dict]:

@@ -136,7 +136,7 @@ class Capture(Base):
     # A person's corrections (who made each is in Correction): the count of each species new in this photo, typed
     # in when fixing boxes is too slow; left out of every count (a junk photo); its problem dealt with; and
     # every box on it looked over.
-    count_fix: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    count_fix: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     ignored_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     fixed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

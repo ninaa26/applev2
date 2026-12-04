@@ -378,6 +378,9 @@ button.ap-btn{font-family:var(--font-sans);appearance:none}
 .ap .ap-thumbs a{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--muted);font:400 13px/1.4 var(--font-sans)}
 .ap-thumbs img{aspect-ratio:4/3;object-fit:cover;width:100%;border-radius:var(--radius-sm);background:var(--sunk)}
 .ap-thumbs a:hover{color:var(--ink)}
+.ap-thumb{position:relative;display:block;line-height:0}
+.ap-thumbcount{position:absolute;left:6px;bottom:6px;padding:2px 8px;border-radius:var(--radius-full);background:rgba(37,28,22,.78);color:#f8f4ee;font:400 12.5px/1.4 var(--font-sans)}
+.ap-thumbcount b{font-weight:600}
 .ap-pager{display:flex;gap:var(--space-4);align-items:center;justify-content:center;font:400 14px/1 var(--font-sans);color:var(--muted)}
 
 /* A button that opens a small form (new liner), and inline "change it" disclosures */

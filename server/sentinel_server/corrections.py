@@ -15,7 +15,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import SPECIES, Capture, Card, Correction, Detection, Review, Track
+from .models import PESTS, SPECIES, Capture, Card, Correction, Detection, Review, Track, utcnow
 
 PERSON = "person"  # Detection.model_version of a box a person drew
 MAX_EDITS = 500
@@ -159,3 +159,58 @@ def last_fixes(db: Session, trap_ids: list[str], since: datetime | None = None) 
 def photo_fixes(db: Session, cap: Capture) -> list[Correction]:
     return list(db.scalars(select(Correction).where(Correction.capture_id == cap.id).order_by(Correction.created_at)))
 
+
+
+def set_count(db: Session, cap: Capture, typed: dict[str, int | None], from_boxes: dict[str, int]) -> None:
+    """A count typed in for this photo: how many of each pest are new in it (since the photo before). A number
+    that matches the boxes, or none, leaves that pest to the boxes. `from_boxes`: what the boxes say."""
+    if cap.status != "processed":
+        raise ValueError("Only a photo that has been processed has a count to fix.")
+    fix = {}
+    for sp, n in typed.items():
+        if sp not in PESTS:
+            raise ValueError(f"unknown pest {sp!r}")
+        if n is None:
+            continue
+        if not 0 <= n <= 500:
+            raise ValueError("A count is a whole number from 0 to 500.")
+        if n != from_boxes.get(sp, 0):
+            fix[sp] = n
+    if (cap.count_fix or {}) == fix:
+        return
+    db.add(Correction(capture_id=cap.id, action="count", before=cap.count_fix or {}, after=fix))
+    cap.count_fix = fix or None
+
+
+def set_ignored(db: Session, cap: Capture, ignored: bool) -> None:
+    """Leave the photo out of every count (a junk photo), or bring it back."""
+    if (cap.ignored_at is not None) == ignored:
+        return
+    cap.ignored_at = utcnow() if ignored else None
+    db.add(Correction(capture_id=cap.id, action="ignore" if ignored else "unignore"))
+
+
+def mark_fixed(db: Session, cap: Capture) -> None:
+    """The photo's problem (blurred, dark, glare, a camera error) has been dealt with."""
+    if cap.fixed_at is None:
+        cap.fixed_at = utcnow()
+        db.add(Correction(capture_id=cap.id, action="fixed"))
+
+
+def check_all(db: Session, cap: Capture, reviewer: str = "") -> int:
+    """A person looked over every box on the photo and agrees with it: each insect on it the model labelled and
+    nobody has checked is confirmed as labelled (a Review each). Insects the model couldn't name are left for the
+    Review page. Returns how many were confirmed."""
+    if cap.status != "processed":
+        raise ValueError("Only a photo that has been processed has boxes to check.")
+    ids = {d.track_id for d in cap.detections if d.track_id}
+    n = 0
+    for t in db.scalars(select(Track).where(Track.id.in_(ids))):
+        if t.reviewed or t.species == "unclassified":
+            continue
+        t.reviewed_label, t.review_status = t.species, "confirmed"
+        db.add(Review(track_id=t.id, label=t.species, reviewer=reviewer))
+        n += 1
+    cap.checked_at = utcnow()
+    db.add(Correction(capture_id=cap.id, action="checked", after={"n": n}))
+    return n

@@ -1,28 +1,58 @@
 {% extends "base.html" %}
 {% set nav = 'overview' %}
 {% block title %}Photos from {{ trap.name or trap.id }} · Apple Pi{% endblock %}
+{% macro url(p=1, s=show, g=group) -%}
+?page={{ p }}{% if days %}&amp;from={{ days[0].isoformat() }}&amp;to={{ days[1].isoformat() }}{% endif %}{% if s %}&amp;show={{ s }}{% endif %}{% if g %}&amp;group={{ g }}{% endif %}
+{%- endmacro %}
 {% block main %}
 <header class="ap-pagehead">
   <div>
     <a class="ap-back" href="/traps/{{ trap.id }}">{{ trap.name or trap.id }}</a>
     <h1 class="ap-title">All photos</h1>
-    <p class="ap-lead">{{ total }} photo{{ 's' if total != 1 }}{% if days %} from {{ days[0].strftime('%b %-d') }}{% if days[1] != days[0] %} to {{ days[1].strftime('%b %-d') }}{% endif %}{% endif %}, newest first.{% if days %} <a href="/traps/{{ trap.id }}/photos">All photos</a>{% endif %}</p>
+    <p class="ap-lead">{{ n_all }} photo{{ 's' if n_all != 1 }}{% if days %} from {{ days[0].strftime('%b %-d') }}{% if days[1] != days[0] %} to {{ days[1].strftime('%b %-d') }}{% endif %}{% endif %}, newest first. The number on each is the {{ SPECIES_LABELS[trap.lure]|lower }}s new in it, and on its liner so far.{% if days %} <a href="/traps/{{ trap.id }}/photos">All photos</a>{% endif %}</p>
   </div>
 </header>
-{% if caps %}
-<div class="ap-thumbs">
-  {% for c in caps %}
-  <a href="/captures/{{ c.id }}"><img src="/media/{{ c.image_path }}" alt="Liner photo from {{ c.captured_at|local }}" loading="lazy">
-    <span>{{ c.captured_at|local('%b %-d, %H:%M') }}, {{ c.detections|length }} insect{{ 's' if c.detections|length != 1 }}{% if c.status != 'processed' %} <span class="ap-badge plain">{{ {'new': 'Waiting', 'failed': 'Not used'}.get(c.status, c.status) }}</span>{% endif %}</span></a>
-  {% endfor %}
+<div class="ap-toolbar">
+  <nav class="ap-chips" aria-label="Which photos">
+    <a href="{{ url(1, '') }}"{% if not show %} aria-current="page"{% endif %}>All <b>{{ n_all }}</b></a>
+    <a href="{{ url(1, 'waiting') }}"{% if show == 'waiting' %} aria-current="page"{% endif %}>Waiting for review <b>{{ n_kinds.waiting }}</b></a>
+    <a href="{{ url(1, 'problems') }}"{% if show == 'problems' %} aria-current="page"{% endif %}>With a problem <b>{{ n_kinds.problems }}</b></a>
+    <a href="{{ url(1, 'ignored') }}"{% if show == 'ignored' %} aria-current="page"{% endif %}>Left out of the counts <b>{{ n_kinds.ignored }}</b></a>
+  </nav>
+  <nav class="ap-seg" aria-label="Group by">
+    {% for g, label in (('', 'No groups'), ('week', 'Week'), ('month', 'Month'), ('liner', 'Liner')) %}<a href="{{ url(1, show, g) }}"{% if group == g %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
 </div>
+{% if caps %}
+{% for gr in groups %}{% set title, items = gr.title, gr.caps %}
+<section class="ap-stack" style="gap:var(--space-3)"{% if title %} aria-label="{{ title }}"{% endif %}>
+  {% if title %}
+  <h2 class="ap-subheading">{{ title }}{% if group == 'liner' and cards.get(items[0].card_id) %} <span class="ap-caption">put in {{ cards[items[0].card_id].installed_at|local('%b %-d') }}</span>{% endif %} <span class="ap-caption">· {{ items|length }} photo{{ 's' if items|length != 1 }}, {{ gr.new }} new</span></h2>
+  {% endif %}
+  <div class="ap-thumbs">
+    {% for c in items %}{% set n = counts[c.id] %}
+    <a href="/captures/{{ c.id }}"><span class="ap-thumb"><img src="/media/{{ c.image_path }}" alt="Liner photo from {{ c.captured_at|local('%b %-d at %-I:%M %p') }}" loading="lazy">
+      {% if c.status == 'processed' and not c.ignored_at %}<span class="ap-thumbcount" title="{{ n[0] }} new, {{ n[1] }} on the liner"><b>{{ n[0] }}</b> new · {{ n[1] }}</span>{% endif %}</span>
+      <span>{{ c.captured_at|local('%b %-d, %-I:%M %p') }}
+        {% if c.ignored_at %}<span class="ap-badge plain">Left out</span>
+        {% elif c.status == 'new' %}<span class="ap-badge plain">Waiting to be processed</span>
+        {% elif problems[c.id] and not c.fixed_at %}<span class="ap-badge warn" title="{{ problems[c.id] }}">{{ 'Not used' if c.status == 'failed' else 'Problem' }}</span>
+        {% elif c.status == 'failed' %}<span class="ap-badge plain">Not used</span>{% endif %}
+        {% if waiting.get(c.id) and not c.ignored_at %}<span class="ap-badge info">Waiting for review</span>{% endif %}
+        {% if c.count_fix %}<span class="ap-badge plain">Count typed in</span>{% endif %}</span></a>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
 {% if pages > 1 %}
 <nav class="ap-pager" aria-label="Pages">
-  {% if page > 1 %}<a class="ap-btn sm" href="?page={{ page - 1 }}{% if days %}&from={{ days[0].isoformat() }}&to={{ days[1].isoformat() }}{% endif %}">Newer</a>{% endif %}
+  {% if page > 1 %}<a class="ap-btn sm" href="{{ url(page - 1) }}">Newer</a>{% endif %}
   <span>page {{ page }} of {{ pages }}</span>
-  {% if page < pages %}<a class="ap-btn sm" href="?page={{ page + 1 }}{% if days %}&from={{ days[0].isoformat() }}&to={{ days[1].isoformat() }}{% endif %}">Older</a>{% endif %}
+  {% if page < pages %}<a class="ap-btn sm" href="{{ url(page + 1) }}">Older</a>{% endif %}
 </nav>
 {% endif %}
+{% elif show %}
+<div class="ap-card ap-empty"><h2 class="ap-subheading">{{ {'waiting': 'No photos waiting for review', 'problems': 'No photos with a problem', 'ignored': 'No photos left out of the counts'}[show] }}</h2><p class="ap-body"><a href="{{ url(1, '') }}">See all photos</a></p></div>
 {% else %}
 <div class="ap-card ap-empty"><h2 class="ap-subheading">No photos from this trap yet</h2></div>
 {% endif %}

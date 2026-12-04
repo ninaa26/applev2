@@ -26,13 +26,50 @@
       <dl class="ap-kv">
         <dt>Trap</dt><dd>{{ trap.name or trap.id }}{% if trap.name %} <span class="ap-faint">{{ trap.id }}</span>{% endif %}</dd>
         <dt>Taken</dt><dd>{{ cap.captured_at|local('%b %-d at %-I:%M %p') }} <span class="ap-caption">{{ cap.captured_at|ago }}</span></dd>
-        <dt>Count</dt><dd>{% if cap.status != 'processed' %}–{% else %}{{ cc.lure.n }} {{ SPECIES_LABELS[trap.lure]|lower }}{{ 's' if cc.lure.n != 1 }} on the liner{% if cc.lure.new %}, {{ cc.lure.new }} new{% endif %}{% for s in cc.species if s.label != trap.lure %}<br><span class="ap-caption">and {{ s.n }} {{ SPECIES_LABELS.get(s.label, s.label)|lower }}</span>{% endfor %}{% endif %}</dd>
+        <dt>Count</dt><dd>{% if cap.ignored_at %}<span class="ap-badge warn">Left out of the counts</span>{% elif cap.status != 'processed' %}–{% elif cap.count_fix and trap.lure in cap.count_fix %}{{ cap.count_fix[trap.lure] }} new {{ SPECIES_LABELS[trap.lure]|lower }}{{ 's' if cap.count_fix[trap.lure] != 1 }}, typed in{% if count_fixed %} by {{ names.get(count_fixed.user_id, 'someone') }}{% endif %} <span class="ap-caption">(the boxes say {{ cc.lure.new }})</span>{% else %}{{ cc.lure.n }} {{ SPECIES_LABELS[trap.lure]|lower }}{{ 's' if cc.lure.n != 1 }} on the liner{% if cc.lure.new %}, {{ cc.lure.new }} new{% endif %}{% for s in cc.species if s.label != trap.lure %}<br><span class="ap-caption">and {{ s.n }} {{ SPECIES_LABELS.get(s.label, s.label)|lower }}</span>{% endfor %}{% endif %}</dd>
         <dt>How full</dt><dd>{% if cap.status != 'processed' %}–{% else %}{{ cc.full.n }} thing{{ 's' if cc.full.n != 1 }} stuck on it, {{ '%.0f'|format(cc.full.share * 100) }}% of the {{ cc.full.limit }} a liner can be counted with{% endif %}</dd>
         <dt>Quality</dt><dd>{% set q = cc.quality %}{% if q[0] == 'ok' %}{{ q[1] }}{% else %}<span class="ap-badge {{ 'warn' if q[0] == 'warn' }}">{{ q[1] }}</span>{% endif %}</dd>
         {% if fixes %}<dt>Corrected</dt><dd><ul class="ap-plain">{% for f in fixes|reverse %}{% if loop.index <= 6 %}<li>{{ CORRECTION_LABELS.get(f.action, f.action) }}, by {{ names.get(f.user_id, 'Apple Pi' if f.user_id is none else 'someone no longer here') }} <span class="ap-caption">{{ f.created_at|ago }}</span></li>{% endif %}{% endfor %}{% if fixes|length > 6 %}<li class="ap-caption">and {{ fixes|length - 6 }} more</li>{% endif %}</ul></dd>{% endif %}
+        <dt>Review</dt><dd>{% if waiting %}<span class="ap-badge info">Waiting for review</span> {{ waiting }} insect{{ 's' if waiting != 1 }} to look at{% elif cap.checked_at %}Every box checked{% if checked %} by {{ names.get(checked.user_id, 'someone') }}{% endif %} <span class="ap-caption">{{ cap.checked_at|ago }}</span>{% elif cap.status == 'processed' %}Nothing waiting{% else %}–{% endif %}</dd>
         <dt>Since the last</dt><dd>{% if cc.since %}{{ cc.since }} since the last photo{% else %}The trap's first photo{% endif %}</dd>
       </dl>
     </section>
+    {% if can.act and not public and cap.status != 'new' %}
+    <section class="ap-card ap-stack" style="gap:var(--space-4)" aria-label="Fix this photo" id="fix">
+      <h2 class="ap-subheading">Fix this photo</h2>
+      {% if problem and not cap.fixed_at %}
+      <div class="ap-callout warn">{{ icon('info') }}<div><p>{{ problem }}</p>
+        <form method="post" action="/captures/{{ cap.id }}/fixed">{{ csrf_field }}<button class="ap-btn sm" type="submit">{{ icon('check') }}Fixed</button></form></div></div>
+      {% elif problem %}<p class="ap-caption">{{ problem }}. Marked fixed {{ cap.fixed_at|ago }}.</p>{% endif %}
+      {% if cap.status == 'processed' %}
+      {% if waiting %}
+      <form method="post" action="/captures/{{ cap.id }}/checked">{{ csrf_field }}
+        <button class="ap-btn sm" type="submit">{{ icon('check') }}Every box looks right</button>
+        <p class="ap-caption">Confirms the species on each box nobody has checked yet. Use Fix boxes above for any that are wrong first.</p></form>
+      {% endif %}
+      <details{% if cap.count_fix %} open{% endif %}>
+        <summary class="ap-ui">Type the right count</summary>
+        <form class="ap-stack" style="gap:var(--space-3);margin-top:var(--space-3)" method="post" action="/captures/{{ cap.id }}/count">{{ csrf_field }}
+          <p class="ap-caption">How many are new in this photo, since the one before. Fixing the boxes is better when there's time: a bare number loses which insect was wrong.</p>
+          <div class="ap-toolbar">
+          {% set new_by = {} %}{% for s in cc.species %}{% set _ = new_by.update({s.label: s.new}) %}{% endfor %}
+          {% for sp in [trap.lure] + (PESTS|reject('equalto', trap.lure)|list) %}
+            <label class="ap-field inline"><span>{{ SPECIES_LABELS[sp] }}</span><input type="number" name="{{ sp }}" min="0" max="500" inputmode="numeric" placeholder="{{ new_by.get(sp, 0) }}" value="{{ cap.count_fix[sp] if cap.count_fix and sp in cap.count_fix else '' }}"></label>
+          {% endfor %}
+          </div>
+          <div class="ap-toolbar"><button class="ap-btn sm primary" type="submit">Save the count</button>
+          {% if cap.count_fix %}<button class="ap-btn sm ghost" type="submit" name="clear" value="1">Go back to the boxes</button>{% endif %}</div>
+        </form>
+      </details>
+      {% endif %}
+      <form method="post" action="/captures/{{ cap.id }}/{{ 'unignore' if cap.ignored_at else 'ignore' }}">{{ csrf_field }}
+        {% if cap.ignored_at %}<p class="ap-caption">Left out of the counts{% if ignored %} by {{ names.get(ignored.user_id, 'someone') }}{% endif %} {{ cap.ignored_at|ago }}.</p>
+        <button class="ap-btn sm" type="submit">Bring it back into the counts</button>
+        {% else %}<button class="ap-btn sm ghost danger" type="submit">Leave out of the counts</button>
+        <p class="ap-caption">For a junk photo. Insects first seen in it count from the next photo they're in.</p>{% endif %}
+      </form>
+    </section>
+    {% endif %}
     <section class="ap-card flush">
       <div class="ap-card-head" style="padding:var(--space-5) var(--space-5) 0;margin-bottom:var(--space-2)"><h2 class="ap-subheading">Insects in this photo</h2></div>
       <div class="ap-tablewrap"><table class="ap-table">
