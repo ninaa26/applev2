@@ -139,3 +139,21 @@ def test_a_farm_made_before_traps_had_farms_takes_them():
     with sqlite3.connect(path) as c:
         assert c.execute("SELECT farm_id FROM traps").fetchall() == [(1,)]
         assert c.execute("SELECT public FROM farms").fetchall() == [(1,)]
+
+
+def test_events_from_before_take_their_trap_s_farm():
+    """0005: events written before events had a farm get their trap's, so History shows them."""
+    path = fresh_file()
+    db_mod.init_db()
+    with sqlite3.connect(path) as c:
+        c.execute("INSERT INTO farms (id, name, created_at, public) VALUES (1, 'Ours', '2026-12-04', 1)")
+        c.execute("INSERT INTO traps (id, name, block, lure, api_key_hash, device_config, mask, created_at, kind, "
+                  "farm_id) VALUES ('T1', '', '', 'CM', 'x', '{}', '[]', '2026-05-01 00:00:00', 'esp32', 1)")
+        c.execute("INSERT INTO events (at, trap_id, kind, payload) VALUES ('2026-06-01', 'T1', 'new_card', '{}')")
+        c.execute("INSERT INTO events (at, trap_id, kind, payload) VALUES ('2026-06-01', NULL, 'note', '{}')")
+        c.execute("UPDATE alembic_version SET version_num = '0004'")
+    db_mod.reset_engine()
+    db_mod.init_db()
+    with sqlite3.connect(path) as c:
+        assert c.execute("SELECT farm_id, user_id FROM events ORDER BY id").fetchall() == [(1, None), (None, None)]
+        assert c.execute("SELECT version_num FROM alembic_version").fetchall() == [("0005",)]

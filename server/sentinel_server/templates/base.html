@@ -32,15 +32,16 @@
     <a class="ap-brand" href="/" aria-label="Apple Pi, the orchard overview">{{ mark() }}<span>Apple Pi</span></a>
     <nav class="ap-nav" aria-label="Main">
       <span class="ap-label">Orchard</span>
-      <a href="/" {{ 'aria-current="page"' if nav == 'overview' }}>{{ icon('sprout') }}Orchard</a>
+      <a href="/" {% if nav == 'overview' %}aria-current="page"{% endif %}>{{ icon('sprout') }}Orchard</a>
       {% if not public %}
-      <a href="/review" {{ 'aria-current="page"' if nav == 'review' }}>{{ icon('scan-search') }}Review{% if nav_pending %}<span class="count">{{ nav_pending }}</span>{% endif %}</a>
+      <a href="/review" {% if nav == 'review' %}aria-current="page"{% endif %}>{{ icon('scan-search') }}Review{% if nav_pending %}<span class="count">{{ nav_pending }}</span>{% endif %}</a>
+      <a class="ap-nav-history" href="/history" {% if nav == 'history' %}aria-current="page"{% endif %}>{{ icon('history') }}History</a>
       {% if can.manage %}
       <span class="ap-label">Manage</span>
-      <a href="/manage" {{ 'aria-current="page"' if nav == 'manage' }}>{{ icon('settings-2') }}Set up traps</a>
-      {% if can.people and viewer.farm_id %}<a href="/people" {{ 'aria-current="page"' if nav == 'people' }}>{{ icon('users') }}People</a>{% endif %}
+      <a href="/manage" {% if nav == 'manage' %}aria-current="page"{% endif %}>{{ icon('settings-2') }}<span class="ap-long">Set up traps</span><span class="ap-short" aria-hidden="true">Traps</span></a>
+      {% if can.people and viewer.farm_id %}<a href="/people" {% if nav == 'people' %}aria-current="page"{% endif %}>{{ icon('users') }}People</a>{% endif %}
       {% endif %}
-      {% if viewer.user_id %}<a class="ap-nav-account" href="/account" {{ 'aria-current="page"' if nav == 'account' }}>{{ icon('circle-user') }}Account</a>{% endif %}
+      {% if viewer.user_id %}<a class="ap-nav-account" href="/account" {% if nav == 'account' %}aria-current="page"{% endif %}>{{ icon('circle-user') }}Account</a>{% endif %}
       {% endif %}
     </nav>
     <div class="ap-side-foot">

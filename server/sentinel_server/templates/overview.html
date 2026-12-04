@@ -120,11 +120,11 @@
 {% endif %}
 
 <section class="ap-section">
-  <div class="ap-section-head"><h2 class="ap-heading">Recent events</h2></div>
+  <div class="ap-section-head"><h2 class="ap-heading">Recent events</h2>{% if not public %}<a class="ap-ui" href="/history">All history</a>{% endif %}</div>
   {% if events %}
   <div class="ap-card flush ap-tablewrap"><table class="ap-table stack"><tbody>
   {% for e in events %}
-    <tr><td class="ap-muted" style="white-space:nowrap">{{ e.at|local('%b %-d, %H:%M') }}</td><td>{{ e.trap_id or '' }}</td><td>{{ EVENT_LABELS.get(e.kind, e.kind.replace('_', ' ')|capitalize) }}</td><td class="ap-muted">{{ e.payload.note or e.payload.detections or '' }}</td></tr>
+    <tr><td class="ap-muted" style="white-space:nowrap">{{ e.at|local('%b %-d, %H:%M') }}</td><td>{{ e.trap_id or '' }}</td><td>{{ EVENT_LABELS.get(e.kind, e.kind.replace('_', ' ')|capitalize) }}</td><td class="ap-muted">{{ e.payload.note or e.payload.detections or '' }}</td>{% if not public %}<td class="ap-muted">{{ names.get(e.user_id, '') }}</td>{% endif %}</tr>
   {% endfor %}
   </tbody></table></div>
   {% else %}<p class="ap-body ap-muted">Nothing yet.</p>{% endif %}

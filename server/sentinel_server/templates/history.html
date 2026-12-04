@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% set nav = 'history' %}
+{% block title %}History · Apple Pi{% endblock %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <h1 class="ap-title">Who did what{% if viewer.farm %} on {{ viewer.farm }}{% endif %}.</h1>
+    <p class="ap-lead">Every change made on the dashboard and every insect someone labelled, newest first. "Apple Pi" is the server itself: liners it noticed, cameras updating.</p>
+  </div>
+</header>
+<nav class="ap-seg" aria-label="Whose changes">
+  <a href="/history" {% if not who %}aria-current="page"{% endif %}>Everyone</a>
+  {% for id, name in people %}<a href="/history?who={{ id }}" {% if who == id|string %}aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+  <a href="/history?who=server" {% if who == 'server' %}aria-current="page"{% endif %}>Apple Pi</a>
+</nav>
+{% if rows %}
+<div class="ap-card flush ap-tablewrap"><table class="ap-table stack">
+  <thead><tr><th>When</th><th>Who</th><th>What</th><th>Trap</th><th>Detail</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td data-label="When" class="wide" style="white-space:nowrap">{{ r.at|local('%b %-d at %-I:%M %p') }} <span class="ap-caption">{{ r.at|ago }}</span></td>
+    <td data-label="Who">{{ names.get(r.user_id, 'Apple Pi' if r.user_id is none else 'Someone no longer here') }}</td>
+    <td data-label="What">{{ r.what }}</td>
+    <td data-label="Trap">{% if r.trap_id %}<a href="/traps/{{ r.trap_id }}">{{ r.trap_id }}</a>{% else %}<span class="ap-faint">–</span>{% endif %}</td>
+    <td data-label="Detail" class="wide ap-muted">{{ r.note }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if rows|length >= limit %}<p class="ap-caption">The newest {{ limit }}.</p>{% endif %}
+{% else %}
+<div class="ap-card ap-empty"><h2 class="ap-subheading">Nothing yet</h2><p class="ap-body">Changes show up here as people review insects, record liners and set up traps.</p></div>
+{% endif %}
+{% endblock %}

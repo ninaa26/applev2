@@ -127,6 +127,9 @@ against the repo (new section below). Round 15: all eight organization ideas don
    and a role per person (owner, scout, consultant) checked on every form. The shared password only
    applies until the first account is made. HTTPS is still to do (stage 17 of `docs/website-plan.md`);
    the cookie is marked Secure whenever the request came over HTTPS.
+   Every change made on the dashboard now records the person and the farm (`events.user_id`,
+   `reviews.user_id`, migration 0005), listed on the History page; the public address never shows
+   names. The public view is a per-farm switch an owner turns on or off on the People page.
 9. **Ops basics.** Already done: `/healthz` with deploy rollback, `logging`, WAL mode and backups
    pushed off the SD card. JSON log output is the only thing left, and it's only worth adding if
    logs go to a collector.
@@ -168,6 +171,8 @@ against the repo (new section below). Round 15: all eight organization ideas don
     Done: the `Origin` check and headers came first; since Dec 4 2026 every form from a logged-in
     browser also carries its session's secret, checked before the route runs, and the login cookie is
     `SameSite=Lax` and `HttpOnly`. HSTS waits for HTTPS.
+    Templates: an attribute written as a quoted Jinja string (`{{ 'aria-current="page"' if x }}`)
+    gets its quotes escaped, so write it as `{% if x %}aria-current="page"{% endif %}`.
 
 17. **Repo housekeeping (Settings → General).** Add topics (for example `raspberry-pi`, `esp32`,
     `fastapi`, `computer-vision`, `integrated-pest-management`) so the project can be found, which

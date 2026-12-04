@@ -2,9 +2,23 @@
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    event as sa_event,
+    select,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -26,6 +40,15 @@ NOT_CATCHES = {"other_insect", "debris"}  # kept on the liner record, left out o
 
 def utcnow() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
+
+
+# The person whose request is running (set for each request in app.check_form); None for the photo worker,
+# a trap's upload or the command line. Events and reviews made meanwhile record it.
+ACTOR: ContextVar[int | None] = ContextVar("actor", default=None)
+
+
+def _actor() -> int | None:
+    return ACTOR.get()
 
 
 class Trap(Base):
@@ -171,6 +194,7 @@ class Review(Base):
     track_id: Mapped[int] = mapped_column(ForeignKey("tracks.id"), index=True)
     label: Mapped[str] = mapped_column(String(16))
     reviewer: Mapped[str] = mapped_column(String(60), default="")
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=_actor)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -195,6 +219,10 @@ class Event(Base):
     kind: Mapped[str] = mapped_column(String(40))
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Who did it (None: the server itself, a trap, or before people had accounts), and the farm it is about
+    # (its trap's, filled in when it is written; None: the whole server).
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=_actor)
+    farm_id: Mapped[int | None] = mapped_column(ForeignKey("farms.id"), nullable=True, index=True)
 
 
 class Firmware(Base):
@@ -328,3 +356,10 @@ class Membership(Base):
     role: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     farm: Mapped[Farm] = relationship()
+
+
+@sa_event.listens_for(Event, "before_insert")
+def _event_farm(mapper, connection, target: Event) -> None:
+    """An event about a trap belongs to the trap's farm."""
+    if target.farm_id is None and target.trap_id is not None:
+        target.farm_id = connection.scalar(select(Trap.farm_id).where(Trap.id == target.trap_id))
