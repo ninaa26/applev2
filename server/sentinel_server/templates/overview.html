@@ -101,7 +101,7 @@
   <div class="ap-section-head">
     {% set ls = rows|map(attribute='lure.state')|list %}
     <div><h2 class="ap-heading">Each trap</h2><p class="ap-caption">Catches are from the last 7 days. Lures: {{ ls|select('equalto', 'overdue')|list|length }} overdue, {{ ls|select('equalto', 'soon')|list|length }} due within a week, {{ ls|select('equalto', 'ok')|list|length }} fine{% set n = ls|select('equalto', 'none')|list|length %}{% if n %}, {{ n }} not entered{% endif %}.</p></div>
-    <div class="ap-links">{% if not public %}<a class="ap-ui" href="/preseason">Pre-season list</a>{% endif %}{% if can.manage %}<a class="ap-ui" href="/manage">Add or remove traps</a>{% endif %}</div>
+    <div class="ap-links"><a class="ap-ui" href="/weeks">Weekly catches</a>{% if not public %}<a class="ap-ui" href="/preseason">Pre-season list</a>{% endif %}{% if can.manage %}<a class="ap-ui" href="/manage">Add or remove traps</a>{% endif %}</div>
   </div>
   <div class="ap-card flush ap-tablewrap">
   <table class="ap-table stack">
