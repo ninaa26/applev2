@@ -183,6 +183,28 @@ def orchard_headline(rows: list[dict], hubs: list[dict]) -> str:
     return "Nothing is due this week."
 
 
+TRAP_SORTS = {"": "Starred, then as added", "name": "Name", "block": "Block", "last": "Last photo, oldest first",
+              "catch": "Catch, most first"}
+
+
+def trap_finder(rows: list[dict], q: str, sort: str, only: str) -> list[dict]:
+    """The Orchard page's trap list, searched by name or id, narrowed to one chip and sorted."""
+    q = q.strip().lower()
+    out = [r for r in rows if not q or q in r["trap"].id.lower() or q in (r["trap"].name or "").lower()]
+    if only == "review":
+        out = [r for r in out if r["pending"]]
+    elif only in ("upkeep", "silent"):
+        out = [r for r in out if r[only]]
+    keys = {
+        "name": lambda r: (r["trap"].name or r["trap"].id).lower(),
+        "block": lambda r: (r["trap"].block is None, r["trap"].block.name.lower() if r["trap"].block else "",
+                            (r["trap"].name or r["trap"].id).lower()),
+        "last": lambda r: r["health"]["last"].received_at if r["health"]["last"] else datetime.min,
+        "catch": lambda r: -r["week"].get(r["trap"].lure, 0),
+    }
+    return sorted(out, key=keys[sort]) if sort in keys else out
+
+
 def create_app(start_worker: bool = False) -> FastAPI:
     stop = threading.Event()
 
@@ -1009,8 +1031,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
     # ---------------------------------------------------------------- dashboard pages
 
     @app.get("/", response_class=HTMLResponse)
-    def overview(request: Request, db: Session = Depends(get_session)):
-        rows = []
+    def overview(request: Request, q: str = "", sort: str = "", only: str = "", db: Session = Depends(get_session)):
+        rows: list[dict[str, Any]] = []
         v = viewer(request)
         traps = services.camera_traps(db, v.farms)
         stars = services.starred(db, v.user_id)
@@ -1025,6 +1047,15 @@ def create_app(start_worker: bool = False) -> FastAPI:
                 "fullness": services.liner_fullness(db, card), "starred": t.id in stars,
             })
         rows.sort(key=lambda r: not r["starred"])  # stable: starred first, then as before
+        max_days = get_settings().liner_max_days
+        for r in rows:
+            r["silent"] = r["health"]["state"] in ("offline", "never")
+            r["upkeep"] = (r["lure"]["state"] in ("overdue", "soon") or r["liner_days"] > max_days
+                           or bool(r["fullness"] and r["fullness"]["full"]))
+        chips = {"review": sum(bool(r["pending"]) for r in rows), "upkeep": sum(r["upkeep"] for r in rows),
+                 "silent": sum(r["silent"] for r in rows)}
+        shown = trap_finder(rows, q, sort, only)
+        heard_24h = sum(1 for r in rows if r["health"]["last"] and r["health"]["last"].received_at >= now - timedelta(days=1))
         events_q = services.on_farms(select(Event), v.farms, Event.farm_id)
         if v.public:  # the internet sees what happened to the traps, not who did it or who was invited
             events_q = events_q.where(Event.trap_id.is_not(None), Event.kind.not_like("note_%"))
@@ -1033,7 +1064,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
                  "cameras": sum(t.hub_id == h.id for t in traps)} for h in services.hubs(db, v.farms)]
         return templates.TemplateResponse(request, "overview.html", {
             "rows": rows, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
-            "today": services.local_date(now), "liner_max_days": get_settings().liner_max_days, "stars": stars,
+            "today": services.local_date(now), "liner_max_days": max_days, "stars": stars,
+            "counts": catches.count_table(db, [r["trap"] for r in rows], services.local_date(now)), "windows": catches.WINDOWS,
+            "window_starts": catches.window_starts(services.local_date(now)), "now": now, "heard_24h": heard_24h,
+            "shown": shown, "chips": chips, "q": q, "sort": sort if sort in TRAP_SORTS else "", "only": only if only in chips else "",
+            "sorts": TRAP_SORTS,
         })
 
     @app.get("/traps/{trap_id}", response_class=HTMLResponse)
@@ -1065,6 +1100,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "lures": list(db.scalars(select(Lure).where(Lure.trap_id == trap_id).order_by(Lure.put_in_on.desc()).limit(8))),
             "fullness": services.liner_fullness(db, services.open_card(db, trap_id)), "now": utcnow(),
             "starred": trap_id in services.starred(db, v.user_id),
+            "counts": catches.trap_counts(db, trap), "windows": catches.WINDOWS,
+            "on_liner": catches.liner_catch(db, trap, card.id if (card := services.open_card(db, trap_id)) else None),
             "events": events, "names": {} if v.public else who_names(db, events), "note_kinds": services.NOTE_KINDS,
             "farm_traps": [t for t in services.camera_traps(db, frozenset({trap.farm_id}) if trap.farm_id else None)
                            if t.id != trap_id],

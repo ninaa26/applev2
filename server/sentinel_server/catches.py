@@ -93,6 +93,7 @@ def trap_weeks(db: Session, trap: Trap, species: str, weeks: list[date], per_day
 class Average:
     value: float | None  # per trap; None when no trap was watched
     traps: int  # traps it is the average of
+    of: int = 0  # traps it could have been (0: not given)
 
 
 def average(rows: list[TrapWeeks], week: date) -> Average:
@@ -123,6 +124,70 @@ def capture_dates(db: Session, trap: Trap, season: int | None = None) -> dict:
     set_by_person = trap.biofix_date if trap.biofix_date and trap.biofix_date.year == season else None
     return {"species": trap.lure, "first": dates[0] if dates else None, "sustained": set_by_person or auto,
             "sustained_set": set_by_person is not None}
+
+
+WINDOWS = (("today", "Today"), ("d7", "Past 7 days"), ("d14", "Past 14 days"), ("season", "Season"))
+
+
+def window_starts(today: date) -> dict[str, date]:
+    return {"today": today, "d7": today - timedelta(days=6), "d14": today - timedelta(days=13),
+            "season": date(today.year, 1, 1)}
+
+
+@dataclass
+class TrapCounts:
+    trap: Trap
+    counts: dict[str, int | None]  # window -> moths of the trap's lure species; None: no usable photo in it
+    last_heard: date | None  # the last day with a usable photo
+
+
+def trap_counts(db: Session, trap: Trap, today: date | None = None) -> TrapCounts:
+    """The trap's catch of its lure species today, in the past 7 and 14 days and this season. A window with
+    no usable photo is None ("?" on the page), never 0."""
+    today = today or local_date(utcnow())
+    starts = window_starts(today)
+    seen = watched_days(db, trap.id, starts["season"], today)
+    daily = daily_catches(db, trap.id, starts["season"], today)
+    counts: dict[str, int | None] = {}
+    for key, start in starts.items():
+        if not any(start <= d <= today for d in seen):
+            counts[key] = None
+            continue
+        counts[key] = sum(c[trap.lure] for d, c in daily.items() if start <= d <= today)
+    last = max(seen) if seen else None
+    if last is None:  # nothing this season: look further back for when it was last heard
+        cap = db.scalar(select(Capture.captured_at).where(Capture.trap_id == trap.id, Capture.status == "processed")
+                        .order_by(Capture.captured_at.desc()))
+        last = local_date(cap) if cap else None
+    return TrapCounts(trap, counts, last)
+
+
+def liner_catch(db: Session, trap: Trap, card_id: int | None) -> int:
+    """Moths of the trap's lure species counted on one liner so far."""
+    if card_id is None:
+        return 0
+    return sum(t.n_insects for t in counted_tracks(db, trap.id) if t.card_id == card_id and t.label == trap.lure)
+
+
+def count_table(db: Session, traps: list[Trap], today: date | None = None) -> list[dict]:
+    """The Orchard page's count table: blocks by name (no block last), each with its traps (in the order
+    given) and, for each
+    window and lure species, the average per trap over the traps that had a photo in it."""
+    groups: dict[str, list[Trap]] = defaultdict(list)
+    for t in traps:
+        groups[t.block.name if t.block else ""].append(t)
+    out = []
+    for name in sorted(groups, key=lambda n: (n == "", n.lower())):
+        rows = [trap_counts(db, t, today) for t in groups[name]]
+        avg: dict[str, list[tuple[str, Average]]] = {}
+        for key, _ in WINDOWS:
+            avg[key] = []
+            for sp in [p for p in PESTS if any(r.trap.lure == p for r in rows)]:
+                vals = [n for r in rows if r.trap.lure == sp and (n := r.counts[key]) is not None]
+                of = sum(r.trap.lure == sp for r in rows)
+                avg[key].append((sp, Average(round(sum(vals) / len(vals), 1) if vals else None, len(vals), of)))
+        out.append({"block": name, "rows": rows, "avg": avg})
+    return out
 
 
 SPECIES_CHOICES = PESTS
