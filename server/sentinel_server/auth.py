@@ -16,13 +16,16 @@ from pwdlib import PasswordHash
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .models import ROLES, Farm, LoginSession, Membership, Trap, User, utcnow
+from .models import ROLES, Farm, Invite, LoginSession, Membership, PasswordReset, Trap, User, utcnow
 
 COOKIE = "ap_session"
 SESSION_IDLE = timedelta(days=30)  # a browser not used for this long is logged out
 TOUCH_EVERY = timedelta(hours=1)  # how often last_used_at is written, so reading a page isn't always a write
 MIN_PASSWORD, MAX_PASSWORD = 10, 200
 WRONG_LIMIT, WRONG_WINDOW_S = 10, 600  # 10 wrong passwords in 10 minutes locks that address and that account
+INVITE_DAYS = 7
+RESET_SENT = timedelta(hours=1)  # a reset link emailed to the account
+RESET_HANDED = timedelta(days=1)  # one a farm owner made to pass on by hand
 
 _hasher = PasswordHash.recommended()  # Argon2id
 # Checked against when the email is unknown, so a wrong email takes as long as a wrong password.
@@ -33,6 +36,7 @@ ACTIONS = {
     "act": {"owner", "scout"},  # review insects, record a liner, ask for a photo
     "manage": {"owner"},  # set up traps and hubs, send firmware to them, biofix, locations
     "fleet": set(),  # upload camera firmware, which every farm can then pick: us only
+    "people": {"owner"},  # invite people to the farm, change their role, take them off it
 }
 
 
@@ -180,6 +184,7 @@ class Viewer:
         return self.farms is None or farm_id in self.farms
 
 
+ANON = Viewer(farms=frozenset())  # not logged in, on a page that doesn't need it (an invite, a reset link)
 PUBLIC = Viewer(public=True, farms=frozenset())  # sees nothing; public_viewer says what it may see
 # Before anyone has an account: the whole team shares the dashboard (and its password, if one is set).
 TEAM = Viewer(role="owner", rights=frozenset(ACTIONS))
@@ -248,3 +253,112 @@ class Throttle:
         now = time.monotonic()
         for key in keys:
             self.wrong.setdefault(key, []).append(now)
+
+
+# ---------------------------------------------------------------- invites, password resets, people on a farm
+
+def _new_token() -> tuple[str, str]:
+    token = secrets.token_urlsafe(32)
+    return token, _token_id(token)
+
+
+def invite(db: Session, farm_id: int, email: str, role: str, by: int | None = None) -> str:
+    """Ask someone to join a farm; returns the token for the link (only its hash is kept). An earlier open
+    invite of theirs to this farm stops working."""
+    email = normal_email(email)
+    if "@" not in email or len(email) > 254:
+        raise ValueError(f"{email!r} isn't an email address.")
+    if role not in ROLES:
+        raise ValueError(f"Unknown role {role!r}.")
+    if db.scalar(select(Membership.id).join(User, Membership.user_id == User.id)
+                 .where(Membership.farm_id == farm_id, User.email == email)):
+        raise ValueError(f"{email} is already on this farm.")
+    for old in open_invites(db, farm_id):
+        if old.email == email:
+            old.expires_at = utcnow()
+    token, token_hash = _new_token()
+    db.add(Invite(token_hash=token_hash, farm_id=farm_id, email=email, role=role, invited_by=by,
+                  expires_at=utcnow() + timedelta(days=INVITE_DAYS)))
+    db.flush()
+    return token
+
+
+def open_invites(db: Session, farm_id: int) -> list[Invite]:
+    return list(db.scalars(select(Invite).where(Invite.farm_id == farm_id, Invite.accepted_at.is_(None),
+                                                Invite.expires_at > utcnow()).order_by(Invite.created_at)))
+
+
+def invite_for(db: Session, token: str) -> Invite | None:
+    """The invite behind a link, while it is still good."""
+    inv = db.scalar(select(Invite).where(Invite.token_hash == _token_id(token))) if token else None
+    if inv is None or inv.accepted_at is not None or inv.expires_at <= utcnow():
+        return None
+    return inv
+
+
+def accept_invite(db: Session, inv: Invite, user: User) -> None:
+    """Put the person on the invite's farm with its role (one already on it keeps the role they have)."""
+    if not db.scalar(select(Membership.id).where(Membership.user_id == user.id, Membership.farm_id == inv.farm_id)):
+        db.add(Membership(user_id=user.id, farm_id=inv.farm_id, role=inv.role))
+    inv.accepted_at = utcnow()
+    db.flush()
+
+
+def cancel_invite(db: Session, farm_id: int, invite_id: int) -> None:
+    inv = db.get(Invite, invite_id)
+    if inv is None or inv.farm_id != farm_id:
+        raise ValueError("No such invite.")
+    inv.expires_at = utcnow()
+
+
+def start_reset(db: Session, user: User, good_for: timedelta = RESET_SENT) -> str:
+    """A password-reset link's token. Earlier unused ones stop working."""
+    for old in db.scalars(select(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))):
+        old.expires_at = min(old.expires_at, utcnow())
+    token, token_hash = _new_token()
+    db.add(PasswordReset(token_hash=token_hash, user_id=user.id, expires_at=utcnow() + good_for))
+    db.flush()
+    return token
+
+
+def reset_for(db: Session, token: str) -> PasswordReset | None:
+    r = db.get(PasswordReset, _token_id(token)) if token else None
+    if r is None or r.used_at is not None or r.expires_at <= utcnow():
+        return None
+    return r
+
+
+def user_by_email(db: Session, email: str) -> User | None:
+    return db.scalar(select(User).where(User.email == normal_email(email)))
+
+
+def members(db: Session, farm_id: int) -> list[tuple[User, Membership]]:
+    rows = db.execute(select(User, Membership).join(Membership, Membership.user_id == User.id)
+                      .where(Membership.farm_id == farm_id).order_by(User.name, User.email))
+    return [(u, m) for u, m in rows]
+
+
+def _owners_left(db: Session, farm_id: int, without: int) -> int:
+    return len([m for _, m in members(db, farm_id) if m.role == "owner" and m.user_id != without])
+
+
+def set_role(db: Session, farm_id: int, user_id: int, role: str) -> None:
+    if role not in ROLES:
+        raise ValueError(f"Unknown role {role!r}.")
+    m = db.scalar(select(Membership).where(Membership.farm_id == farm_id, Membership.user_id == user_id))
+    if m is None:
+        raise ValueError("They aren't on this farm.")
+    if m.role == "owner" and role != "owner" and not _owners_left(db, farm_id, user_id):
+        raise ValueError("A farm needs an owner: make someone else owner first.")
+    m.role = role
+
+
+def remove_member(db: Session, farm_id: int, user_id: int) -> None:
+    m = db.scalar(select(Membership).where(Membership.farm_id == farm_id, Membership.user_id == user_id))
+    if m is None:
+        raise ValueError("They aren't on this farm.")
+    if m.role == "owner" and not _owners_left(db, farm_id, user_id):
+        raise ValueError("A farm needs an owner: make someone else owner first.")
+    db.delete(m)
+    for s in db.scalars(select(LoginSession).where(LoginSession.user_id == user_id, LoginSession.farm_id == farm_id)):
+        s.farm_id = None  # their browser falls back to another farm of theirs, if any

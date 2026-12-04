@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}Set a new password · Apple Pi{% endblock %}
+{% block bare %}
+<div class="ap-login ap-stack">
+  <a class="ap-brand" href="/login">{{ mark(36) }}<span>Apple Pi</span></a>
+  <section class="ap-card ap-stack">
+  {% if not ok %}
+    <h1 class="ap-heading">This link doesn't work any more</h1>
+    <p class="ap-body">It was used already, or it's too old. <a href="/forgot">Ask for a new one</a>.</p>
+  {% else %}
+    <h1 class="ap-heading">Set a new password</h1>
+    {% if error %}<div class="ap-callout crit" role="alert">{{ icon('info') }}<p>{{ error }}</p></div>{% endif %}
+    <form class="ap-stack" method="post" action="/reset/{{ token }}">{{ csrf_field }}
+      <input type="text" name="username" value="{{ email }}" autocomplete="username" hidden>
+      <label class="ap-field"><span>New password for {{ email }}</span><input type="password" name="password" autocomplete="new-password" required minlength="{{ min_password }}" maxlength="200" autofocus><small>At least {{ min_password }} characters. This logs you out everywhere else.</small></label>
+      <button class="ap-btn primary" type="submit">Save and log in</button>
+    </form>
+  {% endif %}
+  </section>
+</div>
+{% endblock %}

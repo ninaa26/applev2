@@ -13,7 +13,18 @@ from sqlalchemy import select
 from sentinel_server import auth, services
 from sentinel_server.app import create_app
 from sentinel_server.db import session_scope
-from sentinel_server.models import Capture, Detection, Farm, Membership, PendingCamera, Track, Trap, User, utcnow
+from sentinel_server.models import (
+    Capture,
+    Detection,
+    Farm,
+    Invite,
+    Membership,
+    PendingCamera,
+    Track,
+    Trap,
+    User,
+    utcnow,
+)
 
 PASSWORD = "correct horse battery"
 
@@ -34,6 +45,8 @@ def _farm(client: TestClient, db_farm: str, owner: str, prefix: str) -> dict:
         key = services.create_trap(db, f"{prefix}C", "Camera", lure="CM", kind="esp32", hub_id=f"{prefix}H",
                                    farm_id=farm_id)
         db.add(PendingCamera(code=f"{prefix}0000"[:6], hub_id=f"{prefix}H"))
+        auth.invite(db, farm_id, f"new-{prefix}@farm.test", "scout")
+        invite_id = db.scalar(select(Invite.id).where(Invite.farm_id == farm_id))
     meta = {"capture_uid": f"{prefix}1", "trap_id": f"{prefix}C", "captured_at": datetime.now(UTC).isoformat()}
     r = client.post("/api/v1/captures", headers={"Authorization": f"Bearer {key}"},
                     files={"image": ("a.jpg", _jpeg(), "image/jpeg")}, data={"meta": json.dumps(meta)})
@@ -50,7 +63,7 @@ def _farm(client: TestClient, db_farm: str, owner: str, prefix: str) -> dict:
         db.flush()
         return {"farm_id": farm_id, "trap_id": f"{prefix}C", "hub_id": f"{prefix}H", "capture_id": cap.id,
                 "track_id": track.id, "detection_id": det.id, "code": f"{prefix}0000"[:6],
-                "media": f"/media/{cap.image_path}", "owner": owner}
+                "media": f"/media/{cap.image_path}", "owner": owner, "user_id": user.id, "invite_id": invite_id}
 
 
 @pytest.fixture
@@ -76,7 +89,7 @@ def _routes(app, ids: dict) -> list[tuple[str, str]]:
     out = []
     for route in app.routes:
         path, methods = getattr(route, "path", ""), getattr(route, "methods", None) or set()
-        if "{" not in path or path.startswith(("/api/v1/hub/", "/media", "/static")):
+        if "{" not in path or path.startswith(("/api/v1/hub/", "/media", "/static", "/invite/", "/reset/")):
             continue
         filled = re.sub(r"\{(\w+)(?::\w+)?\}", lambda m: str(ids.get(m.group(1), "remove")), path)
         out += [(method, filled) for method in sorted(methods & {"GET", "POST"})]

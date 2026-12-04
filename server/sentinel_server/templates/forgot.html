@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}Forgot your password · Apple Pi{% endblock %}
+{% block bare %}
+<div class="ap-login ap-stack">
+  <a class="ap-brand" href="/login">{{ mark(36) }}<span>Apple Pi</span></a>
+  <section class="ap-card ap-stack">
+    <h1 class="ap-heading">Set a new password</h1>
+    {% if not mail %}
+    <p class="ap-body">This server can't send email yet. Ask your farm's owner: on their People page they can make you a link to set a new password.</p>
+    {% elif sent_to %}
+    <div class="ap-callout ok" role="status">{{ icon('mail') }}<p>If {{ sent_to }} has an account, we've emailed it a link. It works once, for an hour. Check your spam folder if it isn't there in a few minutes.</p></div>
+    {% else %}
+    <form class="ap-stack" method="post" action="/forgot">{{ csrf_field }}
+      <label class="ap-field"><span>Your email</span><input type="email" name="email" autocomplete="username" required maxlength="254" autofocus></label>
+      <button class="ap-btn primary" type="submit">Email me a link</button>
+    </form>
+    {% endif %}
+    <p class="ap-caption"><a href="/login">Back to log in</a></p>
+  </section>
+</div>
+{% endblock %}

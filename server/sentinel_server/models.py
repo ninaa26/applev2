@@ -288,6 +288,35 @@ class Farm(Base):
     public: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
+class Invite(Base):
+    """Someone asked to join a farm with a role. The link in their email holds a random token; only its
+    SHA-256 is kept. Good for INVITE_DAYS, once."""
+
+    __tablename__ = "invites"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    farm_id: Mapped[int] = mapped_column(ForeignKey("farms.id"), index=True)
+    email: Mapped[str] = mapped_column(String(254))
+    role: Mapped[str] = mapped_column(String(16))
+    invited_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    farm: Mapped[Farm] = relationship()
+
+
+class PasswordReset(Base):
+    """A link to set a new password, sent to the account's email (or made by a farm owner to pass on). Only
+    the token's SHA-256 is kept; good for an hour (a day when an owner made it), once."""
+
+    __tablename__ = "password_resets"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class Membership(Base):
     """A person's role on one farm (ROLES)."""
 

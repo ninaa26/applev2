@@ -53,6 +53,16 @@ class Settings:
     hub_offline_after_min: float = field(default_factory=lambda: float(os.environ.get("SENTINEL_HUB_OFFLINE_AFTER_MIN", "30")))
     # Empty = the dashboard is open to anyone who can reach the port. Set it to ask for a password (any user name).
     dashboard_password: str = field(default_factory=lambda: os.environ.get("SENTINEL_DASHBOARD_PASSWORD", ""))
+    # Email for invites and password resets. No host: nothing is sent; the page shows the link to pass on
+    # yourself, and a copy of each message goes to data_dir/outbox/.
+    smtp_host: str = field(default_factory=lambda: os.environ.get("SENTINEL_SMTP_HOST", ""))
+    smtp_port: int = field(default_factory=lambda: int(os.environ.get("SENTINEL_SMTP_PORT", "587")))
+    smtp_user: str = field(default_factory=lambda: os.environ.get("SENTINEL_SMTP_USER", ""))
+    smtp_password: str = field(default_factory=lambda: os.environ.get("SENTINEL_SMTP_PASSWORD", ""))
+    mail_from: str = field(default_factory=lambda: os.environ.get("SENTINEL_MAIL_FROM", ""))
+    # The address people open the site at, for links in emails (e.g. https://applepi.example); empty: the
+    # address the page that sent it was opened at.
+    public_url: str = field(default_factory=lambda: os.environ.get("SENTINEL_PUBLIC_URL", "").rstrip("/"))
 
     def __post_init__(self):
         self.data_dir = self.data_dir.resolve()

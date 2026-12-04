@@ -38,6 +38,7 @@
       {% if can.manage %}
       <span class="ap-label">Manage</span>
       <a href="/manage" {{ 'aria-current="page"' if nav == 'manage' }}>{{ icon('settings-2') }}Set up traps</a>
+      {% if can.people and viewer.farm_id %}<a href="/people" {{ 'aria-current="page"' if nav == 'people' }}>{{ icon('users') }}People</a>{% endif %}
       {% endif %}
       {% if viewer.user_id %}<a class="ap-nav-account" href="/account" {{ 'aria-current="page"' if nav == 'account' }}>{{ icon('circle-user') }}Account</a>{% endif %}
       {% endif %}
