@@ -95,7 +95,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 |---|---|---|---|
 | 1 | Shell and every existing page on the design system | Apple Pi design system | done |
 | 2 | Accounts, farms and roles | Trapview, Semios, iSCOUT | done |
-| 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | blocks, lures, liners and notes done; the rest next |
+| 3 | Blocks, and lure and liner on every trap | Trapview, DTN, Cornell, Utah State | done (generation reminders wait for stage 5) |
 | 4 | Weekly catch history, tiles and export | Cornell network tables, Trapview, iSCOUT | |
 | 5 | Timing chart with thresholds | Semios, NEWA, CCE | |
 | 6 | Timing rules matched to NEWA | Cornell IPM, NEWA | needs the other person's look |
@@ -212,7 +212,10 @@ In pull requests:
    address. Still to do: the nudge to change liners weekly at peak flight and after petal fall (with the
    timing stages), and turning the share covered into the glue's real limit once we have liners to
    measure it on.
-4. **The rest**: when to hang traps, swapping a camera, favourites, the pre-season list.
+4. **The rest** (done): when each pest's traps go up (on Set up traps and the pre-season list), a camera
+   waiting at a hub swapped in for a dead one (the trap keeps its name, catches and biofix), a star per
+   person that keeps traps at the top of the Orchard page, and a printable pre-season list of what each
+   trap needs (charging below 3.6 V, a lure, a liner, a camera that has gone quiet).
 
 ### 4. Weekly catch history, tiles and export
 

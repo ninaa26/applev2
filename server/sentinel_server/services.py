@@ -24,6 +24,7 @@ from .models import (
     Card,
     Event,
     Farm,
+    Favourite,
     Lure,
     Track,
     Trap,
@@ -344,6 +345,54 @@ def liner_fullness(db: Session, card: Card | None) -> dict | None:
     return {"n": n, "limit": CARD_FULL_DETECTIONS, "share": min(1.0, n / CARD_FULL_DETECTIONS),
             "covered": min(1.0, sum(boxes) / area) if area else None, "full": n >= CARD_FULL_DETECTIONS,
             "at": cap.captured_at}
+
+
+BATTERY_LOW_V = 3.6  # one Li-ion cell at roughly a fifth left; not yet measured on our cameras
+
+# When each pest's traps go up (Cornell): CM by bloom, OFM by pink, OBLR by June 1 (about 700 DD43 from Jan 1).
+HANG_BY = {"CM": "by bloom", "OFM": "by pink", "OBLR": "by June 1, or about 700 degree days (base 43 °F) from Jan 1"}
+
+
+def starred(db: Session, user_id: int | None) -> set[str]:
+    return set(db.scalars(select(Favourite.trap_id).where(Favourite.user_id == user_id))) if user_id else set()
+
+
+def toggle_star(db: Session, user_id: int, trap_id: str) -> bool:
+    """Star the trap for this person, or unstar it; True when it is now starred."""
+    row = db.get(Favourite, (user_id, trap_id))
+    if row is not None:
+        db.delete(row)
+        return False
+    db.add(Favourite(user_id=user_id, trap_id=trap_id))
+    return True
+
+
+def preseason(db: Session, farms: Farms = None) -> list[dict]:
+    """Every camera trap with what it needs before the season: charging, a lure, a liner, or a look because
+    it has gone quiet. Traps that need something come first."""
+    out: list[tuple[tuple, dict[str, Any]]] = []
+    for trap in camera_traps(db, farms):
+        health = trap_health(db, trap)
+        card = open_card(db, trap.id)
+        lure = lure_status(db, trap)
+        full = liner_fullness(db, card)
+        battery = health["last"].battery_v if health.get("last") else None
+        needs = []
+        if battery is not None and battery < BATTERY_LOW_V:
+            needs.append(f"Charge the battery ({battery:.2f} V)")
+        if health["state"] in ("offline", "never"):
+            needs.append("Check the camera: no recent photo")
+        if lure["state"] == "none":
+            needs.append("Put in a lure and record it")
+        elif lure["state"] in ("overdue", "soon"):
+            needs.append(f"New lure ({lure['label']}, due {lure['due'].strftime('%b %-d')})")
+        if card is None:
+            needs.append("Put in a liner and record it")
+        elif (full and full["full"]) or (utcnow() - card.installed_at).days > get_settings().liner_max_days:
+            needs.append("New liner")
+        key = (not needs, trap.block.name if trap.block else "~", trap.id)
+        out.append((key, {"trap": trap, "needs": needs, "battery": battery, "lure": lure}))
+    return [row for _, row in sorted(out, key=lambda kr: kr[0])]
 
 
 NOTE_KINDS = {"note": "Note", "spray": "Spray", "upkeep": "Trap fixed or moved"}

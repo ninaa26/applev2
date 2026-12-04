@@ -171,6 +171,26 @@ def add_waiting_camera(db: Session, code: str, trap_id: str, name: str = "", blo
     return trap
 
 
+def swap_waiting_camera(db: Session, code: str, trap: Trap, farms: services.Farms = None) -> Trap:
+    """A camera waiting near a hub takes the place of a trap's dead one: the trap keeps its id, name, catches
+    and biofix, and the new camera gets a new key through its hub (the old camera's key stops working)."""
+    row = db.get(PendingCamera, normalise_code(code))
+    if row is None or row.trap_id is not None or row not in waiting_cameras(db, farms):
+        raise ValueError(f"no camera {code} is waiting to be added")
+    if trap.kind != "esp32" or trap.retired_at is not None:
+        raise ValueError("Only an ESP32 camera in the orchard can be swapped for a new one.")
+    hub = db.get(Trap, row.hub_id)
+    if hub is None or hub.farm_id != trap.farm_id:
+        raise ValueError("The new camera is near another farm's hub.")
+    key = services.new_api_key()
+    trap.api_key_hash = services.hash_key(key)
+    trap.hub_id, trap.firmware_version, trap.firmware_target = row.hub_id, row.fw or None, None
+    row.trap_id, row.api_key = trap.id, key
+    db.add(Event(trap_id=trap.id, kind="camera_swapped", payload={"note": f"new camera {row.code} via {row.hub_id}"}))
+    db.flush()
+    return trap
+
+
 # ------------------------------------------------------------------ hubs claiming their key
 
 HUB_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # no 0/O, 1/I/L: read off a sticker

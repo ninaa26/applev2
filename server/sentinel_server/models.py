@@ -368,6 +368,14 @@ class Lure(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class Favourite(Base):
+    """A trap someone starred: it goes to the top of their lists."""
+
+    __tablename__ = "favourites"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    trap_id: Mapped[str] = mapped_column(ForeignKey("traps.id"), primary_key=True)
+
+
 class Invite(Base):
     """Someone asked to join a farm with a role. The link in their email holds a random token; only its
     SHA-256 is kept. Good for INVITE_DAYS, once."""

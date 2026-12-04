@@ -8,7 +8,8 @@
 <header class="ap-pagehead">
   <div>
     <a class="ap-back" href="/">Orchard</a>
-    <h1 class="ap-title">{{ trap.name or trap.id }}</h1>
+    <div class="ap-titlerow"><h1 class="ap-title">{{ trap.name or trap.id }}</h1>
+    {% if viewer.user_id %}<form method="post" action="/traps/{{ trap.id }}/star">{{ csrf_field }}<button class="ap-star" type="submit" aria-pressed="{{ 'true' if starred else 'false' }}" title="{{ 'Unstar: stop keeping it at the top' if starred else 'Star: keep it at the top of the Orchard page' }}">{{ icon('star') }}<span class="ap-sr">{{ 'Starred' if starred else 'Star this trap' }}</span></button></form>{% endif %}</div>
     {% if ol %}<p class="ap-lead">{{ ol.headline }}.{% if ol.state != 'waiting' and ol.detail %} {{ ol.detail }}{% endif %}</p>{% endif %}
     <div class="ap-meta">
       {{ camera_status(health, 'last photo ') }}
