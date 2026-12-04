@@ -42,8 +42,9 @@ def _farm(client: TestClient, db_farm: str, owner: str, prefix: str) -> dict:
         user = auth.add_user(db, owner, PASSWORD, name=owner.split("@")[0].title(), farm_name=db_farm)
         farm_id = db.scalar(select(Membership.farm_id).where(Membership.user_id == user.id))
         services.create_trap(db, f"{prefix}H", "Hub", kind="hub", farm_id=farm_id)
-        key = services.create_trap(db, f"{prefix}C", "Camera", lure="CM", kind="esp32", hub_id=f"{prefix}H",
-                                   farm_id=farm_id)
+        key = services.create_trap(db, f"{prefix}C", "Camera", f"Block {prefix}", lure="CM", kind="esp32",
+                                   hub_id=f"{prefix}H", farm_id=farm_id)
+        block_id = db.get_one(Trap, f"{prefix}C").block_id
         db.add(PendingCamera(code=f"{prefix}0000"[:6], hub_id=f"{prefix}H"))
         auth.invite(db, farm_id, f"new-{prefix}@farm.test", "scout")
         invite_id = db.scalar(select(Invite.id).where(Invite.farm_id == farm_id))
@@ -63,7 +64,8 @@ def _farm(client: TestClient, db_farm: str, owner: str, prefix: str) -> dict:
         db.flush()
         return {"farm_id": farm_id, "trap_id": f"{prefix}C", "hub_id": f"{prefix}H", "capture_id": cap.id,
                 "track_id": track.id, "detection_id": det.id, "code": f"{prefix}0000"[:6],
-                "media": f"/media/{cap.image_path}", "owner": owner, "user_id": user.id, "invite_id": invite_id}
+                "media": f"/media/{cap.image_path}", "owner": owner, "user_id": user.id, "invite_id": invite_id,
+                "block_id": block_id}
 
 
 @pytest.fixture
@@ -101,7 +103,8 @@ def test_two_farms_never_see_each_others_traps(two_farms):
     routes = _routes(app, a)
     assert {p for _, p in routes} >= {f"/traps/{a['trap_id']}", f"/captures/{a['capture_id']}",
                                       f"/crops/{a['detection_id']}.jpg", f"/tracks/{a['track_id']}/review",
-                                      f"/manage/waiting/{a['code']}", f"/manage/traps/{a['trap_id']}/remove"}
+                                      f"/manage/waiting/{a['code']}", f"/manage/traps/{a['trap_id']}/remove",
+                                      f"/blocks/{a['block_id']}", f"/traps/{a['trap_id']}/block"}
     with TestClient(app) as client:
         csrf = _login(client, b["owner"])
         form = {"csrf": csrf, "label": "CM", "trap_id": "Z9", "lure": "CM", "date": ""}
@@ -115,7 +118,7 @@ def test_two_farms_never_see_each_others_traps(two_farms):
         assert client.get(b["media"]).status_code == 200
 
         # nothing of farm A on B's pages and lists
-        for page in ("/", "/review", "/manage", "/api/v1/traps", f"/traps/{b['hub_id']}"):
+        for page in ("/", "/review", "/manage", "/api/v1/traps", f"/traps/{b['hub_id']}", "/history"):
             text = client.get(page).text
             assert b["trap_id"] in text or page == "/review", page
             assert a["trap_id"] not in text and a["hub_id"] not in text and a["code"] not in text, page

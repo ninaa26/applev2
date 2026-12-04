@@ -63,7 +63,7 @@ server_url = "{{ server_url }}"</pre>
     <div class="wide"><span class="ap-code">{{ w.code }}</span> <span class="ap-caption">near hub {{ w.hub_id }}{% if w.rssi is not none %}, signal {{ w.rssi }} dBm{% endif %}, first seen {{ w.first_seen_at|ago }}</span></div>
     <label class="ap-field"><span>Trap id</span><input name="trap_id" value="{{ suggest_id }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" maxlength="32"></label>
     <label class="ap-field"><span>Name</span><input name="name" placeholder="Row 4, east end" maxlength="120"></label>
-    <label class="ap-field"><span>Block</span><input name="block" placeholder="Honeycrisp block" maxlength="120"></label>
+    <label class="ap-field"><span>Block</span><input name="block" list="block-names" placeholder="Block A" maxlength="120" autocomplete="off"></label>
     <label class="ap-field"><span>Lure</span>
       <select name="lure">{% for sp in PESTS %}<option value="{{ sp }}">{{ SPECIES_LABELS[sp] }} ({{ sp }})</option>{% endfor %}</select></label>
     <div class="end"><button class="ap-btn primary" type="submit">Add this camera</button></div>
@@ -89,7 +89,7 @@ server_url = "{{ server_url }}"</pre>
       <label class="ap-field" id="code-field"><span>Pairing code</span><input name="pair_code" placeholder="On the hub's sticker" maxlength="16" autocomplete="off"><small>Leave empty to set the hub up by hand with a key.</small></label>
       <label class="ap-field"><span>Trap id</span><input name="trap_id" value="{{ suggest_id }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" maxlength="32"></label>
       <label class="ap-field"><span>Name</span><input name="name" placeholder="Row 4, east end" maxlength="120"></label>
-      <label class="ap-field"><span>Block</span><input name="block" placeholder="Honeycrisp block" maxlength="120"></label>
+      <label class="ap-field"><span>Block</span><input name="block" list="block-names" placeholder="Block A" maxlength="120" autocomplete="off"></label>
       <label class="ap-field" id="lure-field"><span>Lure</span>
         <select name="lure">{% for sp in PESTS %}<option value="{{ sp }}">{{ SPECIES_LABELS[sp] }} ({{ sp }})</option>{% endfor %}</select></label>
       <div id="loc-field" class="wide ap-stack" style="gap:var(--space-3)">
@@ -107,6 +107,34 @@ server_url = "{{ server_url }}"</pre>
   </aside>
 </div>
 
+<datalist id="block-names">{% for b in blocks %}<option value="{{ b.name }}">{% endfor %}</datalist>
+
+<section class="ap-section" id="blocks">
+  <div class="ap-section-head"><div><h2 class="ap-heading">Blocks</h2><p class="ap-caption">Records are kept per block: its cultivar, acres and mating disruption. Typing a new block name when adding a trap makes one too.</p></div></div>
+  <div class="ap-card flush ap-tablewrap">
+  <table class="ap-table stack">
+    <thead><tr><th>Block</th><th>Cultivar</th><th>Acres</th><th>Mating disruption</th><th>Traps</th></tr></thead>
+    <tbody>
+    {% for b in blocks %}
+    <tr>
+      <td><a class="name" href="/blocks/{{ b.id }}">{{ b.name }}</a></td>
+      <td data-label="Cultivar">{{ b.cultivar or '—' }}</td>
+      <td data-label="Acres" class="one">{{ '%g'|format(b.acres) if b.acres else '—' }}</td>
+      <td data-label="Disruption">{% if b.disrupted %}<span class="ap-badge warn">Yes</span>{% if b.disruption_product %} <span class="ap-faint">{{ b.disruption_product }}</span>{% endif %}{% else %}No{% endif %}</td>
+      <td data-label="Traps" class="one">{{ b.traps|rejectattr('retired_at')|rejectattr('kind', 'equalto', 'hub')|list|length }}</td>
+    </tr>
+    {% endfor %}
+    <tr><td class="wide" colspan="5">
+      <form class="ap-inline" method="post" action="/blocks">{{ csrf_field }}
+        <label class="ap-field"><span>New block</span><input name="name" required maxlength="120" placeholder="Block D"></label>
+        <button class="ap-btn" type="submit">{{ icon('plus') }}Add block</button>
+      </form>
+    </td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
 <section class="ap-section">
   <div class="ap-section-head"><h2 class="ap-heading">Hubs and cameras</h2></div>
   {% if traps %}
@@ -117,7 +145,7 @@ server_url = "{{ server_url }}"</pre>
     {% for t in traps %}
     {% set h = health[t.id] %}
     <tr class="{{ 'retired' if t.retired_at }}">
-      <td><a class="name" href="/traps/{{ t.id }}">{{ t.id }}</a><span class="sub">{{ t.name }}{% if t.block %}, {{ t.block }}{% endif %}</span></td>
+      <td><a class="name" href="/traps/{{ t.id }}">{{ t.id }}</a><span class="sub">{{ t.name }}{% if t.block %}, <a href="/blocks/{{ t.block.id }}">{{ t.block.name }}</a>{% endif %}</span></td>
       <td data-label="Camera" class="wide">{% if t.kind == 'esp32' %}ESP32 via {{ t.hub_id }}{% if t.firmware_version %} <span class="ap-faint">fw {{ t.firmware_version }}</span>{% endif %}{% if t.firmware_target and t.firmware_target != t.firmware_version and not t.retired_at %} <span class="ap-faint">updating to {{ t.firmware_target }}</span>{% endif %}{% else %}{{ 'Hub, no camera' if t.kind == 'hub' else 'Raspberry Pi camera' }}{% set n = traps|selectattr('hub_id', 'equalto', t.id)|rejectattr('retired_at')|list|length %}{% if n %}, hub for {{ n }}{% endif %}{% endif %}</td>
       <td data-label="Lure">{{ '—' if t.kind == 'hub' else t.lure }}</td>
       <td class="wide">{% if t.retired_at %}<span class="ap-badge">Removed {{ t.retired_at|local('%b %d') }}</span>{% elif t.kind == 'hub' %}{{ hub_status(h) }}{% else %}{{ camera_status(h) }}{% endif %}</td>

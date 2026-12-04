@@ -10,6 +10,7 @@ import json
 import re
 import secrets
 import threading
+from collections import Counter
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -35,6 +36,7 @@ from .models import (
     ROLES,
     SPECIES,
     SPECIES_LABELS,
+    Block,
     Capture,
     Card,
     Detection,
@@ -148,7 +150,8 @@ EVENT_LABELS = {
     "key_replaced": "New key made", "person_invited": "Invited", "person_joined": "Joined the farm",
     "invite_cancelled": "Invite cancelled", "role_changed": "Role changed", "person_removed": "Taken off the farm",
     "reset_link_made": "Password reset link made", "shared": "Shown on the public address",
-    "unshared": "No longer on the public address",
+    "unshared": "No longer on the public address", "block_added": "Block added", "block_changed": "Block changed",
+    "trap_moved": "Moved to a block",
 }
 # The stylesheet's URL carries a hash of its contents, so a deploy never leaves a browser on a cached old copy.
 CSS_V = hashlib.sha256((HERE / "static" / "app.css").read_bytes()).hexdigest()[:12]
@@ -300,6 +303,12 @@ def create_app(start_worker: bool = False) -> FastAPI:
         if trap is None or not viewer(request).sees(trap.farm_id):
             raise HTTPException(404, what)
         return trap
+
+    def own_block(db: Session, request: Request, block_id: int) -> Block:
+        block = db.get(Block, block_id)
+        if block is None or not viewer(request).sees(block.farm_id):
+            raise HTTPException(404, "no such block")
+        return block
 
     def need(action: str):
         def check(request: Request) -> auth.Viewer:
@@ -745,6 +754,61 @@ def create_app(start_worker: bool = False) -> FastAPI:
                          payload={"note": f"{where[0]:.4f}, {where[1]:.4f}" if where[0] is not None else "cleared"}))
         return RedirectResponse(f"/traps/{trap_id}", status_code=303)
 
+    @app.post("/traps/{trap_id}/block")
+    def set_block(trap_id: str, request: Request, block: str = Form(default=""), db: Session = Depends(get_session),
+                  _: auth.Viewer = need("manage")):
+        """Put the trap in a block of its farm by name (a new name makes the block), or in none."""
+        services.move_trap(db, own_trap(db, request, trap_id), block)
+        return RedirectResponse(f"/traps/{trap_id}", status_code=303)
+
+    def block_page(request: Request, db: Session, block: Block, error: str | None = None, status_code: int = 200):
+        traps = [t for t in block.traps if t.retired_at is None and t.kind != "hub"]
+        cameras = [{"trap": t, "health": services.trap_health(db, t)} for t in traps]
+        per_species = Counter(t.lure for t in traps)
+        return templates.TemplateResponse(request, "block.html", {
+            "block": block, "cameras": cameras, "per_species": [(sp, per_species[sp]) for sp in PESTS if per_species[sp]],
+            "advice": services.block_advice(block), "error": error,
+        }, status_code=status_code)
+
+    @app.get("/blocks/{block_id}", response_class=HTMLResponse)
+    def block_view(block_id: int, request: Request, db: Session = Depends(get_session)):
+        return block_page(request, db, own_block(db, request, block_id))
+
+    @app.post("/blocks")
+    def block_add(request: Request, name: str = Form(...), db: Session = Depends(get_session),
+                  v: auth.Viewer = need("manage")):
+        if v.farm_id is None:
+            raise HTTPException(422, "Pick a farm first: a block belongs to one.")
+        block = services.block_named(db, v.farm_id, name)
+        if block is None:
+            raise HTTPException(422, "A block needs a name.")
+        return RedirectResponse(f"/blocks/{block.id}", status_code=303)
+
+    @app.post("/blocks/{block_id}", response_class=HTMLResponse)
+    def block_edit(block_id: int, request: Request, name: str = Form(default=""), cultivar: str = Form(default=""),
+                   acres: str = Form(default=""), disrupted: str = Form(default=""),
+                   disruption_product: str = Form(default=""), disrupted_on: str = Form(default=""),
+                   db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
+        block = own_block(db, request, block_id)
+        try:
+            area = float(acres) if acres.strip() else None
+            if area is not None and not 0 < area < 100_000:
+                raise ValueError
+        except ValueError:
+            return block_page(request, db, block, "Acres must be a number, like 6.5.", 422)
+        try:
+            since = datetime.strptime(disrupted_on, "%Y-%m-%d").date() if disrupted_on.strip() else None
+        except ValueError:
+            return block_page(request, db, block, "The date the dispensers went up must be a date.", 422)
+        try:
+            services.update_block(db, block, name=name, cultivar=" ".join(cultivar.split())[:120], acres=area,
+                                  disrupted=bool(disrupted), disruption_product=" ".join(disruption_product.split())[:120],
+                                  disrupted_on=since)
+        except ValueError as e:
+            db.rollback()
+            return block_page(request, db, db.get_one(Block, block_id), str(e), 422)
+        return RedirectResponse(f"/blocks/{block_id}", status_code=303)
+
     @app.post("/traps/{trap_id}/request-photo")
     def request_photo(trap_id: str, request: Request, db: Session = Depends(get_session),
                       _: auth.Viewer = need("act")):
@@ -839,6 +903,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "health": services.trap_health(db, trap), "card": services.open_card(db, trap_id),
             "pheno": services.phenology_status(db, trap), "pending": len(services.pending_reviews(db, trap_id)),
             "checks": services.spot_checks(db, trap_id), "today": services.local_date(utcnow()),
+            "blocks": services.blocks(db, frozenset({trap.farm_id}) if trap.farm_id else None),
         })
 
     @app.get("/traps/{trap_id}/photos", response_class=HTMLResponse)
@@ -864,6 +929,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "server_url": str(request.base_url).rstrip("/"), "waiting": fleet.waiting_cameras(db, viewer(request).farms),
             "firmware": list(db.scalars(select(Firmware).order_by(Firmware.uploaded_at.desc()))),
             "esp32s": [t for t in traps if t.kind == "esp32" and t.retired_at is None],
+            "blocks": services.blocks(db, viewer(request).farms),
         }, status_code=status_code)
 
     @app.get("/manage", response_class=HTMLResponse)

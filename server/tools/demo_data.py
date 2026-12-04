@@ -24,7 +24,7 @@ from sqlalchemy import select
 
 from sentinel_server import auth, services
 from sentinel_server.db import init_db, session_scope
-from sentinel_server.models import Capture, Card, Detection, Event, Track, Trap, WeatherDay, utcnow
+from sentinel_server.models import Block, Capture, Card, Detection, Event, Track, Trap, WeatherDay, utcnow
 from sentinel_server.settings import get_settings
 
 W, H = 640, 480
@@ -33,13 +33,16 @@ DEMO_PASSWORD = "apple-pi-demo"  # noqa: S105  # a made-up orchard on a laptop, 
 
 # id, name, block, lure, lat, lon, days since first catch (None: too few to set a biofix), catches a week
 TRAPS = [
-    ("T1", "North gate", "Block A, Honeycrisp", "CM", 42.4452, -76.4611, 20, 6),
-    ("T2", "Pond row", "Block A, Honeycrisp", "CM", 42.4447, -76.4598, 8, 3),
-    ("T3", "Peach edge", "Block B, Gala", "OFM", 42.4439, -76.4620, 11, 9),
-    ("T4", "Hedgerow", "Block B, Gala", "OBLR", 42.4431, -76.4606, None, 1),
-    ("T5", "Packing shed", "Block C, McIntosh", "OFM", 42.4424, -76.4589, 26, 4),
-    ("T6", "Top of the hill", "Block C, McIntosh", "CM", 42.4418, -76.4575, 15, 5),
+    ("T1", "North gate", "Block A", "CM", 42.4452, -76.4611, 20, 6),
+    ("T2", "Pond row", "Block A", "CM", 42.4447, -76.4598, 8, 3),
+    ("T3", "Peach edge", "Block B", "OFM", 42.4439, -76.4620, 11, 9),
+    ("T4", "Hedgerow", "Block B", "OBLR", 42.4431, -76.4606, None, 1),
+    ("T5", "Packing shed", "Block C", "OFM", 42.4424, -76.4589, 26, 4),
+    ("T6", "Top of the hill", "Block C", "CM", 42.4418, -76.4575, 15, 5),
 ]
+
+# name, cultivar, acres, mating disruption product ("" for none)
+BLOCKS = [("Block A", "Honeycrisp", 6.5, ""), ("Block B", "Gala", 12.0, "Isomate CM/OFM TT"), ("Block C", "McIntosh", 4.0, "")]
 
 
 def blank_photo(path: Path) -> None:
@@ -67,9 +70,14 @@ def main() -> None:
             db.add(WeatherDay(source="newa:Demo", day=day, tmax_f=72 + rnd.uniform(-6, 6), tmin_f=52 + rnd.uniform(-4, 4)))
         db.add(Trap(id="H1", name="Barn hub", kind="hub", lure="CM", api_key_hash=services.hash_key("demo-H1"),
                     last_seen_at=now - timedelta(minutes=2), lat=42.4440, lon=-76.4600))
+        blocks = {name: Block(name=name, cultivar=cultivar, acres=acres, disrupted=product != "", disruption_product=product,
+                              disrupted_on=services.local_date(now) - timedelta(days=50) if product else None)
+                  for name, cultivar, acres, product in BLOCKS}
+        db.add_all(blocks.values())
+        db.flush()
         for tid, name, block, lure, lat, lon, first, per_week in TRAPS:
             offline, failed, old_liner = tid == "T5", tid == "T6", tid == "T4"
-            trap = Trap(id=tid, name=name, block=block, lure=lure, kind="esp32", hub_id="H1", lat=lat, lon=lon,
+            trap = Trap(id=tid, name=name, block_id=blocks[block].id, lure=lure, kind="esp32", hub_id="H1", lat=lat, lon=lon,
                         api_key_hash=services.hash_key(f"demo-{tid}"), firmware_version="1.4.0",
                         created_at=now - timedelta(days=45))
             db.add(trap)
