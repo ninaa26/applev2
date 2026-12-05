@@ -13,6 +13,7 @@
     .tc-missing{fill:none;stroke:var(--muted,#483d37);stroke-dasharray:2 2;opacity:.7}
     .tc-n{fill:var(--muted,#483d37);font-size:10px;text-anchor:middle}
     .tc-dd{fill:none;stroke:var(--moss,#4b5e0e);stroke-width:2.2}
+    .tc-newa{fill:none;stroke:var(--ink,#251c16);opacity:.6;stroke-width:2;stroke-dasharray:1 4;stroke-linecap:round}
     .tc-proj{fill:none;stroke:var(--moss,#4b5e0e);stroke-width:2.2;stroke-dasharray:3 4}
     .tc-ms{fill:var(--moss,#4b5e0e)}.tc-ms-t{fill:var(--moss,#4b5e0e);font-size:10.5px;font-weight:600}
     .tc-line{stroke-width:1.5;stroke-dasharray:6 4}.tc-line.watch{stroke:var(--rose,#c96f7d)}.tc-line.act{stroke:var(--red,#b2361f)}
@@ -42,6 +43,7 @@
   </g>
   <g class="s-thresholds">{% for l in g.lines %}<line class="tc-line {{ l.kind }}" x1="{{ g.left }}" x2="{{ g.left + g.plot_w }}" y1="{{ '%.1f'|format(l.y) }}" y2="{{ '%.1f'|format(l.y) }}"/><text class="tc-line-t {{ l.kind }}" x="{{ g.left + 4 }}" y="{{ '%.1f'|format(l.y - 4) }}">{{ l.kind|capitalize }} {{ l.v|round(1)|replace('.0', '') }}</text>{% endfor %}</g>
   <g class="s-dd">
+    {% if g.station_path %}<path class="tc-newa s-newa" d="{{ g.station_path }}"><title>NEWA {{ c.station.name }}, {{ c.station.km }} km away</title></path>{% endif %}
     {% if g.dd_path %}<path class="tc-dd" d="{{ g.dd_path }}"/>{% endif %}
     {% if g.proj_path %}<path class="tc-proj" d="{{ g.proj_path }}"/>{% endif %}
     {% for m in g.milestones %}<circle class="tc-ms" cx="{{ '%.1f'|format(m.x) }}" cy="{{ '%.1f'|format(m.y) }}" r="3.5"><title>{{ m.text }}: {{ m.on.strftime('%b %-d') }}{{ ', projected' if m.projected }}</title></circle>{% if not g.narrow %}<text class="tc-ms-t" x="{{ '%.1f'|format(m.x - 6) }}" y="{{ '%.1f'|format(m.ty) }}" text-anchor="end" paint-order="stroke" stroke="var(--surface,#fff)" stroke-width="3">{{ m.text }}</text>{% endif %}{% endfor %}
