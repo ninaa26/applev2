@@ -898,7 +898,16 @@ def create_app(start_worker: bool = False) -> FastAPI:
                     n = r.counts[w]
                     levels[(r.trap.id, w)] = rl.level(None if n is None else n * 7 if per_day else n, w)
         doubt = health.count_doubts(db, shown, {w: (w - timedelta(days=6), w) for w in weeks})
+        # The pest across the orchard, from the first week shown (or the first photo of the season) to today.
+        oc_start = weeks[0] - timedelta(days=6)
+        if span == "season":
+            firsts = [d for t in shown if (d := services.first_photo_day(db, t.id, today.year))]
+            if firsts:  # from the Monday of the week the first trap went out
+                oc_start = max(oc_start, min(firsts) - timedelta(days=min(firsts).weekday()))
+        oc = chart.build_orchard(db, shown, species, oc_start, today)
         return templates.TemplateResponse(request, "weeks.html", {
+            "oc": oc, "oc_narrow": chart.geometry(oc, 360) if oc else None,
+            "oc_wide": chart.geometry(oc, 860) if oc else None,
             "levels": levels, "doubt": doubt, "threshold": thresholds.for_block(None, species),
             "no_threshold": thresholds.NO_THRESHOLD.get(species), "small_trap_note": thresholds.SMALL_TRAP_NOTE,
             "species": species, "lures": lures, "per_day": per_day, "span": span, "weeks": weeks, "today": today,

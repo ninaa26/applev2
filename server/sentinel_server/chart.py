@@ -10,7 +10,7 @@ and a wide screen, so the labels stay readable on a phone instead of shrinking w
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -87,6 +87,8 @@ class Chart:
     temps: dict[date, tuple[float, float]] = field(default_factory=dict)  # each day's high and low, °F
     temps_forecast: set[date] = field(default_factory=set)  # which of those are forecast
     stages: list[tuple[date, date, str]] = field(default_factory=list)  # from, to, name
+    title: str = ""  # set for the orchard's chart: what it is, in place of the trap's name
+    n_traps: int = 1  # how many traps the bars average over
 
     @property
     def last_day(self) -> date:
@@ -115,10 +117,10 @@ def period_dates(period: str, today: date, start: date | None = None, end: date 
     return today - timedelta(days=(7 if period == "7" else 30) - 1), today
 
 
-def build(db: Session, trap: Trap, start: date, end: date, mode: str = "daily") -> Chart:
+def build(db: Session, trap: Trap, start: date, end: date, mode: str = "daily", unit: str = "") -> Chart:
     today = local_date(utcnow())
     mode = mode if mode in MODES else "daily"
-    unit = "week" if (end - start).days > 62 else "day"
+    unit = unit if unit in ("day", "week") else "week" if (end - start).days > 62 else "day"
     if unit == "week":
         mode = "daily" if mode == "avg" else mode
     seen = catches.watched_days(db, trap.id, start - timedelta(days=6), end)
@@ -243,6 +245,37 @@ def build(db: Session, trap: Trap, start: date, end: date, mode: str = "daily") 
     chart.bands = [(max(a, start), min(b, chart.last_day), text) for a, b, text in chart.bands
                    if b >= start and a <= chart.last_day]
     return chart
+
+
+def build_orchard(db: Session, traps: list[Trap], pest: str, start: date, end: date) -> Chart | None:
+    """One chart for a pest across the orchard: each week's bar is the average per trap over the traps with a
+    photo that week (traps are never added together), drawn against Cornell's thresholds. Degree days, stage,
+    temperatures and biofix are those of the trap whose biofix came first (the farm's earliest), and the first
+    catch is the earliest of any trap."""
+    traps = [t for t in traps if t.lure == pest]
+    if not traps:
+        return None
+    charts = [build(db, t, start, end, "daily", unit="week") for t in traps]
+    base = min(charts, key=lambda c: (c.biofix is None, c.biofix or date.max, c.trap.id))
+    later_from = thresholds.rule(db, base.trap).later_from
+    fig = thresholds.for_block(None, pest)
+    bars = []
+    for i, b in enumerate(base.bars):
+        week = [c.bars[i] for c in charts]
+        seen = [w.n for w in week if w.n is not None]
+        n = round(sum(seen) / len(seen), 1) if seen else None
+        later = later_from is not None and b.end > later_from
+        bars.append(Bar(b.start, b.end, n, sum(w.sure for w in week), sum(w.unsure for w in week), today=b.today,
+                        level=thresholds.level(n, pest, None, later_flight=later).state))
+    firsts = [m for c in charts for m in c.markers if m.kind == "first"]
+    markers = ([min(firsts, key=lambda m: m.on)] if firsts else []) + [m for m in base.markers if m.kind == "biofix"]
+    lines = []
+    if fig:
+        later = later_from is not None and "act_later" in fig
+        lines = [(fig["watch_later" if later else "watch"], "watch"), (fig["act_later" if later else "act"], "act")]
+    return replace(base, bars=bars, markers=sorted(markers, key=lambda m: m.on), bands=[], lines=lines,
+                   title=f"{phenology.MODELS[pest].name if pest in phenology.MODELS else pest}, average per trap "
+                         f"over {len(traps)} trap{'s' if len(traps) != 1 else ''}", n_traps=len(traps))
 
 
 def span_temps(temps: dict[date, tuple[float, float]], a: date, b: date) -> tuple[float, float] | None:

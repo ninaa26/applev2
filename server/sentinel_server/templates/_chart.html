@@ -2,7 +2,7 @@
    fallbacks so the downloaded picture looks the same on its own. #}
 {% macro timing_svg(c, g, trap_id, standalone=false) -%}
 <svg class="ap-tchart{{ ' narrow' if g.narrow else ' wide' }}" viewBox="0 0 {{ g.width }} {{ g.height }}" width="{{ g.width if standalone else '100%' }}"{% if standalone %} height="{{ g.height }}" xmlns="http://www.w3.org/2000/svg"{% endif %} role="img" aria-labelledby="tc-title-{{ g.width }}" font-family="Hanken Grotesk, -apple-system, Segoe UI, sans-serif">
-  <title id="tc-title-{{ g.width }}">{{ SPECIES_LABELS[c.trap.lure] }} catches at {{ c.trap.name or c.trap.id }}, {{ c.start.strftime('%b %-d') }} to {{ c.end.strftime('%b %-d') }}{% if c.dd %}, with degree days since biofix{% endif %}. Every number is listed in the table under the chart.</title>
+  <title id="tc-title-{{ g.width }}">{% if c.title %}{{ c.title }}{% else %}{{ SPECIES_LABELS[c.trap.lure] }} catches at {{ c.trap.name or c.trap.id }}{% endif %}, {{ c.start.strftime('%b %-d') }} to {{ c.end.strftime('%b %-d') }}{% if c.dd %}, with degree days since biofix{% endif %}. Every number is listed in the table under the chart.</title>
   <style>
     .tc-axis{fill:var(--faint,#5e534c);font-size:11px}
     .tc-grid{stroke:var(--rule,#e3dbd0);stroke-width:1}
@@ -36,7 +36,7 @@
   <g class="s-bars">
   {% for b in g.bars %}{% set bar = b.bar %}
     {% if b.missing %}<rect class="tc-missing" x="{{ '%.1f'|format(b.x) }}" y="{{ g.base_y - 6 }}" width="{{ '%.1f'|format([b.w, 1]|max) }}" height="6"><title>{{ bar.label }}: no usable photo</title></rect>
-    {% else %}<a href="/traps/{{ trap_id }}/photos?from={{ bar.start.isoformat() }}&amp;to={{ bar.end.isoformat() }}"><rect class="tc-bar{{ ' today' if bar.today }}{{ ' lvl-' ~ bar.level if bar.level }}" x="{{ '%.1f'|format(b.x) }}" y="{{ '%.1f'|format(b.y) }}" width="{{ '%.1f'|format([b.w, 1]|max) }}" height="{{ '%.1f'|format(b.h) }}"><title>{{ bar.label }}: {{ bar.n|round(1)|replace('.0', '') }}{% if bar.unsure %} ({{ bar.unsure }} not yet confirmed){% endif %}{% if bar.today %}, not over yet{% endif %}</title></rect>{% if b.h_unsure %}<rect class="tc-unsure" x="{{ '%.1f'|format(b.x) }}" y="{{ '%.1f'|format(b.y) }}" width="{{ '%.1f'|format([b.w, 1]|max) }}" height="{{ '%.1f'|format(b.h_unsure) }}" pointer-events="none"/>{% endif %}</a>
+    {% else %}<a{% if trap_id %} href="/traps/{{ trap_id }}/photos?from={{ bar.start.isoformat() }}&amp;to={{ bar.end.isoformat() }}"{% endif %}><rect class="tc-bar{{ ' today' if bar.today }}{{ ' lvl-' ~ bar.level if bar.level }}" x="{{ '%.1f'|format(b.x) }}" y="{{ '%.1f'|format(b.y) }}" width="{{ '%.1f'|format([b.w, 1]|max) }}" height="{{ '%.1f'|format(b.h) }}"><title>{{ bar.label }}: {{ bar.n|round(1)|replace('.0', '') }}{% if bar.unsure %} ({{ bar.unsure }} not yet confirmed){% endif %}{% if bar.today %}, not over yet{% endif %}</title></rect>{% if b.h_unsure %}<rect class="tc-unsure" x="{{ '%.1f'|format(b.x) }}" y="{{ '%.1f'|format(b.y) }}" width="{{ '%.1f'|format([b.w, 1]|max) }}" height="{{ '%.1f'|format(b.h_unsure) }}" pointer-events="none"/>{% endif %}</a>
       {% if b.show_n %}<text class="tc-n" x="{{ '%.1f'|format(b.x + b.w / 2) }}" y="{{ '%.1f'|format(b.label_y) }}">{{ bar.n|round(1)|replace('.0', '') }}</text>{% endif %}{% endif %}
   {% endfor %}
   </g>
