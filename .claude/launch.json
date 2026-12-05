@@ -54,6 +54,14 @@
         "cd design/schematics && exec python3 -m http.server 8790 --bind 127.0.0.1"
       ],
       "port": 8790
+    },
+    {
+      "name": "esp32-usb-view",
+      "runtimeExecutable": "/Users/ninaiscool/.local/share/uv/tools/platformio/bin/python",
+      "runtimeArgs": [
+        "/private/tmp/claude-501/-Users-ninaiscool-Developer-Active-applev2--claude-worktrees-esp32-cam-live-view-b67f78/db53841b-d25f-4eaa-b5ae-128211066e25/scratchpad/usb_viewer.py"
+      ],
+      "port": 8771
     }
   ]
 }
