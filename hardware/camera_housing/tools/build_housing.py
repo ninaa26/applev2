@@ -59,9 +59,9 @@ LEG = 2.6                      # clip leg and loop thickness
 GAP = 0.25                     # clip clearance either side of the sheet
 DEPTH = 30.0                   # how far the sheet goes into the clip
 TEETH = (0.3, 0.5, 0.7)        # ratchet teeth on the inner leg, as fractions of DEPTH down from the edge
-TOOTH = 0.5                    # how far each tooth bites past the sheet's face
+TOOTH = 0.35                   # how far each tooth bites past the sheet's face (the F370 in ABS: stiff, and its slots come small)
 FLARE = 2.4                    # the lead-in at the inner leg's end, away from the sheet
-BOLT = 3.4                     # M3 clearance holes through both legs (and the sheet, drilled to match)
+BOLT = 3.6                     # (sized for the F370 in ABS) M3 clearance holes through both legs (and the sheet, drilled to match)
 BOLT_PITCH = 50.0              # along the trap
 # the hanger: the trap hangs from it, so a solid eye on the ridge and a solid spine under the ridge to spread the pull
 SPINE = 12.0                   # the apex filled solid this far down, the full length
@@ -79,7 +79,7 @@ CAM = 4.1                      # the camera module's base, floor to back
 # the hatch: the raised floor is a drawer that slides out of the cap's +z end, through a frame 14 mm in from the end
 # (the walls and ridge carry on past it as a hood), its end plate pressing a gasket cord against the frame
 HATCH = dict(frame=3.0, top_bar=11.0, hood=11.0, plate=4.0, slide=0.4, groove=(2.0, 1.2),
-             boss=4.5, insert=4.0, screw=3.4, boss_len=8.0, handle=(32.0, 8.0, 10.0, 3.0, 0.8), pass_room=1.0, band_room=0.6, rim=1.0,
+             boss=4.5, insert=4.1, screw=3.4, boss_len=8.0, handle=(32.0, 8.0, 10.0, 3.0, 0.8), pass_room=1.0, band_room=0.6, rim=1.0,
              block=10.0, skirt=8.0, corner=(26.4, 5.0), gusset=(0.75, 4.2), top_screw=3.6, top_insert=7.0, step=0.4,
              peg=(2.5, 1.4, 0.2, 10.0))
 # Three screws, all outside the gasket's loop, so their holes can't let water in: one in the frame's top bar (top_bar:
@@ -173,7 +173,7 @@ RADIO_STEP = Path(__file__).resolve().parents[1] / "vendor" / "SX1262LoRaNode.ST
 # listing's dimension photo (17 cm overall, 1.3 cm base), so within a few tenths of a mm; the SMA parts are standard
 # (1/4-36 thread, 8 mm hex nut) with lengths traced from the same photo. It stands `at` along the trap: past the eye
 # by more than a quarter wavelength (82 mm) and over the radio's IPEX, so the pigtail is short.
-ANTENNA = dict(at=93.0, boss=16.0, rise=3.0, plate=2.0, hole=6.6, bore=10.5, csk=9.2, oring=(6.0, 1.5), seat=0.6)
+ANTENNA = dict(at=93.0, boss=16.0, rise=3.0, plate=2.0, hole=6.8, bore=10.5, csk=9.2, oring=(6.0, 1.5), seat=0.6)
 # (csk: the countersink's diameter at the top; oring: inside diameter, cross-section (6 x 1.5 mm, stretched onto the
 # 6.35 mm thread); seat: the washer's underside above the boss's top, so the washer squeezes the O-ring 0.25 mm and
 # the countersink about 0.2)

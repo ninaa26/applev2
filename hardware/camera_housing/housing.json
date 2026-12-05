@@ -90,7 +90,7 @@
    1.2
   ],
   "boss": 4.5,
-  "insert": 4.0,
+  "insert": 4.1,
   "screw": 3.4,
   "boss_len": 8.0,
   "handle": [
@@ -340,7 +340,7 @@
   "boss": 16.0,
   "rise": 3.0,
   "plate": 2.0,
-  "hole": 6.6,
+  "hole": 6.8,
   "bore": 10.5,
   "csk": 9.2,
   "oring": [

@@ -8,7 +8,7 @@ runs up its own line to the cap's floor, solid to the wall, so the outline is on
 30 mm down the panel and 2.6 mm thick, three ratchet teeth on the inner leg that ramp so the panel slides in and drop
 square so the plastic's flutes (which run along the trap, like the teeth) catch if it is pulled out, and M3 holes
 through both legs every 50 mm (five a side): drill the panels through them and bolt or pin them.
-The sheet is 2.0 mm thick, so the clip's slit is 2.5 mm wall to wall and 1.75 mm at the teeth's tips, which pinch the sheet by 0.25 mm and hold it snug.
+The sheet is 2.0 mm thick, so the clip's slit is 2.5 mm wall to wall and 1.9 mm at the teeth's tips. That's on the model: the cap is sized for an F370 in ABS, whose slots come out about 0.2 mm small, so the teeth should end up pinching the sheet a little.
 Along each side, just above the clips, a drip edge (a lip 16 mm long, angled 15° down, with a 2 mm downturn at its
 tip) sheds the water running down the roof: drops fall from its tip and land on the clip about 30 mm down the slope,
 below the bolts (18 mm down), so the roof's run-off never runs over a bolt head. The trap hangs from a solid eye on the cap's ridge, in the middle of its length: a fin 8 mm thick and 54 mm long at
@@ -113,7 +113,7 @@ The camera and the ESP32 are mounted on the drawer:
   cap). It stands upright on the ridge 93.0 mm along from the eye (more than a quarter wavelength from the hook,
   82 mm), on the SMA female bulkhead of the 10 cm u.FL pigtail that comes with it, through a Ø16 mm boss
   with a 45° flare toward both ends of the trap and a flat round top 3.0 mm above the ridge: a 2.0 mm plate with a
-  Ø6.6 mm hole, a Ø10.5 mm bore underneath for the connector's body, and a 45° countersink (Ø9.2 at the top) round
+  Ø6.8 mm hole, a Ø10.5 mm bore underneath for the connector's body, and a 45° countersink (Ø9.2 at the top) round
   the hole for an O-ring (6 mm ID × 1.5 mm, stretched onto the thread). The washer rests on the O-ring 0.6 mm above
   the boss and squeezes it into the countersink, so it seals the thread as well as the boss: in the first rain run,
   with the O-ring in a face groove outside the washer, water ran down the thread inside the washer and into the trap.
@@ -271,8 +271,8 @@ edges, the LED sleeves' tips), the camera hole's countersink running down to its
 
 | Hole | Size | Plastic round it |
 |---|---|---|
-| Cap: top hatch insert | M3 heat-set, Ø4.0 × 7 deep, in the frame's steps, 3.6 mm under the ridge's solid | 1.4 mm (to the steps' slope at its bottom) |
-| Cap: the two corner hatch inserts | M3 heat-set, Ø4.0 × 8 deep, in triangular gussets | 1.6 mm |
+| Cap: top hatch insert | M3 heat-set, Ø4.1 × 7 deep, in the frame's steps, 3.6 mm under the ridge's solid | 1.4 mm (to the steps' slope at its bottom) |
+| Cap: the two corner hatch inserts | M3 heat-set, Ø4.1 × 8 deep, in triangular gussets | 1.6 mm |
 | Drawer's end plate: the three hatch screws | Ø3.4 clearance | 1.2 mm |
 | Drawer's end plate: the pull tab's two pegs | Ø2.7 × 1.6 deep, blind (outside face) | 2.4 mm of plate left |
 | Drawer: LED clamp insert | M3 heat-set, Ø4.0 × 6 deep | 2.1 mm |
@@ -282,8 +282,8 @@ edges, the LED sleeves' tips), the camera hole's countersink running down to its
 | LED clamp bar | Ø3.4 clearance | 2.4 mm |
 | Drawer: the radio bar's two bosses | M2 pilot, Ø1.6 × 7 deep (0.8 mm of floor left under) | 2.0 mm |
 | Radio bar | Ø2.4 clearance | 1.6 mm |
-| Cap: the antenna's boss | Ø6.6 through a 2 mm plate, Ø10.5 bore below, 45° countersink to Ø9.2 on top for the O-ring | 2.75 mm round the bore |
-| Clips: bolt holes, 5 a side | Ø3.4, through both legs and the drilled panel | |
+| Cap: the antenna's boss | Ø6.8 through a 2 mm plate, Ø10.5 bore below, 45° countersink to Ø9.2 on top for the O-ring | 2.75 mm round the bore |
+| Clips: bolt holes, 5 a side | Ø3.6, through both legs and the drilled panel | |
 
 To make that so, on 2026-11-01: the drawer's floor is thickened by 1 mm underneath where the ribbon's groove runs (it
 was 0.53 mm, now 1.5); the ESP32's posts and tabs are 0.6 mm wider (1 mm round the tab's hole, from 0.6); the
@@ -317,10 +317,10 @@ On 2026-11-02, so that nothing needs supports:
 
 | Part | File | Print it | Supports | Size on the bed × height |
 |---|---|---|---|---|
-| Cap | `housing.stl` | standing on its closed far end | none, but the two corner gussets' lower ends now overhang 2.9 mm (the check's limit is 2.5): look at them on the first print | 103 × 126, 278 mm tall |
+| Cap | `housing.stl` | on the F370 in ABS, standing on its closed far end | soluble, as needed; keep the clip slots clear | 103 × 126, 278 mm tall |
 | Drawer | `drawer.stl` | standing on its end plate's outer face (use a brim: the floor is a 2 mm wall that tall) | none | 64 × 56, 265 mm tall |
 | Pull tab | `pull_tab.stl` | on its side, one dimple down | none (the dimple bridges) | 32 × 11 × 8 |
-| Camera cover | `camera_cover.stl` | plate side down | none (the ribbon slot bridges 7.6 mm) | 25 × 12 × 6 |
+| Camera cover | `camera_cover.stl` | lobes flat on the bed | none | 25 × 11 × 4.3 |
 | ESP32 clamp tab | `esp32_clamp.stl`, print 4 (they are flat, so a tab turned over fits the other side) | flat | none | 6 × 6 × 2 |
 | LED clamp bar | `led_clamp.stl` | flat | none | 37 × 8 × 2.5 |
 | Radio bar | `radio_clamp.stl` | flat | none | 37 × 5.6 × 2 |
@@ -329,7 +329,7 @@ On 2026-11-02, so that nothing needs supports:
   256 mm printer, split them across the middle (dovetail or pins, and glue), or shorten the trap's run.
 - PETG or ASA, not PLA (it creeps under the steady load and softens in the sun). 0.4 mm nozzle, 0.2 mm layers, at
   least 4 walls and 5 top and bottom layers so the cap and the end plate keep water out.
-- Holes print a little small: run a drill through the Ø1.6, Ø2.4 and Ø3.4 holes. Set the heat-set inserts with an
+- Holes print a little small: run a drill through the Ø1.6, Ø2.4, Ø3.4 and Ø3.6 holes. Set the heat-set inserts with an
   iron and its insert tip.
 - No hole has threads printed in it: M2's 0.4 mm and M3's 0.5 mm pitch are too fine for a 0.4 mm nozzle. The threads come from the
   hardware: the M2 self-tapping screws cut their own in the Ø1.6 pilots (keep them to that drill size), the M3 hatch and LED
@@ -337,7 +337,7 @@ On 2026-11-02, so that nothing needs supports:
 - The drawer slides in 0.3 mm channels: if it binds, sand the rails' tops and the lips' undersides.
 
 Hardware:
-- 4 M3 heat-set inserts (M3 × 5.7, for a Ø4.0 hole): 3 in the cap for the hatch, 1 in the drawer for the LED clamp.
+- 4 M3 heat-set inserts (M3 × 5.7, for the cap's Ø4.1 holes and the drawer's Ø4.0): 3 in the cap for the hatch, 1 in the drawer for the LED clamp.
 - 3 M3 × 10 screws for the hatch; 1 M3 × 6–8 for the LED clamp.
 - 2 M2 × 5 self-tapping screws for the camera cover, and 6 M2 × 6: 4 for the ESP32's tabs, 2 for the radio's bar.
 - The radio: a Waveshare Core1262-HF; the antenna: the Slinkdsco 915 MHz whip
