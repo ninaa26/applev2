@@ -54,6 +54,15 @@
         "cd design/schematics && exec python3 -m http.server 8790 --bind 127.0.0.1"
       ],
       "port": 8790
+    },
+    {
+      "name": "server-dashboard-boxes",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "-c",
+        "cd server && SENTINEL_DATA_DIR=data/dev SENTINEL_CLASSIFIER=none exec .venv/bin/sentinel-server serve --host 127.0.0.1 --port 8017"
+      ],
+      "port": 8017
     }
   ]
 }
