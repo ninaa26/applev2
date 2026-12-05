@@ -162,6 +162,7 @@ def _ago(dt: datetime | None) -> str:
 templates.env.filters["local"] = _local
 templates.env.filters["ago"] = _ago
 templates.env.filters["fromiso"] = datetime.fromisoformat
+templates.env.filters["week_temps"] = chart.span_temps
 # What each event means, in a grower's words (Event.kind).
 EVENT_LABELS = {
     "new_card": "New liner", "new_card_ignored": "Not a new liner after all: the same insects are still there",

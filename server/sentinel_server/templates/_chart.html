@@ -21,8 +21,13 @@
     .tc-mark.first,.tc-mark.biofix{stroke:var(--ink,#251c16);stroke-dasharray:none;stroke-width:1.5}
     .tc-mark-t{fill:var(--muted,#483d37);font-size:9.5px}
     .tc-band{fill:var(--moss-soft,#e1e9d2);opacity:.7}
+    .tc-stage{fill:var(--sunk,#efe8dd);stroke:var(--surface,#fff);stroke-width:1.5}.tc-stage.alt{fill:var(--moss-soft,#e1e9d2)}
+    .tc-stage-t{fill:var(--ink,#251c16);font-size:10px;font-weight:600}
+    .tc-temp{fill:var(--rose,#c96f7d);opacity:.45}.tc-temp.fc{opacity:.2}
+    .tc-temp-frame{fill:none;stroke:var(--rule,#e3dbd0);stroke-width:1}
     .tc-today{stroke:var(--ink,#251c16);stroke-width:1}.tc-today-t{fill:var(--ink,#251c16);font-size:10px;font-weight:600}
   </style>
+  {% if g.stages %}<g class="s-stages">{% for st in g.stages %}<rect class="tc-stage{{ ' alt' if loop.index is even }}" x="{{ '%.1f'|format(st.x) }}" y="{{ g.strip_y }}" width="{{ '%.1f'|format([st.w, 1]|max) }}" height="{{ g.strip_h }}"><title>{{ st.text }}: {{ st.on.strftime('%b %-d') }} to {{ st.to.strftime('%b %-d') }}</title></rect>{% if st.show %}<text class="tc-stage-t" x="{{ '%.1f'|format(st.x + 4) }}" y="{{ g.strip_y + 11.5 }}">{{ st.text }}</text>{% endif %}{% endfor %}</g>{% endif %}
   {% for b in g.bands %}<rect class="tc-band s-bands" x="{{ '%.1f'|format(b.x) }}" y="{{ g.top }}" width="{{ '%.1f'|format(b.w) }}" height="{{ g.plot_h }}"><title>{{ b.text }}</title></rect>{% endfor %}
   {% for t in g.yticks %}<line class="tc-grid" x1="{{ g.left }}" x2="{{ g.left + g.plot_w }}" y1="{{ '%.1f'|format(t.y) }}" y2="{{ '%.1f'|format(t.y) }}"/><text class="tc-axis" x="{{ g.left - 5 }}" y="{{ '%.1f'|format(t.y + 4) }}" text-anchor="end">{{ t.text }}</text>{% endfor %}
   {% for t in g.ddticks %}<text class="tc-axis s-dd" x="{{ g.left + g.plot_w + 5 }}" y="{{ '%.1f'|format(t.y + 4) }}" fill="var(--moss,#4b5e0e)">{{ t.text }}</text>{% endfor %}
@@ -44,6 +49,9 @@
   <g class="s-events">{% for mk in g.markers %}<line class="tc-mark {{ mk.m.kind }}" x1="{{ '%.1f'|format(mk.x) }}" x2="{{ '%.1f'|format(mk.x) }}" y1="{{ g.top }}" y2="{{ g.base_y }}"><title>{{ mk.m.text }}: {{ mk.m.on.strftime('%b %-d') }}</title></line>{% endfor %}{% for f in g.flags %}<text class="tc-mark-t" x="{{ '%.1f'|format(f.x + 3) }}" y="{{ g.top + 10 + 12 * f.row }}">{{ f.text }}</text>{% endfor %}</g>
   {% if g.today_x is not none %}<line class="tc-today" x1="{{ '%.1f'|format(g.today_x) }}" x2="{{ '%.1f'|format(g.today_x) }}" y1="{{ g.top - 4 }}" y2="{{ g.base_y }}"/><text class="tc-today-t" x="{{ '%.1f'|format(g.today_x) }}" y="{{ g.top - 7 }}" text-anchor="middle">Today</text>{% endif %}
   <line class="tc-grid" x1="{{ g.left }}" x2="{{ g.left + g.plot_w }}" y1="{{ g.base_y }}" y2="{{ g.base_y }}" stroke="var(--border,#c9bfb3)"/>
-  {% for l in g.xlabels %}<text class="tc-axis" x="{{ '%.1f'|format(l.x) }}" y="{{ g.base_y + 16 }}" text-anchor="middle">{{ l.text }}</text>{% endfor %}
+  {% if g.temp %}<g class="s-temps"><rect class="tc-temp-frame" x="{{ g.left }}" y="{{ '%.1f'|format(g.temp.y) }}" width="{{ g.plot_w }}" height="{{ g.temp.h }}"/>{% for sh in g.temp.shapes %}<path class="tc-temp{{ ' fc' if sh.forecast }}" d="{{ sh.d }}"/>{% endfor %}
+    <text class="tc-axis" x="{{ g.left - 5 }}" y="{{ '%.1f'|format(g.temp.hi_y + 8) }}" text-anchor="end">{{ g.temp.hi }}°</text><text class="tc-axis" x="{{ g.left - 5 }}" y="{{ '%.1f'|format(g.temp.lo_y) }}" text-anchor="end">{{ g.temp.lo }}°</text>
+    <text class="tc-axis" x="{{ g.left + g.plot_w + 5 }}" y="{{ '%.1f'|format(g.temp.y + g.temp.h / 2 + 4) }}">°F</text></g>{% endif %}
+  {% for l in g.xlabels %}<text class="tc-axis" x="{{ '%.1f'|format(l.x) }}" y="{{ g.xlabel_y }}" text-anchor="middle">{{ l.text }}</text>{% endfor %}
 </svg>
 {%- endmacro %}

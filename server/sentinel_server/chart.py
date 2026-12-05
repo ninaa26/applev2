@@ -25,6 +25,23 @@ PERIODS = {"7": "7 days", "30": "30 days", "season": "Season"}
 MODES = {"daily": "Per day", "total": "Running total", "avg": "7-day average"}
 PROJECT_DAYS = 7  # how far past today the degree-day line is projected
 
+# The strip above the chart names the stage the pest is in, from degree days since biofix. Each stage starts at
+# one of the model's cited points (phenology.MODELS); it is named for what begins there, and earlier stages
+# can carry on under it (moths still fly while eggs hatch).
+STAGES = {
+    "CM": ((0, "1st flight"), (50, "Egg laying"), (220, "Egg hatch"), (1260, "2nd generation")),
+    "OFM": ((0, "1st flight"), (50, "Egg laying"), (200, "Egg hatch"), (965, "Next flight")),
+    "OBLR": ((0, "Flight"), (350, "Egg hatch"), (600, "Larvae in terminals")),
+}
+
+
+def stage_at(lure: str, dd: float) -> str:
+    name = ""
+    for start, label in STAGES.get(lure, ()):
+        if dd >= start:
+            name = label
+    return name
+
 
 @dataclass
 class Bar:
@@ -67,6 +84,9 @@ class Chart:
     model: phenology.PestModel | None = None
     rate: float | None = None  # DD a day this week, used for the projection when there is no forecast
     forecast: bool = False  # the projection follows Open-Meteo's forecast
+    temps: dict[date, tuple[float, float]] = field(default_factory=dict)  # each day's high and low, °F
+    temps_forecast: set[date] = field(default_factory=set)  # which of those are forecast
+    stages: list[tuple[date, date, str]] = field(default_factory=list)  # from, to, name
 
     @property
     def last_day(self) -> date:
@@ -151,10 +171,11 @@ def build(db: Session, trap: Trap, start: date, end: date, mode: str = "daily") 
 
     # Degree days since biofix, and the projection past today at this week's rate.
     status = phenology_status(db, trap)
+    weather, _ = weather_days(db, trap.id)
+    ahead = daily_weather.forecast(db, daily_weather.trap_place(db, trap))
     if status and status.get("biofix"):
         model, biofix = status["model"], status["biofix"]
         chart.model, chart.biofix = model, biofix
-        weather, _ = weather_days(db, trap.id)
         total, d = 0.0, biofix
         while d <= end:
             if d in weather:
@@ -163,7 +184,6 @@ def build(db: Session, trap: Trap, start: date, end: date, mode: str = "daily") 
                 chart.dd[d] = round(total, 1)
             d += timedelta(days=1)
         chart.rate = phenology.recent_dd_per_day(weather, today, model.base_f)
-        ahead = daily_weather.forecast(db, daily_weather.trap_place(db, trap))
         if end == today and chart.dd and ahead:  # the forecast, where there is one
             chart.forecast = True
             run = total
@@ -181,6 +201,27 @@ def build(db: Session, trap: Trap, start: date, end: date, mode: str = "daily") 
             for win in thresholds.pete_windows(weekly, fig["act"], weather, today):
                 if win["opened"]:
                     chart.bands.append((win["opened"], win["closed"] or today, "Spray window (Modified PETE)"))
+
+    # Each day's high and low, measured to today and forecast after, across the whole drawing.
+    d = bars[0].start if bars else start
+    while d <= chart.last_day:
+        if d < today or (d == today and d in weather):
+            got = weather.get(d)
+        else:
+            got = ahead.get(d) or weather.get(d)
+            if got and d not in weather:
+                chart.temps_forecast.add(d)
+        if got:
+            chart.temps[d] = got
+        d += timedelta(days=1)
+
+    # The stage strip: consecutive days in the same stage, measured and projected alike.
+    for day, v in sorted({**chart.dd, **chart.dd_projected}.items()):
+        name = stage_at(trap.lure, v)
+        if chart.stages and chart.stages[-1][2] == name and chart.stages[-1][1] == day - timedelta(days=1):
+            chart.stages[-1] = (chart.stages[-1][0], day, name)
+        elif name:
+            chart.stages.append((day, day, name))
 
     dates = catches.capture_dates(db, trap, start.year)
     if dates["first"]:
@@ -202,6 +243,12 @@ def build(db: Session, trap: Trap, start: date, end: date, mode: str = "daily") 
     chart.bands = [(max(a, start), min(b, chart.last_day), text) for a, b, text in chart.bands
                    if b >= start and a <= chart.last_day]
     return chart
+
+
+def span_temps(temps: dict[date, tuple[float, float]], a: date, b: date) -> tuple[float, float] | None:
+    """The highest high and lowest low from a to b, for the table under the chart."""
+    got = [v for d, v in temps.items() if a <= d <= b]
+    return (max(h for h, _ in got), min(lo for _, lo in got)) if got else None
 
 
 def nice_max(v: float) -> float:
@@ -235,8 +282,12 @@ def geometry(chart: Chart, width: int) -> dict:
     """Coordinates for one drawing of the chart, `width` units wide (the page draws a narrow and a wide one)."""
     narrow = width < 500
     left, right, top, bottom = (30, 34, 22, 40) if narrow else (40, 48, 26, 44)
-    height = 250 if narrow else 300
-    plot_w, plot_h = width - left - right, height - top - bottom
+    plot_h = (250 if narrow else 300) - top - bottom
+    strip_h = 16 if chart.stages else 0  # the stage strip sits above the plot
+    temp_h = (34 if narrow else 42) if chart.temps else 0  # the temperature band below it
+    top += strip_h + (4 if strip_h else 0)
+    height = top + plot_h + bottom + (temp_h + 8 if temp_h else 0)
+    plot_w = width - left - right
     first, last = chart.start if chart.unit == "day" else chart.bars[0].start, chart.last_day
     if chart.unit == "week":
         last = max(last, chart.bars[-1].end)
@@ -296,6 +347,14 @@ def geometry(chart: Chart, width: int) -> dict:
     step = max(1, math.ceil(n_days / n_labels))
     xlabels = [{"x": x(first + timedelta(days=i)) + day_w / 2, "text": (first + timedelta(days=i)).strftime("%b %-d")}
                for i in range(0, n_days, step)]
+    stages = []
+    for s_from, s_to, name in chart.stages:
+        sx = x(s_from)
+        sw = x(s_to) + day_w - sx
+        stages.append({"x": sx, "w": sw, "text": name, "on": s_from, "to": s_to,
+                       "show": sw >= len(name) * (5.6 if narrow else 6.0) + 8})
+    base_y = top + plot_h
+    temp = _temp_band(chart, x, day_w, base_y + 8, temp_h) if temp_h else {}
     today = local_date(utcnow())
     return {
         "width": width, "height": height, "left": left, "top": top, "plot_w": plot_w, "plot_h": plot_h,
@@ -309,5 +368,42 @@ def geometry(chart: Chart, width: int) -> dict:
         "flags": flags(chart.markers, x, day_w),
         "bands": [{"x": x(a), "w": x(b) + day_w - x(a), "text": t} for a, b, t in chart.bands],
         "today_x": x(today) + day_w / 2 if first <= today <= last else None,
-        "xlabels": xlabels, "base_y": top + plot_h,
+        "xlabels": xlabels, "base_y": base_y, "xlabel_y": base_y + 16 + (temp_h + 8 if temp_h else 0),
+        "stages": stages, "strip_y": top - strip_h - 4, "strip_h": strip_h, "temp": temp,
     }
+
+
+def _temp_band(chart: Chart, x, day_w: float, y0: float, h: float) -> dict:
+    """The day's low-to-high band in its own strip under the plot, on its own °F scale; forecast days lighter.
+    A day with no temperatures breaks the band rather than being drawn across."""
+    lows = [lo for _, lo in chart.temps.values()]
+    highs = [hi for hi, _ in chart.temps.values()]
+    lo_t, hi_t = math.floor(min(lows) / 10) * 10, math.ceil(max(highs) / 10) * 10
+    hi_t = hi_t if hi_t > lo_t else lo_t + 10
+
+    def ty(v: float) -> float:
+        return y0 + h * (1 - (v - lo_t) / (hi_t - lo_t))
+
+    runs: list[tuple[bool, list[date]]] = []
+    for d in sorted(chart.temps):
+        fc = d in chart.temps_forecast
+        if runs and runs[-1][0] == fc and runs[-1][1][-1] == d - timedelta(days=1):
+            runs[-1][1].append(d)
+        else:
+            if runs and fc and runs[-1][1][-1] == d - timedelta(days=1):  # join the forecast to the last day
+                runs.append((fc, [runs[-1][1][-1], d]))
+                continue
+            runs.append((fc, [d]))
+    shapes = []
+    for fc, days in runs:
+        if len(days) == 1:  # a lone day: a short bar so it still shows
+            d = days[0]
+            hi, lo = chart.temps[d]
+            cx = x(d) + day_w / 2
+            shapes.append({"forecast": fc, "d": f"M{cx - 1.5:.1f},{ty(hi):.1f}H{cx + 1.5:.1f}V{ty(lo):.1f}H{cx - 1.5:.1f}Z"})
+            continue
+        top = [f"{x(d) + day_w / 2:.1f},{ty(chart.temps[d][0]):.1f}" for d in days]
+        foot = [f"{x(d) + day_w / 2:.1f},{ty(chart.temps[d][1]):.1f}" for d in reversed(days)]
+        shapes.append({"forecast": fc, "d": "M" + " L".join(top + foot) + " Z"})
+    return {"y": y0, "h": h, "shapes": shapes, "hi": hi_t, "lo": lo_t, "hi_y": ty(hi_t), "lo_y": ty(lo_t),
+            "range": (min(lows), max(highs))}
