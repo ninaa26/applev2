@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import daily_weather, services, weather
+from .. import daily_weather, newa, services, weather
 from ..db import session_scope
 from ..models import Capture, Card, Detection, Event, Track, Trap, utcnow
 from ..settings import get_settings
@@ -354,13 +354,16 @@ DAILY_WEATHER_EVERY_S = 6 * 3600  # Open-Meteo's daily history and forecast for 
 
 
 def refresh_daily_weather() -> int:
-    """Each trap place's daily highs and lows: the history once, then the last week and the forecast."""
-    try:
-        with session_scope() as db:
-            return daily_weather.refresh(db)
-    except Exception:
-        log.exception("daily weather refresh failed")
-        return 0
+    """Each trap place's daily highs and lows: the history once, then the last week and the forecast; and the
+    nearest NEWA station's days, for the second line on the chart."""
+    n = 0
+    for name, job in (("daily weather", daily_weather.refresh), ("NEWA station", newa.refresh)):
+        try:
+            with session_scope() as db:
+                n += job(db)
+        except Exception:
+            log.exception("%s refresh failed", name)
+    return n
 
 
 def run_forever(stop_flag=None) -> None:

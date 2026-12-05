@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catches, daily_weather, phenology, thresholds
+from . import catches, daily_weather, newa, phenology, thresholds
 from .models import Card, Event, Lure, Trap
 from .services import counted_tracks, local_date, phenology_status, utcnow, weather_days
 
@@ -87,6 +87,8 @@ class Chart:
     temps: dict[date, tuple[float, float]] = field(default_factory=dict)  # each day's high and low, °F
     temps_forecast: set[date] = field(default_factory=set)  # which of those are forecast
     stages: list[tuple[date, date, str]] = field(default_factory=list)  # from, to, name
+    dd_station: dict[date, float] = field(default_factory=dict)  # the nearest NEWA station's DD since biofix
+    station: dict | None = None  # that station (id, name, km, affiliation)
     title: str = ""  # set for the orchard's chart: what it is, in place of the trap's name
     n_traps: int = 1  # how many traps the bars average over
 
@@ -186,6 +188,17 @@ def build(db: Session, trap: Trap, start: date, end: date, mode: str = "daily", 
                 chart.dd[d] = round(total, 1)
             d += timedelta(days=1)
         chart.rate = phenology.recent_dd_per_day(weather, today, model.base_f)
+        # The nearest NEWA station's degree days from the same biofix, to check ours against a real place.
+        station = newa.for_trap(db, trap)
+        sdays = newa.days(db, station["id"]) if station else {}
+        if sdays:
+            chart.station, s_total, d = station, 0.0, biofix
+            while d <= end:
+                if d in sdays:
+                    s_total += phenology.be_degree_days(*sdays[d], model.base_f)
+                    if d >= start:
+                        chart.dd_station[d] = round(s_total, 1)
+                d += timedelta(days=1)
         if end == today and chart.dd and ahead:  # the forecast, where there is one
             chart.forecast = True
             run = total
@@ -274,6 +287,7 @@ def build_orchard(db: Session, traps: list[Trap], pest: str, start: date, end: d
         later = later_from is not None and "act_later" in fig
         lines = [(fig["watch_later" if later else "watch"], "watch"), (fig["act_later" if later else "act"], "act")]
     return replace(base, bars=bars, markers=sorted(markers, key=lambda m: m.on), bands=[], lines=lines,
+                   dd_station={}, station=None,
                    title=f"{phenology.MODELS[pest].name if pest in phenology.MODELS else pest}, average per trap "
                          f"over {len(traps)} trap{'s' if len(traps) != 1 else ''}", n_traps=len(traps))
 
@@ -349,7 +363,7 @@ def geometry(chart: Chart, width: int) -> dict:
                      "h_unsure": h_total * share, "label_y": top + plot_h - h_total - 3,
                      "show_n": w >= (9 if narrow else 7) and b.n > 0})
     dd_all = {**chart.dd, **chart.dd_projected}
-    dd_top = nice_max(max(list(dd_all.values()) + [1]))
+    dd_top = nice_max(max(list(dd_all.values()) + list(chart.dd_station.values()) + [1]))
 
     def ydd(v: float) -> float:
         return top + plot_h * (1 - v / dd_top)
@@ -395,6 +409,7 @@ def geometry(chart: Chart, width: int) -> dict:
         "yticks": [{"y": y(v), "text": f"{v:g}"} for v in (0, top_n / 2, top_n) if v == int(v)],
         "ddticks": [{"y": ydd(v), "text": f"{v:g}"} for v in (0, dd_top / 2, dd_top)] if dd_all else [],
         "dd_path": measured, "proj_path": path(proj_pts) if proj_pts else "",
+        "station_path": path(chart.dd_station) if chart.dd_station else "",
         "milestones": milestones,
         "lines": [{"y": y(v), "v": v, "kind": k} for v, k in chart.lines],
         "markers": [{"x": x(m.on) + day_w / 2, "m": m} for m in chart.markers],
