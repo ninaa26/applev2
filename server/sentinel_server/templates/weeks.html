@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_status.html" import doubt_mark, doubt_notes %}
+{% from "_chart.html" import timing_svg %}
 {% set nav = 'weeks' %}
 {% block title %}Weekly catches · Apple Pi{% endblock %}
 {% macro n(v) -%}{% if v is none %}<span class="ap-dash" title="No usable photo that week">–</span>{% elif per_day %}{{ '%.1f'|format(v) }}{% else %}{{ v|int }}{% endif %}{%- endmacro %}
@@ -21,6 +22,23 @@
     {% for s, label in (('4', '4 weeks'), ('8', '8 weeks'), ('season', 'Season')) %}<a href="?species={{ species }}&per={{ 'day' if per_day else 'week' }}&span={{ s }}"{% if span == s or (s == '8' and span not in ('4', 'season')) %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
   </nav>
 </div>
+
+{% if oc %}
+<section class="ap-card ap-stack" id="orchard-chart" aria-labelledby="oc-h" style="gap:var(--space-3);margin-bottom:var(--space-5)">
+  <div><h2 class="ap-subheading" id="oc-h">Across the orchard: average a trap each week</h2>
+  <p class="ap-caption">{{ oc.n_traps }} {{ SPECIES_LABELS[species]|lower }} trap{{ 's' if oc.n_traps != 1 }}, {{ oc.start.strftime('%b %-d') }} to {{ oc.end.strftime('%b %-d, %Y') }}. Each bar is the average per trap over the traps with a photo that week, coloured by Cornell's thresholds{% if oc.dd %}; degree days since the farm's first biofix ({{ oc.biofix.strftime('%b %-d') }}, {{ oc.trap.name or oc.trap.id }}){% endif %}.</p></div>
+  <figure class="ap-tfig">
+    {{ timing_svg(oc, oc_narrow, '') }}
+    {{ timing_svg(oc, oc_wide, '') }}
+  </figure>
+  {% if oc.stages %}<p class="ap-caption">Stage: {% for a, b, name in oc.stages %}{{ name }} {{ a.strftime('%b %-d') }}{{ ' (projected)' if a in oc.dd_projected }}{{ ', ' if not loop.last else '.' }}{% endfor %}{% if oc.dd %} {{ '%.0f'|format(oc.dd[oc.dd|max]) }} DD since biofix{% if oc.dd_projected %}; dotted past today{% endif %}.{% endif %}{% if oc.temps %} Under the bars, each day's low to high °F{% if oc.temps_forecast %} (light: forecast){% endif %}.{% endif %}</p>{% endif %}
+  <details class="ap-numbers"><summary class="ap-ui">The chart's numbers, as a table</summary>
+    <div class="ap-tablewrap"><table class="ap-table"><thead><tr><th scope="col">Week</th><th scope="col" class="n">Average a trap</th><th scope="col" class="n">Moths, all traps</th>{% if oc.dd %}<th scope="col" class="n">DD since biofix</th>{% endif %}{% if oc.temps %}<th scope="col" class="n">Week's low, high °F</th>{% endif %}</tr></thead><tbody>
+    {% for b in oc.bars %}<tr><th scope="row">{{ b.label }}{{ ', not over' if b.today }}</th><td class="n{{ ' lvl-' ~ b.level if b.level in ('watch', 'act') }}">{% if b.n is none %}– <span class="ap-faint">no photo</span>{% else %}{{ b.n|round(1)|replace('.0', '') }}{% endif %}</td><td class="n">{{ b.sure + b.unsure }}</td>{% if oc.dd %}<td class="n">{{ '%.0f'|format(oc.dd[b.end]) if b.end in oc.dd else '' }}</td>{% endif %}{% if oc.temps %}{% set tt = oc.temps|week_temps(b.start, b.end) %}<td class="n">{{ '%.0f, %.0f'|format(tt[1], tt[0]) if tt else '' }}</td>{% endif %}</tr>{% endfor %}
+    </tbody></table></div>
+  </details>
+</section>
+{% endif %}
 
 {% if table %}
 <div class="ap-card flush ap-tablewrap ap-weeks-wrap">
