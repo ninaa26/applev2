@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import daily_weather, newa, services, weather
+from .. import alerts, daily_weather, newa, services, weather
 from ..db import session_scope
 from ..models import Capture, Card, Detection, Event, Track, Trap, utcnow
 from ..settings import get_settings
@@ -366,12 +366,29 @@ def refresh_daily_weather() -> int:
     return n
 
 
+ALERTS_EVERY_S = 900  # how often the traps are looked over for alerts (alerts.py)
+
+
+def check_alerts() -> int:
+    """New alerts: each thing once, however often this runs."""
+    try:
+        with session_scope() as db:
+            return sum(not a.quiet for a in alerts.check(db))
+    except Exception:
+        log.exception("alert check failed")
+        return 0
+
+
 def run_forever(stop_flag=None) -> None:
     pipeline = Pipeline()
     log.info("worker started (%s)", pipeline.version)
     poll = get_settings().worker_poll_s
-    weather_at = daily_at = 0.0
+    weather_at = daily_at = alerts_at = 0.0
     while not (stop_flag and stop_flag.is_set()):
+        if not alerts_at or time.monotonic() - alerts_at >= ALERTS_EVERY_S:
+            alerts_at = time.monotonic()
+            if n := check_alerts():
+                log.info("%d new alerts", n)
         if not daily_at or time.monotonic() - daily_at >= DAILY_WEATHER_EVERY_S:
             daily_at = time.monotonic()
             if n := refresh_daily_weather():

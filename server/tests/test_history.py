@@ -77,19 +77,19 @@ def _user_id(email: str) -> int:
 
 
 def test_history_only_shows_your_farm():
-    _, track_a = _farm("Apple Hill", "olive@farm.test", "sam@farm.test", "A1")
+    _, track_a = _farm("Apple Hill", "olive@farm.test", "sam@farm.test", "TA1")
     _farm("Berry Lane", "bo@farm.test", "bea@farm.test", "B1")
     with TestClient(create_app()) as sam:
         csrf = _login(sam, "sam@farm.test")
         sam.post(f"/tracks/{track_a}/review", data={"csrf": csrf, "label": "OFM"})
-        sam.post("/traps/A1/request-photo", data={"csrf": csrf})
+        sam.post("/traps/TA1/request-photo", data={"csrf": csrf})
     with TestClient(create_app()) as bo:
         csrf = _login(bo, "bo@farm.test")
         bo.post("/people/invite", data={"csrf": csrf, "email": "x@berry.test", "role": "scout"})
         page = bo.get("/history").text
         assert "x@berry.test" in page
-        assert "A1" not in page and "oriental fruit moth" not in page and "Sam" not in page
-        assert "A1" not in bo.get("/").text
+        assert "TA1" not in page and "oriental fruit moth" not in page and "Sam" not in page
+        assert "TA1" not in bo.get("/").text
 
 
 def test_the_public_never_sees_names_or_people():
@@ -106,7 +106,7 @@ def test_the_public_never_sees_names_or_people():
 
 
 def test_an_owner_shows_or_hides_the_farm_on_the_public_address():
-    _farm("Apple Hill", "olive@farm.test", "sam@farm.test", "A1")
+    _farm("Apple Hill", "olive@farm.test", "sam@farm.test", "TA1")
     _farm("Berry Lane", "bo@farm.test", "bea@farm.test", "B1")
     with TestClient(create_app()) as client:
         assert "B1" not in client.get("/", headers=FUNNEL).text  # later farms start private
@@ -119,7 +119,7 @@ def test_an_owner_shows_or_hides_the_farm_on_the_public_address():
         assert "Stop showing it" in client.get("/people").text
         assert "Shown on the public address" in client.get("/history").text
         visible = client.get("/", headers=FUNNEL).text
-        assert "B1" in visible and "A1" in visible
+        assert "B1" in visible and "TA1" in visible
         client.post("/people/share", data={"csrf": csrf, "on": "0"})
         assert "B1" not in client.get("/", headers=FUNNEL).text
         assert client.get("/traps/B1", headers=FUNNEL).status_code == 404

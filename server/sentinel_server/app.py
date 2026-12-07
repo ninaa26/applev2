@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from . import (
     __version__,
+    alerts,
     auth,
     biofix,
     catches,
@@ -121,9 +122,10 @@ def _page_context(request: Request) -> dict:
     ctx = {"viewer": v, "public": v.public, "can": {a: v.can(a) for a in auth.ACTIONS},
            "csrf_field": Markup('<input type="hidden" name="csrf" value="{}">').format(v.csrf) if v.csrf else ""}
     if v.public:
-        return {**ctx, "nav_pending": 0}
+        return {**ctx, "nav_pending": 0, "nav_alerts": 0}
     with session_scope() as db:
-        return {**ctx, "nav_pending": len(services.pending_reviews(db, farms=v.farms))}
+        return {**ctx, "nav_pending": len(services.pending_reviews(db, farms=v.farms)),
+                "nav_alerts": alerts.unseen_count(db, v.farms, v.user_id)}
 
 
 async def check_form(request: Request) -> None:
@@ -1239,6 +1241,33 @@ def create_app(start_worker: bool = False) -> FastAPI:
             db.rollback()
             return thresholds_page(request, db, error=f"{block.name}: {msg}")
         return RedirectResponse(f"/thresholds#block-{block_id}", status_code=303)
+
+    @app.get("/alerts", response_class=HTMLResponse)
+    def alerts_page(request: Request, db: Session = Depends(get_session)):
+        """What happened that someone should know about, newest first, each kind on a day grouped together.
+        Each person marks them seen for themselves."""
+        v = not_public(request)
+        rows = alerts.listed(db, v.farms, v.user_id)
+        return templates.TemplateResponse(request, "alerts.html", {
+            "groups": alerts.groups(rows), "unseen": sum(not r["seen"] for r in rows), "kinds": alerts.KINDS,
+            "days": alerts.SHOWN_DAYS, "can_mark": bool(v.user_id), "today": services.local_date(utcnow())})
+
+    @app.post("/alerts/seen")
+    async def alerts_seen(request: Request, db: Session = Depends(get_session)):
+        """Mark alerts seen: the ids sent, or every one on the page with all=1."""
+        v = not_public(request)
+        if not v.user_id:
+            raise HTTPException(403, "Log in to mark alerts seen.")
+        form = await request.form()
+        if form.get("all"):
+            ids = [r["alert"].id for r in alerts.listed(db, v.farms, v.user_id) if not r["seen"]]
+        else:
+            try:
+                ids = [int(str(x)) for x in form.getlist("id")]
+            except ValueError:
+                raise HTTPException(422, "alert ids are numbers") from None
+        alerts.mark_seen(db, v.user_id, ids, v.farms)
+        return RedirectResponse("/alerts", status_code=303)
 
     @app.get("/biofix", response_class=HTMLResponse)
     def biofix_view(request: Request, changed: int | None = None, db: Session = Depends(get_session)):

@@ -253,6 +253,37 @@ class Event(Base):
     farm_id: Mapped[int | None] = mapped_column(ForeignKey("farms.id"), nullable=True, index=True)
 
 
+class Alert(Base):
+    """Something a person should hear about (alerts.py), made once: `key` says what it is about (the trap,
+    the week, the milestone), so the same thing is never made twice. `quiet` alerts were already old when
+    the server first noticed them (a fresh install, or a camera that just came back): kept so they aren't
+    made again, but not shown or sent."""
+
+    __tablename__ = "alerts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    key: Mapped[str] = mapped_column(String(200), unique=True)
+    farm_id: Mapped[int | None] = mapped_column(ForeignKey("farms.id"), nullable=True, index=True)
+    trap_id: Mapped[str | None] = mapped_column(ForeignKey("traps.id"), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    level: Mapped[str] = mapped_column(String(10), default="info")  # info, watch, act, fix
+    title: Mapped[str] = mapped_column(String(300))
+    detail: Mapped[str] = mapped_column(String(600), default="")
+    on: Mapped[date] = mapped_column(Date)  # the day the thing happened (or will: a coming milestone)
+    quiet: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class AlertSeen(Base):
+    """A person marked an alert seen. Per person: one scout clearing the list doesn't clear the owner's."""
+
+    __tablename__ = "alert_seen"
+    __table_args__ = (UniqueConstraint("alert_id", "user_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(ForeignKey("alerts.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class Checkin(Base):
     """A camera heard from without a photo: the status it gave its hub at the end of a wake, passed on in the
     hub's report. With these, "heard from" and "last photo" are two different times, so a camera that is
