@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% set nav = 'compare' %}
+{% block title %}Compare traps · Apple Pi{% endblock %}
+{% macro q() -%}
+?{% for k, cur in (('year', year), ('span', span), ('by', by), ('block', block), ('species', species)) %}{% set val = kwargs[k] if k in kwargs else cur %}{% if val %}{{ k }}={{ val|urlencode }}&amp;{% endif %}{% endfor %}
+{%- endmacro %}
+{% macro svg(c, g) %}
+<svg class="ap-cmp {{ 'narrow' if g.width < 500 else 'wide' }}" viewBox="0 0 {{ g.width }} {{ g.height }}" role="img" aria-label="{{ c.label }}, moths a week per {{ by }}; the numbers are in the table below">
+  {% for y, t in g.yticks %}<line class="grid" x1="{{ g.left }}" x2="{{ g.right }}" y1="{{ y }}" y2="{{ y }}"/><text class="tick" x="{{ g.left - 6 }}" y="{{ y + 4 }}" text-anchor="end">{{ t }}</text>{% endfor %}
+  {% if g.act is not none %}<line class="act" x1="{{ g.left }}" x2="{{ g.right }}" y1="{{ g.act }}" y2="{{ g.act }}"/><text class="tick act-t" x="{{ g.right }}" y="{{ g.act - 4 }}" text-anchor="end">act {{ c.act|int }}</text>{% endif %}
+  {% for x, t in g.xticks %}<text class="tick" x="{{ x }}" y="{{ g.base + 18 }}" text-anchor="middle">{{ t }}</text>{% endfor %}
+  {% for ln in g.lines %}
+    {% for d in ln.paths %}<path d="{{ d }}" fill="none" stroke="{{ ln.s.colour }}" stroke-width="2.25"{% if ln.s.dashed %} stroke-dasharray="6 4"{% endif %}/>{% endfor %}
+    {% for x, y in ln.dots %}<circle cx="{{ x }}" cy="{{ y }}" r="3" fill="{{ ln.s.colour }}"/>{% endfor %}
+  {% endfor %}
+</svg>
+{% endmacro %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <h1 class="ap-title">Compare traps</h1>
+    <p class="ap-lead">Moths a week, {{ 'a line per trap' if by == 'trap' else 'a line per block (the average per trap over its traps with a photo that week)' }}. A gap is a week with no usable photo, not a zero.</p>
+  </div>
+</header>
+
+<div class="ap-toolbar">
+  <nav class="ap-seg" aria-label="Year">{% for y in years %}<a href="{{ q(year=y) }}"{% if y == year %} aria-current="page"{% endif %}>{{ y }}</a>{% endfor %}</nav>
+  <nav class="ap-seg" aria-label="Weeks">{% for k, label in spans.items() %}<a href="{{ q(span=k) }}"{% if k == span %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  <nav class="ap-seg" aria-label="Lines">{% for k, label in (('trap', 'Per trap'), ('block', 'Per block')) %}<a href="{{ q(by=k) }}"{% if k == by %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  {% if blocks %}<nav class="ap-seg" aria-label="Block"><a href="{{ q(block='') }}"{% if not block %} aria-current="page"{% endif %}>All blocks</a>{% for b in blocks %}<a href="{{ q(block=b) }}"{% if b == block %} aria-current="page"{% endif %}>{{ b }}</a>{% endfor %}</nav>{% endif %}
+</div>
+
+{% if empty_season %}
+<div class="ap-callout" role="status">{{ icon('info') }}<p>No photos from these traps from May to September {{ year }}. <a href="{{ q(span='year') }}">See the whole year</a>.</p></div>
+{% endif %}
+
+{% for c, narrow, wide in charts %}
+<section class="ap-card ap-stack" aria-labelledby="cmp-{{ c.pest }}">
+  <h2 class="ap-subheading" id="cmp-{{ c.pest }}">{{ c.label }}</h2>
+  {% if c.has_data %}
+  {{ svg(c, narrow) }}{{ svg(c, wide) }}
+  <ul class="ap-cmp-key">{% for s in c.series %}<li><i style="border-top-color:{{ s.colour }}"{% if s.dashed %} class="dashed"{% endif %}></i><a href="{{ s.href }}">{{ s.name }}</a>{% if by == 'block' %} <span class="ap-caption">({{ s.n_traps }} trap{{ '' if s.n_traps == 1 else 's' }})</span>{% endif %}</li>{% endfor %}</ul>
+  <details>
+    <summary class="ap-ui">The numbers</summary>
+    <div class="ap-tablewrap"><table class="ap-table">
+      <thead><tr><th>Week ending</th>{% for s in c.series %}<th class="num">{{ s.name }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for w in c.weeks %}{% set i = loop.index0 %}<tr><td>{{ w.strftime('%b %-d') }}</td>{% for s in c.series %}<td class="num ap-data">{% if s.values[i] is none %}–{% else %}{{ s.values[i]|round(1)|replace('.0', '') }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% if c.act is not none %}<p class="ap-caption">The dashed red line is Cornell's act figure of {{ c.act|int }} a trap a week.</p>{% endif %}
+  {% else %}<p class="ap-body">No catches from these traps in the weeks shown.</p>{% endif %}
+</section>
+{% else %}
+<p class="ap-body">No camera traps{% if block %} in {{ block }}{% endif %} yet.</p>
+{% endfor %}
+{% endblock %}
