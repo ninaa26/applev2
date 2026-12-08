@@ -625,3 +625,15 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-bfcell input{margin-top:3px;flex:none;width:18px;height:18px}
 .ap-bfkey{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--warn-soft);border:1px solid var(--warn);vertical-align:-1px}
 @media (max-width:480px){.ap-bftable th,.ap-bftable td{padding-left:6px;padding-right:6px}.ap-bftable td{min-width:0}.ap-bftable .sub.how{display:none}.ap-bfcell{flex-direction:column;gap:4px}.ap-bfcell input{margin-top:0}}
+
+/* Alerts (alerts.html): one card per kind a day, coloured by its worst; seen ones fade. */
+.ap-alday{margin:var(--space-5) 0 var(--space-2)}
+.ap-alert{display:flex;flex-direction:column;gap:var(--space-2);margin-bottom:var(--space-3);box-shadow:inset 4px 0 var(--rule)}
+.ap-alert.lvl-act{box-shadow:inset 4px 0 var(--crit)}.ap-alert.lvl-watch,.ap-alert.lvl-fix{box-shadow:inset 4px 0 var(--warn)}.ap-alert.lvl-info{box-shadow:inset 4px 0 var(--moss)}
+.ap-alert.seen{opacity:.62;box-shadow:inset 4px 0 var(--rule)}
+.ap-alert-head{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
+.ap-alert-seen{margin-left:auto}
+.ap-alert-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.ap-alert-list li{display:flex;flex-direction:column;gap:2px}
+.ap-alert-list li.new .ap-body a{font-weight:600}
+.ap-alert details summary{cursor:pointer}

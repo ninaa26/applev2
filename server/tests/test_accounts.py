@@ -104,7 +104,7 @@ def _post_routes(app) -> list[str]:
         path = getattr(route, "path", "")
         if "POST" in getattr(route, "methods", ()) and not path.startswith(
                 ("/api/", "/login", "/logout", "/account", "/farm", "/invite/", "/forgot", "/reset/")) \
-                and not path.endswith("/star"):  # a star is the person's own, not a change to the farm
+                and not path.endswith("/star") and path != "/alerts/seen":  # a star or a seen alert is the person's own
             out.append(re.sub(r"\{[^}]+\}", lambda m: "1" if m.group(0) == "{track_id}" else "T1", path))
     return out
 

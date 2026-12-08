@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% set nav = 'alerts' %}
+{% block title %}Alerts · Apple Pi{% endblock %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <h1 class="ap-title">Alerts</h1>
+    <p class="ap-lead">{% if unseen %}{{ unseen }} you haven't seen.{% else %}Nothing new.{% endif %} Each thing is told once and never repeated the next day; the same kind on the same day comes as one group. The last {{ days }} days.</p>
+  </div>
+  {% if can_mark and unseen %}<form method="post" action="/alerts/seen">{{ csrf_field }}<input type="hidden" name="all" value="1"><button class="ap-btn" type="submit">{{ icon('check') }}Mark all seen</button></form>{% endif %}
+</header>
+
+{% set ns = namespace(day=none) %}
+{% for g in groups %}
+  {% if g.day != ns.day %}{% set ns.day = g.day %}<h2 class="ap-label ap-alday">{{ 'Today' if g.day == today else 'Yesterday' if (today - g.day).days == 1 else g.day.strftime('%A, %B %-d') }}</h2>{% endif %}
+  <section class="ap-card ap-alert lvl-{{ g.level }}{{ ' seen' if not g.unseen }}" aria-label="{{ g.label }}">
+    <div class="ap-alert-head">
+      <span class="ap-badge {{ {'act': 'crit', 'watch': 'warn', 'fix': 'warn', 'info': 'info'}[g.level] }}">{{ g.label }}</span>
+      {% if g.rows|length > 1 %}<span class="ap-caption">{{ g.rows|length }} traps{% if g.unseen %}, {{ g.unseen }} new{% endif %}</span>{% endif %}
+      {% if can_mark and g.unseen %}<form method="post" action="/alerts/seen" class="ap-alert-seen">{{ csrf_field }}{% for r in g.rows if not r.seen %}<input type="hidden" name="id" value="{{ r.alert.id }}">{% endfor %}<button class="ap-btn sm ghost" type="submit">Seen</button></form>{% endif %}
+    </div>
+    {% if g.rows|length > 2 %}<details{{ ' open' if g.unseen and g.rows|length <= 4 }}><summary class="ap-body">{{ g.rows|length }} {{ g.label|lower }}: {% for r in g.rows[:3] %}{{ r.alert.title.split(':')[0] }}{{ ', ' if not loop.last }}{% endfor %}{% if g.rows|length > 3 %} and {{ g.rows|length - 3 }} more{% endif %}</summary>{% endif %}
+    <ul class="ap-alert-list">
+      {% for r in g.rows %}{% set a = r.alert %}
+      <li class="{{ 'new' if not r.seen }}"><p class="ap-body">{% if a.trap_id %}<a href="/traps/{{ a.trap_id }}">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}</p>
+        {% if a.detail %}<p class="ap-caption">{{ a.detail }}</p>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% if g.rows|length > 2 %}</details>{% endif %}
+  </section>
+{% else %}
+<div class="ap-card ap-empty"><p class="ap-body ap-muted">No alerts in the last {{ days }} days. Catches over a threshold, the first catch and biofix, degree-day milestones, and cameras, batteries, liners and lures that need a visit show up here.</p></div>
+{% endfor %}
+{% endblock %}
