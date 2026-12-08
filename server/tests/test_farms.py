@@ -42,13 +42,13 @@ def _farm(client: TestClient, db_farm: str, owner: str, prefix: str) -> dict:
         user = auth.add_user(db, owner, PASSWORD, name=owner.split("@")[0].title(), farm_name=db_farm)
         farm_id = db.scalar(select(Membership.farm_id).where(Membership.user_id == user.id))
         services.create_trap(db, f"{prefix}H", "Hub", kind="hub", farm_id=farm_id)
-        key = services.create_trap(db, f"{prefix}C", "Camera", f"Block {prefix}", lure="CM", kind="esp32",
+        key = services.create_trap(db, f"{prefix}-cam-trap", "Camera", f"Block {prefix}", lure="CM", kind="esp32",
                                    hub_id=f"{prefix}H", farm_id=farm_id)
-        block_id = db.get_one(Trap, f"{prefix}C").block_id
+        block_id = db.get_one(Trap, f"{prefix}-cam-trap").block_id
         db.add(PendingCamera(code=f"{prefix}0000"[:6], hub_id=f"{prefix}H"))
         auth.invite(db, farm_id, f"new-{prefix}@farm.test", "scout")
         invite_id = db.scalar(select(Invite.id).where(Invite.farm_id == farm_id))
-    meta = {"capture_uid": f"{prefix}1", "trap_id": f"{prefix}C", "captured_at": datetime.now(UTC).isoformat()}
+    meta = {"capture_uid": f"{prefix}1", "trap_id": f"{prefix}-cam-trap", "captured_at": datetime.now(UTC).isoformat()}
     r = client.post("/api/v1/captures", headers={"Authorization": f"Bearer {key}"},
                     files={"image": ("a.jpg", _jpeg(), "image/jpeg")}, data={"meta": json.dumps(meta)})
     assert r.status_code == 201
@@ -62,7 +62,7 @@ def _farm(client: TestClient, db_farm: str, owner: str, prefix: str) -> dict:
         det = Detection(capture_id=cap.id, track_id=track.id, x1=1, y1=1, x2=20, y2=20, det_conf=0.9)
         db.add(det)
         db.flush()
-        return {"farm_id": farm_id, "trap_id": f"{prefix}C", "hub_id": f"{prefix}H", "capture_id": cap.id,
+        return {"farm_id": farm_id, "trap_id": f"{prefix}-cam-trap", "hub_id": f"{prefix}H", "capture_id": cap.id,
                 "track_id": track.id, "detection_id": det.id, "code": f"{prefix}0000"[:6],
                 "media": f"/media/{cap.image_path}", "owner": owner, "user_id": user.id, "invite_id": invite_id,
                 "block_id": block_id}
