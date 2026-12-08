@@ -36,6 +36,7 @@
       <a class="ap-nav-extra" href="/weeks" {% if nav == 'weeks' %}aria-current="page"{% endif %}>{{ icon('table') }}Weekly catches</a>
       {% if not public %}
       <a href="/alerts" {% if nav == 'alerts' %}aria-current="page"{% endif %}>{{ icon('bell') }}Alerts{% if nav_alerts %}<span class="count">{{ nav_alerts }}</span>{% endif %}</a>
+      <a class="ap-nav-extra" href="/report" {% if nav == 'report' %}aria-current="page"{% endif %}>{{ icon('calendar-check') }}Weekly report</a>
       <a href="/review" {% if nav == 'review' %}aria-current="page"{% endif %}>{{ icon('scan-search') }}Review{% if nav_pending %}<span class="count">{{ nav_pending }}</span>{% endif %}</a>
       <a class="ap-nav-extra" href="/history" {% if nav == 'history' %}aria-current="page"{% endif %}>{{ icon('history') }}History</a>
       <a class="ap-nav-extra" href="/biofix" {% if nav == 'biofix' %}aria-current="page"{% endif %}>{{ icon('calendar-check') }}Biofix</a>
