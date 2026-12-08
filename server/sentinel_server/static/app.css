@@ -686,3 +686,12 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 /* Scouting on the block page */
 .ap-bloom li{display:flex;justify-content:space-between;gap:var(--space-3)}
 .ap-row2{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
+.ap-sampler{max-width:560px}
+.ap-sample-state{text-align:center}
+.ap-sample-big{font-size:32px;line-height:1.2}
+.ap-sample-result{font-weight:600;color:var(--muted)}
+.ap-sample-result[data-r="treat"]{color:var(--red)}
+.ap-sample-result[data-r="dont"]{color:var(--moss)}
+.ap-sample-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-2)}
+.ap-sample-keys .ap-btn{min-height:56px;font-size:20px}
+.ap-sample-keys[hidden]{display:none}
