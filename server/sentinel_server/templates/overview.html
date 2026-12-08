@@ -153,7 +153,11 @@
   <table class="ap-table stack">
     <thead><tr><th>Trap</th><th>Status</th>{% for sp in PESTS %}<th class="n" title="{{ SPECIES_LABELS[sp] }}, last 7 days">{{ sp }}</th>{% endfor %}<th class="n" title="Other moths and not-yet-classified insects, last 7 days">Other</th><th class="n">To review</th><th>Lure</th><th>Liner in since</th><th class="n">Battery</th></tr></thead>
     <tbody>
+    {% set grp = namespace(block=none) %}
     {% for r in shown %}{% set h = r.health %}
+    {% if sort == 'block' %}{% set bname = r.trap.block.name if r.trap.block else 'No block' %}{% if bname != grp.block %}{% set grp.block = bname %}
+    <tr class="ap-grouprow"><th colspan="{{ PESTS|length + 7 }}" scope="rowgroup">{% if r.trap.block %}<a href="/blocks/{{ r.trap.block.id }}">{{ bname }}</a>{% else %}{{ bname }}{% endif %}</th></tr>
+    {% endif %}{% endif %}
     <tr>
       <td><a class="name" href="/traps/{{ r.trap.id }}">{% if r.starred %}<span class="ap-starred" title="Starred">{{ icon('star') }}</span>{% endif %}{{ r.trap.name or r.trap.id }}</a><span class="sub">{{ r.trap.id }}, {{ r.trap.lure }} lure, {% if r.trap.kind == 'esp32' %}ESP32 via {{ r.trap.hub_id }}{% else %}Pi camera{% endif %}</span></td>
       <td class="wide">{{ camera_status(h) }}</td>

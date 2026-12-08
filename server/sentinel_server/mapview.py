@@ -18,6 +18,8 @@ from .models import SPECIES_LABELS, Block, Trap, utcnow
 from .services import local_date, phenology_status, trap_health
 
 SHOWN = (("d7", "Past 7 days"), ("today", "Today"), ("season", "Season"))
+SPACING_FT = 160  # Cornell: about 160 ft between traps for one pest (60 ft between traps for different pests)
+FT = 0.3048
 
 
 def pins(db: Session, traps: list[Trap], now: datetime | None = None) -> list[dict]:
@@ -92,3 +94,26 @@ def shapes(blocks: list[Block]) -> dict:
                           "properties": {"id": b.id, "name": b.name, "acres": round(acres(b.shape), 1)},
                           "geometry": {"type": "Polygon", "coordinates": [b.shape + [b.shape[0]]]}})
     return {"type": "FeatureCollection", "features": feats}
+
+
+def cover_radius_m() -> float:
+    """The circle each trap covers at Cornell's one trap per ACRES_PER_TRAP_DISRUPTED acres (about 80 m for 5)."""
+    from .services import ACRES_PER_TRAP_DISRUPTED
+    return math.sqrt(ACRES_PER_TRAP_DISRUPTED * ACRE_M2 / math.pi)
+
+
+def metres(a: dict, b: dict) -> float:
+    lat0 = math.radians((a["lat"] + b["lat"]) / 2)
+    dx = math.radians(b["lon"] - a["lon"]) * 6371008.8 * math.cos(lat0)
+    dy = math.radians(b["lat"] - a["lat"]) * 6371008.8
+    return math.hypot(dx, dy)
+
+
+def too_close(placed: list[dict]) -> list[dict]:
+    """Pairs of traps for the same pest closer than Cornell's spacing: they'll draw from the same moths."""
+    out = []
+    for i, a in enumerate(placed):
+        for b in placed[i + 1:]:
+            if a["pest"] == b["pest"] and (d := metres(a, b)) < SPACING_FT * FT:
+                out.append({"a": a, "b": b, "m": round(d), "ft": round(d / FT)})
+    return out

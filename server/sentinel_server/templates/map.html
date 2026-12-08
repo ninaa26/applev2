@@ -17,6 +17,9 @@
   {% if centre %}<div class="ap-seg" role="group" aria-label="Map view" id="ap-view" hidden>
     <button type="button" data-view="map" aria-pressed="true">Map</button>
     <button type="button" data-view="satellite" aria-pressed="false">Satellite</button>
+  </div>
+  <div class="ap-seg" role="group" aria-label="Cover circles" id="ap-cover-tog" hidden>
+    <button type="button" aria-pressed="false" id="ap-cover" title="Each trap's share of the orchard at Cornell's one trap per 5 acres">Cover circles</button>
   </div>{% endif %}
 </div>
 
@@ -32,9 +35,13 @@
   </span>{% endif %}
   <p class="ap-caption" id="ap-move-note" role="status"></p>
 </div>{% endif %}
-<div class="ap-map" id="ap-map" data-show="{{ show }}" data-lat="{{ centre[0] }}" data-lon="{{ centre[1] }}" data-csrf="{{ csrf if can.manage else '' }}" role="region" aria-label="Map of the traps (the same traps are listed below)"></div>
+<div class="ap-map" id="ap-map" data-show="{{ show }}" data-cover="{{ cover_m }}" data-lat="{{ centre[0] }}" data-lon="{{ centre[1] }}" data-csrf="{{ csrf if can.manage else '' }}" role="region" aria-label="Map of the traps (the same traps are listed below)"></div>
 <p class="ap-caption ap-map-fail" id="ap-map-fail" hidden>The map couldn't load (it needs the internet for the map itself). The traps are all in the list below.</p>
 <p class="ap-caption">Map © <a href="https://openfreemap.org">OpenFreeMap</a>, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Satellite: Esri, Maxar, Earthstar Geographics, and the GIS User Community.</p>
+{% if too_close %}
+<div class="ap-callout warn" role="note">{{ icon('info') }}<p>Cornell suggests about {{ spacing_ft }} ft between traps for one pest, so they don't draw from the same moths. Closer than that: {% for p in too_close %}<a href="/traps/{{ p.a.id }}">{{ p.a.name }}</a> and <a href="/traps/{{ p.b.id }}">{{ p.b.name }}</a> ({{ p.ft }} ft){{ '; ' if not loop.last else '.' }}{% endfor %}</p></div>
+{% endif %}
+<p class="ap-caption ap-cover-key" id="ap-cover-key" hidden>Each circle is a trap's share of the orchard at Cornell's one trap per 5 acres under mating disruption ({{ (cover_m)|round|int }} m across the radius), tinted by its catch. Gaps between circles are ground no trap stands for.</p>
 {% else %}
 <div class="ap-callout" role="status">{{ icon('map-pin') }}<p>No trap or hub has a place yet. Open a trap and use Place (standing at the trap, "Use my location" is quickest), and it will show here.</p></div>
 {% endif %}
