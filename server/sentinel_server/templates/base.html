@@ -34,6 +34,7 @@
       <span class="ap-label">Orchard</span>
       <a href="/" {% if nav == 'overview' %}aria-current="page"{% endif %}>{{ icon('sprout') }}Orchard</a>
       <a class="ap-nav-extra" href="/weeks" {% if nav == 'weeks' %}aria-current="page"{% endif %}>{{ icon('table') }}Weekly catches</a>
+      {% if not public %}<a href="/map" {% if nav == 'map' %}aria-current="page"{% endif %}>{{ icon('map-pin') }}Map</a>{% endif %}
       {% if not public %}
       <a href="/alerts" {% if nav == 'alerts' %}aria-current="page"{% endif %}>{{ icon('bell') }}Alerts{% if nav_alerts %}<span class="count">{{ nav_alerts }}</span>{% endif %}</a>
       <a class="ap-nav-extra" href="/report" {% if nav == 'report' %}aria-current="page"{% endif %}>{{ icon('calendar-check') }}Weekly report</a>
