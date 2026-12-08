@@ -2,54 +2,54 @@
  "shape": "one triangle",
  "lens": 147.3,
  "cam_z": 0.0,
- "edge": 131.6,
- "gap": 63.9,
- "panel_angle": 63.5,
+ "edge": 133.1,
+ "gap": 70.2,
+ "panel_angle": 64.9,
  "old_panel_angle": 48.4,
- "pitch": 63.5,
- "apex_angle": 53.0,
+ "pitch": 64.9,
+ "apex_angle": 50.2,
  "floor": 145.3,
- "bottom": 132.6,
- "floor_rise": 12.7,
- "apex": 206.6,
- "corner": 36.9,
- "height": 74.0,
+ "bottom": 134.1,
+ "floor_rise": 11.2,
+ "apex": 219.5,
+ "corner": 40.0,
+ "height": 85.4,
  "sheet": 2.0,
  "hole_across": 14.0,
  "hole_along": 14.0,
- "sight_room": 14.3,
+ "sight_room": 17.6,
  "seen_across": 214.0,
  "seen_along": 327.1,
  "length": 278.0,
  "margin_across": 20.0,
  "margin_along": 64.6,
- "taller_by": 96.6,
+ "taller_by": 109.5,
  "panel": 147.0,
  "fit": [
-  57.2,
+  102.0,
   28.2,
-  17.5
+  28.0
  ],
  "room": 3.0,
  "fit_z": [
   10.0,
-  67.2
+  112.0
  ],
- "fit_spare": 66.8,
- "inside_width": 54.6,
- "inside_height": 54.8,
- "overall": 228.6,
+ "fit_spare": 22.0,
+ "inside_width": 63.3,
+ "inside_height": 67.5,
+ "overall": 241.5,
  "hanger": {
-  "base": 71.0,
+  "base": 72.0,
   "top": 24.0,
   "height": 22.0,
   "thick": 8.0,
   "hole": 10.0,
   "spine": 12.0,
-  "top_y": 228.6
+  "top_y": 241.5
  },
- "spine_room": 22.3,
- "camera_headroom": 43.2,
+ "spine_room": 24.5,
+ "camera_headroom": 56.1,
  "margin": 20.0,
  "drip": {
   "up": 2.0,
@@ -57,7 +57,7 @@
   "length": 16.0,
   "droop": 15.0,
   "kick": 2.0,
-  "lands_down_slope": 32.7
+  "lands_down_slope": 34.4
  },
  "checks": {
   "camera fits under the ridge": true,
@@ -74,6 +74,7 @@
   "the pigtail clears everything": true,
   "drawer slides out with everything on it, a plug on every pin": true,
   "ribbon reaches the socket": true,
+  "the bank and its strap fit under the roof": true,
   "the whip is a quarter wavelength from the eye": true,
   "the pigtail reaches": true,
   "the drawer slides out far enough to unplug the pigtail": true
@@ -127,7 +128,7 @@
   "screws": [
    [
     0.0,
-    191.0
+    203.9
    ],
    [
     -26.4,
@@ -167,7 +168,7 @@
    "skin": 0.6
   },
   "esp32": {
-   "at": 64.0,
+   "at": 48.0,
    "dir": -1,
    "lift": 2.3,
    "pocket": [
@@ -216,11 +217,11 @@
    "pilot_floor": 0.8
   },
   "board_y0": 149.6,
-  "esp32_middle_z": -64.0,
+  "esp32_middle_z": -48.0,
   "flipped": true,
   "esp32_z": [
-   -89.7,
-   -32.5
+   -73.7,
+   -16.5
   ],
   "leds": {
    "width": 9.5,
@@ -263,18 +264,70 @@
    "s_under": 22.16,
    "y_back_top": 152.1
   },
-  "ribbon_path": 62.5,
+  "ribbon_path": 47.5,
   "ribbon_flex": 67.0,
   "clash_mm3": 0.0,
-  "slide_overlap_mm3": 0.15,
+  "slide_overlap_mm3": 0.0,
   "plug_clash_mm3": 0.0,
   "plug_top": 167.65,
-  "plug_clear_of_frame": 0.22,
+  "plug_clear_of_frame": 5.11,
   "floor_left_under_board": 0.89,
   "floor_left_under_ribbon": 0.53
  },
+ "bank": {
+  "size": [
+   102.0,
+   28.0,
+   28.0
+  ],
+  "chamfer": 3.0,
+  "rail": [
+   8.0,
+   2.0,
+   0.6
+  ],
+  "lead": 1.5,
+  "stop": [
+   8.5,
+   2.0,
+   2.5
+  ],
+  "end_gap": 0.6,
+  "strap": [
+   12.0,
+   1.5
+  ],
+  "strap_at": 0.5,
+  "staple": [
+   2.5,
+   2.0,
+   4.0,
+   0.4
+  ],
+  "port_y": [
+   10.0,
+   20.0
+  ],
+  "plug": [
+   16.0,
+   8.0,
+   12.0
+  ],
+  "z": [
+   21.4,
+   123.4
+  ],
+  "strap_z": 72.4,
+  "staple_x": [
+   17.4,
+   19.9
+  ],
+  "port_to_camera_cover": 15.3,
+  "wall_room_at_shoulder": 5.9,
+  "roof_room_over_strap": 6.79
+ },
  "radio": {
-  "at": 80.0,
+  "at": -97.8,
   "pcb": [
    22.0,
    19.0,
@@ -328,8 +381,8 @@
   ],
   "pcb_y": 149.8,
   "z": [
-   69.0,
-   91.0
+   -108.8,
+   -86.8
   ],
   "bar_y": 153.07,
   "plug_top": 167.9,
@@ -378,21 +431,26 @@
     11.0
    ],
    "cable": 1.13,
-   "cable_len": 81.0,
-   "engage": 0.3
+   "cable_len": 281.0,
+   "engage": 0.3,
+   "run_y": 190.0,
+   "hairpin": [
+    4.0,
+    8.0
+   ]
   },
-  "boss_top": 209.6,
-  "shoulder": 207.6,
-  "whip_base": 213.0,
-  "whip_top": 383.0,
+  "boss_top": 222.5,
+  "shoulder": 220.5,
+  "whip_base": 225.9,
+  "whip_top": 395.9,
   "to_eye": 93.0,
   "thread_left_for_whip": 3.6,
   "pigtail": {
-   "length": 81.0,
-   "straight": 31.5,
-   "bow": 33.5,
-   "slide_with_it_on": 64.9,
-   "ufl_past_the_hood_at": 50.8
+   "length": 281.0,
+   "straight": 184.5,
+   "hairpin_beyond_ufl": 19.8,
+   "slide_with_it_on": 446.4,
+   "ufl_past_the_hood_at": 228.6
   }
  }
 }

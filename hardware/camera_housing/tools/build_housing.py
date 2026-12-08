@@ -116,16 +116,18 @@ CAM_MOUNT = dict(module=8.7, height=4.1, lens_d=4.5, lens_out=0.6, fit=0.15, wal
 # floor; side stops along its edges and four posts past its corners keep it from sliding, and a clamp tab on each
 # post, M2-screwed, holds a corner down. With a plug on every pin the drawer still slides out (the outer rows clear the
 # hatch's frame). The camera socket now faces down, toward the camera: the ribbon runs low, in a groove under the
-# board's module. The USB-C ports face the hatch but sit below the floor's top, so update it over the air (or unscrew
-# the four tabs and lift it out). Board numbers from Freenove's STEP (hardware/trap_camera, on the trap-camera branch).
+# board's module. The USB-C ports face the drawer's far end (the radio) and sit below the floor's top, so in the trap it
+# is powered on its 5V and GND header pins (from the power bank, below) and updated over the air; on the bench, unscrew
+# the four tabs and lift it out. Board numbers from Freenove's STEP (hardware/trap_camera, on the trap-camera branch).
 BOARD = dict(pcb=(51.26, 1.54, 28.2), pins_down=14.21, spacer=(4.05, 1.51), row=12.7, pin=0.64, last_pin=24.13,
              module=(-31.51, -5.99, 18.04, 3.12), usb=(18.39, 25.71, 3.26), usb_z=(-10.1, -1.16, 1.2, 10.14),
              socket=(-0.75, 5.75, 16.1, 2.25), stub=0.52, lowest=3.26)
-ESP_MOUNT = dict(at=64.0, dir=-1, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14.3), notch=(12.2, 13.2), stop=(14.3, 15.4),
+ESP_MOUNT = dict(at=48.0, dir=-1, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14.3), notch=(12.2, 13.2), stop=(14.3, 15.4),
                  post=(11.0, 15.4), post_len=5.0, post_gap=0.4, finger=(9.6, 11.3), finger_over=1.0,
                  groove=(3.9, 0.5), keel=(5.2, 1.0), plug=(2.54, 14.0), wire=2.0, tab=2.0, pilot=1.6, screw=2.4, pilot_floor=0.8)
 # (dir: which way along the trap from the camera the ESP32 lies: -1, the drawer's far end, by the LED strips' upturned
-# ends, so their wires to its pins are short; the camera's ribbon leaves toward it)
+# ends, so their wires to its pins are short; the camera's ribbon leaves toward it. at: its middle, 48 mm from the
+# camera, close enough that the radio fits between it and the LED strips' ends)
 # (keel: under the ribbon's groove the floor is thickened downward, half that wide and that deep, so it isn't too thin
 # to print)
 # The LED strips (hardware/led_strip: WS2812B, 5 V, waterproof, 60/m; its size, from ../led_strip/led_strip.json, is
@@ -148,16 +150,37 @@ LED = dict(width=STRIP["width"], thick=STRIP["apex"], dome=STRIP["dome"], edge=S
            open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.8, 0.5), top_len=12.5, clamp=2.5,
            clamp_out=18.6, preload=0.3, insert=4.0, insert_depth=6.0, screw=3.4, head=(12.0, 5.0))
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
+# The power bank (hardware: Studio part miady-5000-mah-power-bank; 5000 mAh, USB-A out, micro USB in; the listings give
+# 4 x 1.1 x 1.1 in, so measure yours): it lies on the drawer's floor at the hatch end, long side along the trap, its
+# ports (both on one end) toward the camera and the ESP32, and feeds the ESP32's 5V and GND pins through a short USB-A
+# to Dupont lead. To swap it, unplug the pigtail and pull the drawer out (the bank has to clear the hood). It sits in a
+# cradle: a rail along each side (`rail`: height, thickness, the gap to the bank), lead-in chamfers on the rails' ends
+# and tops, and two low corner stops at its port end (`stop`: inset from the middle so the USB-A plug fits between them,
+# length) and the end plate at the other; a hook-and-loop strap (`strap`: width, thickness) over its middle holds it
+# down. The strap loops round a bridge (a staple) on each side, where the rail is left out: from inside, down the
+# bank's side, out under the bridge, up and over it and back down inside, and on up the bank's side, closing on itself
+# (so two layers lie between the bank and the bridge). Under the floor are the LED strips and the cap's rails, so
+# nothing can go through it. Its size sets the cap (`fit` below): the cap is as tall and wide as it needs, with ROOM all round, so the bank
+# and its strap pass the hatch.
+BANK = dict(size=(102.0, 28.0, 28.0), chamfer=3.0, rail=(8.0, 2.0, 0.6), lead=1.5, stop=(8.5, 2.0, 2.5), end_gap=0.6,
+            strap=(12.0, 1.5), strap_at=0.5, staple=(2.5, 2.0, 4.0, 0.4), port_y=(10.0, 20.0), plug=(16.0, 8.0, 12.0))
+# (chamfer: the bank's top long edges, as the model has them; stop: inset from the middle, length along the trap, and
+# height: no more than 2.5 mm, since the drawer prints standing on its end plate and the stop's face against the bank
+# hangs over the floor; end_gap: to the stops and to the end plate; strap_at: where along the bank the strap goes,
+# as a fraction from its port end; staple: on each side a bridge the strap loops round (beam thickness across, legs
+# along the trap, the window under the beam, its clearance); port_y: the ports' heights above the floor, USB-A then
+# micro USB; plug: the USB-A plug's body, across, high, long)
+FIT = (BANK["size"][0], max(ESP32[1], BANK["size"][1]), max(ESP32[2], BANK["size"][2]))   # what the cap is sized for
 # The 900 MHz radio (docs/radio-range.md): a Waveshare Core1262-HF (SX1262), its numbers from Waveshare's STEP
 # (vendor/SX1262LoRaNode.STEP, not in git: a 22 x 19 x 1.6 mm blue board, a shield can 13 x 20.6 to 3.27 mm and its
 # printing 0.1 proud, which the bar rests on, an IPEX
 # socket in one corner, 2 x 8 holes at 2.54 mm in rows 15.24 apart, with castellations outside them). It lies flat on
-# the drawer's floor on the hatch's side of the camera (the ESP32 is on the far side), long side along the trap, IPEX
-# toward the hatch, with a 2 x 8 header soldered in from the top (2.5 mm plastic on the board, 6 mm pins up, 1.4 mm
+# the drawer's floor at the far end, between the LED strips' upturned ends and the ESP32 (the power bank has the hatch
+# end), long side along the trap, IPEX toward the hatch, with a 2 x 8 header soldered in from the top (2.5 mm plastic on the board, 6 mm pins up, 1.4 mm
 # stubs below) so the jumpers to the ESP32 plug on from above, like the ESP32's. It stands on a pedestal between the
 # stubs, located by side and end stops, and a bar along the middle of its shield, M2-screwed to a boss past each end,
 # holds it down. Module frame (mx along, my across, mz up) -> here (z, x, y).
-RADIO = dict(at=80.0, pcb=(22.0, 19.0, 1.6), rows=7.62, first=2.11, n=8, ipex=(19.25, -3.5), shield_top=3.37,
+RADIO = dict(at=-97.8, pcb=(22.0, 19.0, 1.6), rows=7.62, first=2.11, n=8, ipex=(19.25, -3.5), shield_top=3.37,
              header=dict(body=2.5, above=6.0, below=3.0), pedestal=(5.5, 2.5, 1.0), stop=(0.2, 1.5, 3.0), end=2.0,
              bar=(0.5, 4.5, 2.0, 0.1), boss=2.8, screws=(-4.5, 26.5), pilot=1.6, screw=2.4, pilot_floor=0.8,
              plug=(2.54, 14.0), ufl=(2.6, 2.4))
@@ -172,19 +195,25 @@ RADIO_STEP = Path(__file__).resolve().parents[1] / "vendor" / "SX1262LoRaNode.ST
 # left the thread open: the rain run of 2026-11-02 sent water down it into the cap). The whip's profile is traced off the
 # listing's dimension photo (17 cm overall, 1.3 cm base), so within a few tenths of a mm; the SMA parts are standard
 # (1/4-36 thread, 8 mm hex nut) with lengths traced from the same photo. It stands `at` along the trap: past the eye
-# by more than a quarter wavelength (82 mm) and over the radio's IPEX, so the pigtail is short.
+# by more than a quarter wavelength (82 mm). The radio is at the far end now, so the whip's own 10 cm pigtail is
+# swapped for a 30 cm one (u.FL to SMA female bulkhead, 1.13 mm cable): it runs up from the radio to under the ridge,
+# back over the far end in a flat hairpin (the slack), along it, and up into the bulkhead. Pulling the drawer
+# brings the radio toward the hatch, so the cable only slackens, and the u.FL comes out past the hood long before the
+# cable is taut: unplug it there, then take the drawer out.
 ANTENNA = dict(at=93.0, boss=16.0, rise=3.0, plate=2.0, hole=6.8, bore=10.5, csk=9.2, oring=(6.0, 1.5), seat=0.6)
 # (csk: the countersink's diameter at the top; oring: inside diameter, cross-section (6 x 1.5 mm, stretched onto the
 # 6.35 mm thread); seat: the washer's underside above the boss's top, so the washer squeezes the O-ring 0.25 mm and
 # the countersink about 0.2)
 SMA = dict(thread=(6.35, 8.7), nut=(8.0, 2.0), washer=(9.5, 0.5), hex=(8.0, 3.3), body=(6.4, 3.0), crimp=(4.6, 6.0),
-           shrink=(3.6, 11.0), cable=1.13, cable_len=81.0, engage=0.3)
-# (each: diameter (or across flats), length; cable_len: the bare cable between the bulkhead's heat-shrink and the u.FL)
+           shrink=(3.6, 11.0), cable=1.13, cable_len=281.0, engage=0.3, run_y=190.0, hairpin=(4.0, 8.0))
+# (each: diameter (or across flats), length; cable_len: the bare cable between the bulkhead's heat-shrink and the u.FL,
+# 300 mm overall less the heat-shrink and the u.FL; run_y: the run under the ridge; hairpin: its two legs either side
+# of the middle, and how far beyond the u.FL toward the far end the slack goes before it turns back, at least)
 WHIP = [(0.0, 13.0), (11.0, 13.0), (11.0, 10.35), (19.6, 10.35), (19.6, 9.87), (34.4, 9.4), (50.3, 5.5), (51.4, 4.0),
         (154.0, 4.0), (154.0, 5.2), (166.8, 5.2), (170.0, 0.0)]   # (height from its base, diameter): knurl, boot, whip, tip
 
 
-def solve(lens, apex_angle, sheet, fit=ESP32, room=ROOM, cam_z=0.0, margin=MARGIN):
+def solve(lens, apex_angle, sheet, fit=FIT, room=ROOM, cam_z=0.0, margin=MARGIN):
     """apex_angle None: one triangle (the cap at the panels' slope). Otherwise the cap has its own slope, and the
     clips hold the panels' tops apart just enough to put the lens at `lens`."""
     clip_w = sheet + GAP + LEG                              # the clip's width, across the sheet
@@ -571,12 +600,15 @@ def drawer(p, clear=()):
     esp_add, esp_cut, esp_pilots = esp32_mount(p)
     led_add, led_cutouts, led_pilots = led_channels(p)
     radio_add, radio_pilots = radio_mount(p)
-    tray = tray.cut(camera_hole(p)).cut(groove).cut(esp_cut).cut(led_cutouts).union(bosses).union(esp_add).union(led_add).union(radio_add)
+    bank_add = bank_cradle(p)
+    tray = (tray.cut(camera_hole(p)).cut(groove).cut(esp_cut).cut(led_cutouts).union(bosses).union(esp_add).union(led_add)
+            .union(radio_add).union(bank_add))
     top, zn = floor + WALL, led_geometry(p)["z_nose"]
     led_top = led_add.intersect(cq.Workplane("XY").box(400, 50, 300).translate((0, top + 25 - 0.01, zn + 1.01 + 150)))   # not the noses
-    ramps = print_ramps(bosses.union(esp_add).union(led_top).union(radio_add), top, h["step"])
+    ramps = print_ramps(bosses.union(esp_add).union(led_top).union(radio_add).union(bank_add), top, h["step"])
     for c in clear:
         ramps = ramps.cut(c)
+    ramps = ramps.intersect(zbox(-200, 200, top - 50, top + 100, z0 - 1, z1))   # the bank's rails run into the end plate
     tray = tray.union(ramps).cut(esp_cut).cut(groove).cut(led_pilots).cut(esp_pilots).cut(radio_pilots).cut(cam_pilots)
     plate = poly(g["plate"]).extrude(h["plate"]).translate((0, 0, z1))
     plate = plate.cut(gasket_groove(g, floor).translate((0, 0, z1)))
@@ -1076,25 +1108,31 @@ def whip(p):
 
 
 def cable_path(p):
-    """The pigtail's centre line, from the u.FL plug's tail to the bulkhead's heat-shrink: out along the trap, then a
-    curve whose bow (back over the radio, between its header rows) takes up the cable's length. Returns (points, the
-    bow, the straight distance)."""
+    """The pigtail's centre line, from the u.FL plug's tail to the bulkhead's heat-shrink: out of the plug toward the
+    hatch, up and back toward the far end to `run_y` under the ridge, on one side of the middle, round a flat hairpin
+    over the far end, then along the other side the whole way to the bulkhead and up into its heat-shrink. How far
+    toward the far end the hairpin turns takes up the cable's length. Returns (points, how far beyond the u.FL the
+    hairpin turns, the straight distance)."""
     r, s = RADIO, SMA
     y, z0 = radio_frame(p)
     _, y_s, _ = antenna_frame(p)
     a = np.array([r["ipex"][1], y + r["pcb"][2] + r["ufl"][1] - 0.8, z0 + r["ipex"][0] + r["ufl"][0] / 2 + 2.2])
     end = np.array([0.0, y_s - s["hex"][1] - s["body"][1] - s["crimp"][1] - s["shrink"][1], ANTENNA["at"]])
-    a1, e1 = a + [0, 0, 3.0], end - [0, 4.0, 0]
-    bow_dir = np.array([0.15, 0.25, -1.0])
-    bow_dir /= np.linalg.norm(bow_dir)
+    hx, back_min = s["hairpin"]
+    ry, za, ze = s["run_y"], a[2], end[2]
 
-    def pts(bow):
-        t = np.linspace(0, 1, 20)[:, None]
-        mid = a1 + (e1 - a1) * t + bow * np.sin(np.pi * t) * bow_dir
-        return np.vstack([a, mid, end])
+    def pts(back):
+        zt = za - back                                       # where the hairpin turns
+        turn = [np.array([hx * math.cos(t), ry, zt - hx * math.sin(t)]) for t in np.linspace(math.pi, 2 * math.pi, 9)]
+        q = [a, a + [0, 0, 3.0], np.array([a[0], ry - 8.0, za + 6.0]), np.array([-hx, ry, za - 2.0])]
+        q += [np.array([-hx, ry, z]) for z in np.linspace(za - 6.0, zt, 6)] + turn
+        q += [np.array([hx, ry, z]) for z in np.linspace(zt + 6.0, ze - 6.0, 16)]
+        q += [np.array([0.0, ry, ze]), end - [0, 1.5, 0], end]
+        return np.vstack(q)
 
     length = lambda q: float(np.sum(np.linalg.norm(np.diff(q, axis=0), axis=1)))   # noqa: E731
-    lo, hi = 0.0, 80.0
+    lo, hi = back_min, 200.0
+    assert length(pts(lo)) <= s["cable_len"], "the pigtail is too short for its run"
     for _ in range(40):
         mid_b = (lo + hi) / 2
         lo, hi = (mid_b, hi) if length(pts(mid_b)) < s["cable_len"] else (lo, mid_b)
@@ -1151,6 +1189,89 @@ def antenna_parts(p):
     return out
 
 
+def bank_frame(p):
+    """The bank's place: the floor's top (its underside), its port end and its other end along the trap (z), and where
+    the strap crosses it."""
+    b = BANK
+    g_z1 = p["length"] / 2 - HATCH["hood"] - HATCH["plate"]    # the end plate's inner face
+    z_back = g_z1 - b["end_gap"]
+    z_port = z_back - b["size"][0]
+    return p["floor"] + WALL, z_port, z_back, z_port + b["strap_at"] * b["size"][0]
+
+
+def bank_solid(p):
+    """The power bank: a box with its top long edges chamfered."""
+    b = BANK
+    top, z0, z1, _ = bank_frame(p)
+    hw, h, c = b["size"][1] / 2, b["size"][2], b["chamfer"]
+    prof = [(-hw, top), (hw, top), (hw, top + h - c), (hw - c, top + h), (-(hw - c), top + h), (-hw, top + h - c)]
+    return cq.Workplane("XY").polyline(prof).close().extrude(z1 - z0).translate((0, 0, z0))
+
+
+def bank_staples(p):
+    """Where each side's strap bridge is: (x inside, x outside, window top, beam top, z from, z to of the window)."""
+    b = BANK
+    top, _, _, zs = bank_frame(p)
+    beam, leg, win, room = b["staple"]
+    sw, st = b["strap"]
+    x0 = b["size"][1] / 2 + 2 * st + room
+    return x0, x0 + beam, top + win, top + b["rail"][0], zs - sw / 2 - room, zs + sw / 2 + room
+
+
+def bank_cradle(p):
+    """The drawer's side of the bank's mount: the two rails (left out at the strap), the two corner stops at its port
+    end and the strap's two bridges. Returns the solid to add."""
+    b = BANK
+    top, z0, z1, zs = bank_frame(p)
+    rh, rt, rg = b["rail"]
+    hw = b["size"][1] / 2
+    xi, xo = hw + rg, hw + rg + rt
+    sx0, sx1, y_win, y_beam, zw0, zw1 = bank_staples(p)
+    leg = b["staple"][1]
+    z_end = p["length"] / 2 - HATCH["hood"] - HATCH["plate"]   # the rails run on into the end plate
+    add = None
+    for sx in (-1, 1):
+        X = lambda a, c, sx=sx: (sx * a, sx * c)   # noqa: E731
+        parts = [zbox(*X(xi, xo), top - 0.01, top + rh, z0 - b["stop"][1], zw0 - leg),
+                 zbox(*X(xi, xo), top - 0.01, top + rh, zw1 + leg, z_end + 0.01),
+                 # the corner stop at the port end, a low lip (it prints as a short ledge), the plug between the two
+                 zbox(*X(b["stop"][0], xo), top - 0.01, top + b["stop"][2], z0 - b["end_gap"] - b["stop"][1], z0 - b["end_gap"]),
+                 # the bridge: two legs and the beam over the window; the rails reach it
+                 zbox(*X(xi, sx1), top - 0.01, y_beam, zw0 - leg, zw0),
+                 zbox(*X(xi, sx1), top - 0.01, y_beam, zw1, zw1 + leg),
+                 zbox(*X(sx0, sx1), y_win, y_beam, zw0 - 0.01, zw1 + 0.01)]
+        for q in parts:
+            add = q if add is None else add.union(q)
+    # lead-ins: the rails' inner top edges chamfered, so the bank drops in between them
+    L = b["lead"]
+    for sx in (-1, 1):
+        wedge = (cq.Workplane("XY").polyline([(sx * xi, top + rh - L), (sx * xi, top + rh + 0.01), (sx * (xi + L), top + rh + 0.01)])
+                 .close().extrude(z_end - z0 + 10).translate((0, 0, z0 - 5)))
+        add = add.cut(wedge)
+    return add
+
+
+def bank_extras(p):
+    """The strap (round the bank's middle and the two bridges) and the USB-A plug in its port: the room they need."""
+    b = BANK
+    top, z0, z1, zs = bank_frame(p)
+    sw, st = b["strap"]
+    hw, h = b["size"][1] / 2, b["size"][2]
+    sx0, sx1, y_win, y_beam, _, _ = bank_staples(p)
+    za, zb = zs - sw / 2, zs + sw / 2
+    strap = zbox(-hw, hw, top + h + 0.05, top + h + 0.05 + st, za, zb)
+    for sx in (-1, 1):
+        X = lambda a, c, sx=sx: (sx * a, sx * c)   # noqa: E731
+        strap = strap.union(zbox(*X(hw + 0.05, hw + 0.05 + 2 * st), top + 0.3, top + h + 0.05 + st, za, zb))   # both layers
+        strap = strap.union(zbox(*X(hw + 0.05, sx1 + 0.1 + st), top + 0.3, top + 0.3 + st, za, zb))           # under the beam
+        strap = strap.union(zbox(*X(sx1 + 0.1, sx1 + 0.1 + st), top + 0.3, y_beam + 0.1 + st, za, zb))       # up its outside
+        strap = strap.union(zbox(*X(sx0 - 0.1, sx1 + 0.1 + st), y_beam + 0.1, y_beam + 0.1 + st, za, zb))     # over it
+    pw, ph, pl = b["plug"]
+    yp = top + b["port_y"][0]
+    plug = zbox(-pw / 2, pw / 2, yp - ph / 2, yp + ph / 2, z0 - pl, z0 - 0.05)
+    return strap, plug
+
+
 def contents(p):
     """Stand-ins for the camera, its ribbon and the ESP32 (boxes from the boards' dimensions), for the page and the
     checks: name -> (solid, colour)."""
@@ -1200,6 +1321,10 @@ def contents(p):
     out["ledbend"] = (led_strip_solid(p, -1, "bend").union(led_strip_solid(p, 1, "bend")), (40, 40, 40))   # and round their noses
     out["thumbscrew"] = (led_thumbscrew(p), (200, 200, 205))
     out["ledstrip"] = (strips, (40, 40, 40))
+    out["bank"] = (bank_solid(p), (40, 72, 190))
+    strap, plug = bank_extras(p)
+    out["bank_strap"] = (strap, (30, 30, 32))
+    out["bank_usb_plug"] = (plug, (36, 36, 38))
     p["ribbon_path_mm"] = round(length, 1)
     return out
 
@@ -1210,7 +1335,7 @@ def main():
     ap.add_argument("--margin", type=float, default=MARGIN, help="view past the card's long edges, each side, mm")
     ap.add_argument("--apex-angle", type=float, default=None, help="a cap of its own slope (first version); default: one triangle")
     ap.add_argument("--sheet", type=float, default=2.0)
-    ap.add_argument("--fit", default=",".join(map(str, ESP32)), help="what goes inside: length,width,height in mm")
+    ap.add_argument("--fit", default=",".join(map(str, FIT)), help="what goes inside: length,width,height in mm")
     ap.add_argument("--room", type=float, default=ROOM, help="wiggle room around it, mm")
     ap.add_argument("out", nargs="?", default=str(Path(__file__).resolve().parent.parent))
     a = ap.parse_args()
@@ -1229,7 +1354,8 @@ def main():
         tabs = esp32_clamps(p)
         keep = [v[0] for v in contents(p).values()] + [v[0] for v in radio_contents(p)[0].values()]
         keep += [radio_contents(p)[1], dupont_plugs(p), camera_cover(p, ribs=False),
-                 tabs[0].union(tabs[1]).union(tabs[2]).union(tabs[3]), led_clamps(p)[0], radio_clamp(p).translate((0, RADIO["bar"][3], 0))]
+                 tabs[0].union(tabs[1]).union(tabs[2]).union(tabs[3]), led_clamps(p)[0], radio_clamp(p).translate((0, RADIO["bar"][3], 0)),
+                 bank_solid(p), *bank_extras(p)]
         parts["drawer"] = drawer(p, keep)
         parts["drawer_pull_tab"] = drawer_pull_tab(p)
         overlap = body.intersect(parts["drawer"]).val().Volume()
@@ -1255,7 +1381,7 @@ def main():
         inside.update(radio)
         fixed = antenna_parts(p)
         solid = lambda w: w.val() if len(w.vals()) == 1 else cq.Compound.makeCompound(w.vals())   # noqa: E731
-        held = [inside[k][0] for k in inside if k != "ribbon"]
+        held = [inside[k][0] for k in inside if k not in ("ribbon", "bank_strap")]
         # (the camera's cover without its crush ribs)
         mounts = (parts["drawer"].union(camera_cover(p, ribs=False)).union(parts["drawer_esp32_clamps"])
                   .union(parts["drawer_led_clamps"]).union(parts["drawer_radio_clamp"].translate((0, RADIO["bar"][3], 0))))
@@ -1295,16 +1421,24 @@ def main():
                            floor_left_under_board=round(y0 - BOARD["lowest"] - ESP_MOUNT["pocket"][1] - p["floor"], 2),
                            floor_left_under_ribbon=round(ribbon_dip_floor(p) - p["floor"], 2))
         p["checks"]["ribbon reaches the socket"] = p["mounts"]["ribbon_path"] <= 67.0
+        top_b, zb0, zb1, zbs = bank_frame(p)
+        sx0, sx1, y_win, y_beam, _, _ = bank_staples(p)
+        y_bank = top_b + BANK["size"][2] + BANK["strap"][1]
+        p["bank"] = dict(BANK, z=[round(zb0, 1), round(zb1, 1)], strap_z=round(zbs, 1), staple_x=[round(sx0, 2), round(sx1, 2)],
+                         port_to_camera_cover=round(zb0 - (p["cam_z"] + CAM_MOUNT["module"] / 2 + CAM_MOUNT["wall"] + CAM_MOUNT["fit"]), 1),
+                         wall_room_at_shoulder=round(x_in(top_b + BANK["size"][2] - BANK["chamfer"]) - BANK["size"][1] / 2, 2),
+                         roof_room_over_strap=round(x_in(y_bank) - (BANK["size"][1] / 2 - BANK["chamfer"]), 2))
+        p["checks"]["the bank and its strap fit under the roof"] = p["bank"]["roof_room_over_strap"] >= 0.5 and p["bank"]["wall_room_at_shoulder"] >= 1.0
         y_r, z_r = radio_frame(p)
         y_top, y_s, y_base = antenna_frame(p)
-        _, bow, straight = cable_path(p)
+        _, past, straight = cable_path(p)
         p["radio"] = dict(RADIO, pcb_y=round(y_r, 2), z=[round(z_r, 2), round(z_r + RADIO["pcb"][0], 2)], bar_y=round(radio_bar_y(p), 2),
                           plug_top=round(y_r + RADIO["pcb"][2] + RADIO["header"]["body"] + RADIO["plug"][1], 2),
                           model="vendor/SX1262LoRaNode.STEP" if RADIO_STEP.exists() else "boxes (vendor/SX1262LoRaNode.STEP missing)")
         p["antenna"] = dict(ANTENNA, sma=SMA, boss_top=round(y_top, 2), shoulder=round(y_s, 2), whip_base=round(y_base, 2),
                             whip_top=round(y_base + WHIP[-1][0], 2), to_eye=round(ANTENNA["at"], 1),
                             thread_left_for_whip=round(y_s + SMA["thread"][1] - (y_top + ANTENNA["seat"] + SMA["washer"][1] + SMA["nut"][1]), 2),
-                            pigtail=dict(length=SMA["cable_len"], straight=round(straight, 1), bow=round(bow, 1),
+                            pigtail=dict(length=SMA["cable_len"], straight=round(straight, 1), hairpin_beyond_ufl=round(past, 1),
                                          slide_with_it_on=round(pigtail_slide(p), 1),
                                          ufl_past_the_hood_at=round(p["length"] / 2 - (radio_frame(p)[1] + RADIO["ipex"][0]), 1)))
         p["checks"]["the whip is a quarter wavelength from the eye"] = ANTENNA["at"] - EYE["base"] / 2 >= 0 and ANTENNA["at"] >= 82.0

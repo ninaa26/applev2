@@ -156,6 +156,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <li class="sub"><label><input type="checkbox" data-part="leds" checked><span class="sw" style="background:#f2f2ee"></span>LED strips</label></li>
       <li class="sub"><label><input type="checkbox" data-part="ledclamps" checked><span class="sw" style="background:#8fb3d9"></span>LED clamp</label></li>
       <li class="sub"><label><input type="checkbox" data-part="radio" checked><span class="sw" style="background:#265caa"></span>Radio (Core1262-HF) and its clamp</label></li>
+      <li class="sub"><label><input type="checkbox" data-part="bank" checked><span class="sw" style="background:#2848be"></span>Power bank, strap and USB plug</label></li>
       <li class="sub"><label><input type="checkbox" data-part="antenna" checked><span class="sw" style="background:#1c1c1e"></span>Antenna, bulkhead and pigtail</label></li>
     </ul></details>
     <div class="nav"><div class="navbtns">
@@ -441,7 +442,7 @@ gltf.scene.traverse((o) => {
   const part = fixed ? 'antenna' : name.startsWith('drawer_radio_clamp') || name.startsWith('content_radio') ? 'radio'
     : !isDrawer && !content ? 'cap' : name.startsWith('drawer_camera_cover') ? 'camclamp' : name.startsWith('drawer_esp32_clamps') ? 'espclamps' : name.startsWith('drawer_led_clamps') ? 'ledclamps'
     : isDrawer ? 'drawer' : /content_(camera|lens)/.test(name) ? 'camera' : name.startsWith('content_ribbon') ? 'ribbon'
-    : name.startsWith('content_dupont') ? 'plugs' : name.startsWith('content_led') ? 'leds' : name.startsWith('content_thumbscrew') ? 'ledclamps' : 'esp32';
+    : name.startsWith('content_bank') ? 'bank' : name.startsWith('content_dupont') ? 'plugs' : name.startsWith('content_led') ? 'leds' : name.startsWith('content_thumbscrew') ? 'ledclamps' : 'esp32';
   m.userData.name = name;
   (partMeshes[part] ||= []).push(m);
   if (part === 'plugs') m.visible = false;   // off until asked for: the room the LED strips' plugs take
