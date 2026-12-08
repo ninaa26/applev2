@@ -43,6 +43,7 @@ from . import (
     fleetchart,
     health,
     mail,
+    mapview,
     photos,
     report,
     services,
@@ -200,10 +201,11 @@ def correction_note(c: Correction) -> str:
 # The stylesheet's URL carries a hash of its contents, so a deploy never leaves a browser on a cached old copy.
 CSS_V = hashlib.sha256((HERE / "static" / "app.css").read_bytes()).hexdigest()[:12]
 JS_V = hashlib.sha256((HERE / "static" / "photo.js").read_bytes()).hexdigest()[:12]
+MAP_V = hashlib.sha256((HERE / "static" / "map.js").read_bytes()).hexdigest()[:12]
 _icons = templates.env.get_template("_icons.html").module  # the icon and logo macros, for every template
 templates.env.globals.update(icon=_icons.icon, mark=_icons.mark)  # type: ignore[attr-defined]  # macros are attributes mypy can't see
 templates.env.globals.update(SPECIES=SPECIES, SPECIES_LABELS=SPECIES_LABELS, PESTS=PESTS, version=__version__,
-                             EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, JS_V=JS_V, ROLES=ROLES, LURE_TYPES=LURE_TYPES,
+                             EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, JS_V=JS_V, MAP_V=MAP_V, ROLES=ROLES, LURE_TYPES=LURE_TYPES,
                              HANG_BY=services.HANG_BY, timedelta=timedelta,
                              WEATHER_NAMES=lambda src: weather_name(src))
 
@@ -971,6 +973,18 @@ def create_app(start_worker: bool = False) -> FastAPI:
         if v.farms is not None:
             q = q.where(Farm.id.in_(v.farms))
         return db.scalar(q)
+
+    @app.get("/map", response_class=HTMLResponse)
+    def map_page(request: Request, show: str = "d7", db: Session = Depends(get_session)):
+        """Traps as pins on a map, with the same traps as a list under it."""
+        v = not_public(request)  # where a farm's traps are is the farm's business
+        all_pins = mapview.pins(db, services.camera_traps(db, v.farms))
+        placed = [p for p in all_pins if p["lat"] is not None and p["lon"] is not None]
+        show = show if show in dict(mapview.SHOWN) else "d7"
+        return templates.TemplateResponse(request, "map.html", {
+            "pins": all_pins, "placed": placed, "unplaced": [p for p in all_pins if p not in placed],
+            "centre": mapview.centre(placed), "show": show, "shown": mapview.SHOWN,
+        })
 
     @app.get("/report", response_class=HTMLResponse)
     def report_page(request: Request, week: str = "", db: Session = Depends(get_session)):
