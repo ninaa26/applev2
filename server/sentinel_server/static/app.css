@@ -661,3 +661,15 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-map-pop .ap-caption{color:#5b554c}
 .ap-map-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);margin-bottom:var(--space-2)}
 .ap-map.moving .ap-pin{cursor:grab;outline:3px dashed rgba(255,255,255,.8);outline-offset:2px}
+/* Compare traps */
+.ap-cmp{width:100%;height:auto;display:block}
+.ap-cmp.narrow{display:none}
+@media (max-width:600px){.ap-cmp.narrow{display:block}.ap-cmp.wide{display:none}}
+.ap-cmp .grid{stroke:var(--rule);stroke-width:1}
+.ap-cmp .act{stroke:var(--red);stroke-width:1.5;stroke-dasharray:5 4}
+.ap-cmp .tick{fill:var(--muted);font:400 11px/1 var(--font-sans)}
+.ap-cmp .act-t{fill:var(--red)}
+.ap-cmp-key{display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;padding:0;margin:0;font:400 14px/1.3 var(--font-sans)}
+.ap-cmp-key li{display:inline-flex;align-items:center;gap:8px}
+.ap-cmp-key i{display:inline-block;width:22px;border-top:3px solid}
+.ap-cmp-key i.dashed{border-top-style:dashed}

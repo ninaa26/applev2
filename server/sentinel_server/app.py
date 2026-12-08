@@ -36,6 +36,7 @@ from . import (
     biofix,
     catches,
     chart,
+    compare,
     corrections,
     degree_days,
     exports,
@@ -311,7 +312,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     # The internet sees these pages, read-only, with no password. Everything else stays on the tailnet: the
     # forms, /manage, /review, the device API (traps and hubs reach the server over the tailnet) and /docs.
-    public_exact = {"/", "/healthz", "/weeks"}
+    public_exact = {"/", "/healthz", "/weeks", "/compare"}
     public_prefixes = ("/traps/", "/captures/", "/crops/", "/media/", "/static/")
 
     def shared_password(request: Request) -> Response | None:
@@ -979,6 +980,34 @@ def create_app(start_worker: bool = False) -> FastAPI:
         if v.farms is not None:
             q = q.where(Farm.id.in_(v.farms))
         return db.scalar(q)
+
+    @app.get("/compare", response_class=HTMLResponse)
+    def compare_page(request: Request, year: str = "", span: str = "", by: str = "trap", block: str = "",
+                     species: str = "", db: Session = Depends(get_session)):
+        """One chart per pest, a line per trap or per block, week by week through a season."""
+        v = viewer(request)
+        today = services.local_date(utcnow())
+        traps = services.camera_traps(db, v.farms)
+        blocks = sorted({t.block.name for t in traps if t.block})
+        if block:
+            traps = [t for t in traps if t.block and t.block.name == block]
+        years = compare.years(db, traps, today)
+        yr = int(year) if year.isdigit() and int(year) in years else today.year
+        by = by if by in ("trap", "block") else "trap"
+        pests = [sp for sp in PESTS if any(t.lure == sp for t in traps) and (not species or sp == species)]
+        if span not in compare.SPANS:  # May to September, unless that has nothing and the rest of the year has
+            span = "season"
+            charts = [compare.build(db, traps, sp, compare.weeks_for(yr, span, today), by) for sp in pests]
+            if not any(c.has_data for c in charts):
+                span = "year"
+        weeks = compare.weeks_for(yr, span, today)
+        charts = [compare.build(db, traps, sp, weeks, by) for sp in pests]
+        return templates.TemplateResponse(request, "compare.html", {
+            "charts": [(c, compare.geometry(c, 360), compare.geometry(c, 860)) for c in charts],
+            "years": years, "year": yr, "span": span, "spans": compare.SPANS, "by": by, "blocks": blocks,
+            "block": block if block in blocks else "", "species": species, "weeks": weeks,
+            "empty_season": span == "season" and not any(c.has_data for c in charts),
+        })
 
     @app.get("/map", response_class=HTMLResponse)
     def map_page(request: Request, show: str = "d7", db: Session = Depends(get_session)):
