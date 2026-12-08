@@ -1026,6 +1026,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
             centre = (sum(p[1] for p in ring) / len(ring), sum(p[0] for p in ring) / len(ring))
         return templates.TemplateResponse(request, "map.html", {
             "blocks": [{"id": b.id, "name": b.name, "drawn": bool(b.shape)} for b in farm_blocks], "shapes": drawn,
+            "cover_m": round(mapview.cover_radius_m(), 1), "too_close": mapview.too_close(placed),
+            "spacing_ft": mapview.SPACING_FT,
             "pins": all_pins, "placed": placed, "unplaced": [p for p in all_pins if p not in placed],
             "centre": centre, "show": show, "shown": mapview.SHOWN, "csrf": v.csrf or "",
         })

@@ -123,3 +123,30 @@ def test_a_block_outline_drawn_on_the_map():
         assert "Block drawn on the map" in client.get("/history").text
         assert client.post(f"/blocks/{block_id}/shape", data={"csrf": csrf, "shape": ""}).json() == {"id": block_id, "acres": None}
         assert client.post("/blocks/999/shape", data={"csrf": csrf, "shape": ""}).status_code == 404
+
+
+def test_cover_circles_and_traps_closer_than_cornells_spacing():
+    assert 79 < mapview.cover_radius_m() < 81  # 5 acres is a circle about 80 m across the radius
+    a = {"id": "A", "name": "A", "pest": "CM", "lat": 42.0, "lon": -76.0}
+    b = {"id": "B", "name": "B", "pest": "CM", "lat": 42.0003, "lon": -76.0}  # about 33 m north
+    c = {"id": "C", "name": "C", "pest": "OFM", "lat": 42.0001, "lon": -76.0}  # another pest: 60 ft is fine
+    d = {"id": "D", "name": "D", "pest": "CM", "lat": 42.001, "lon": -76.0}  # about 111 m: far enough
+    (pair,) = mapview.too_close([a, b, c, d])
+    assert (pair["a"]["id"], pair["b"]["id"]) == ("A", "B") and 30 < pair["m"] < 36 and pair["ft"] > 100
+    _setup()  # T1 and T2 sit about 111 m apart: no warning
+    with TestClient(create_app()) as client:
+        client.post("/login", data={"email": "owner@farm.test", "password": PASSWORD})
+        page = client.get("/map").text
+        assert 'data-cover="80.3"' in page and "Cover circles" in page and "Closer than that" not in page
+
+
+def test_the_orchard_list_sorted_by_block_has_a_heading_per_block():
+    _setup()
+    with session_scope() as db:
+        services.create_trap(db, "T4", "Far corner", "Block B", kind="pi")
+    with TestClient(create_app()) as client:
+        client.post("/login", data={"email": "owner@farm.test", "password": PASSWORD})
+        page = client.get("/?sort=block").text
+        heads = re.findall(r'<tr class="ap-grouprow"><th[^>]*>(?:<a [^>]*>)?([^<]+)', page)
+        assert heads == ["Block A", "Block B"]
+        assert 'class="ap-grouprow"' not in client.get("/").text

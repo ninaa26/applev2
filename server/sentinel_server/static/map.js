@@ -65,6 +65,8 @@
       map.on("error", function (e) { if (!map.isStyleLoaded() && e && e.error) fail(); });
       satellite(map);
       blocks(map);
+      cover(map);
+      clusters(map);
     } catch (err) {
       fail();
     }
@@ -104,6 +106,81 @@
     });
     buttons.forEach(function (b) { b.addEventListener("click", function () { set(b.dataset.view); }); });
   }
+
+  // Cover circles: each trap's share of the orchard at Cornell's one trap per 5 acres, tinted by its state.
+  var TINT = { act: "#c0392b", disrupted: "#c0392b", watch: "#d68910", ok: "#4f7a28", none: "#6d6a5f", silent: "#9a9a9a" };
+
+  function circle(p, r) {
+    var ring = [], k = 48;
+    for (var i = 0; i <= k; i++) {
+      var a = 2 * Math.PI * i / k;
+      ring.push([p.lon + (r * Math.cos(a)) / (111320 * Math.cos(p.lat * Math.PI / 180)), p.lat + (r * Math.sin(a)) / 111320]);
+    }
+    return { type: "Feature", properties: { tint: TINT[p.state] || "#6d6a5f" }, geometry: { type: "Polygon", coordinates: [ring] } };
+  }
+
+  function cover(m) {
+    var tog = document.getElementById("ap-cover"), key = document.getElementById("ap-cover-key");
+    if (!tog) return;
+    var r = parseFloat(el.dataset.cover);
+    var on = false;
+    try { on = localStorage.getItem("ap-map-cover") === "1"; } catch (e) { /* private mode */ }
+    function set(v) {
+      on = v;
+      if (m.getLayer("ap-cover-fill")) {
+        ["ap-cover-fill", "ap-cover-line"].forEach(function (id) { m.setLayoutProperty(id, "visibility", on ? "visible" : "none"); });
+      }
+      tog.setAttribute("aria-pressed", on ? "true" : "false");
+      key.hidden = !on;
+      try { localStorage.setItem("ap-map-cover", on ? "1" : "0"); } catch (e) { /* private mode */ }
+    }
+    m.on("load", function () {
+      m.addSource("ap-cover", { type: "geojson", data: { type: "FeatureCollection", features: pins.map(function (p) { return circle(p, r); }) } });
+      m.addLayer({ id: "ap-cover-fill", type: "fill", source: "ap-cover", layout: { visibility: "none" },
+                   paint: { "fill-color": ["get", "tint"], "fill-opacity": 0.16 } });
+      m.addLayer({ id: "ap-cover-line", type: "line", source: "ap-cover", layout: { visibility: "none" },
+                   paint: { "line-color": ["get", "tint"], "line-width": 1, "line-opacity": 0.6 } });
+      document.getElementById("ap-cover-tog").hidden = false;
+      set(on);
+    });
+    tog.addEventListener("click", function () { set(!on); });
+  }
+
+  // Pins that would sit on top of each other at this zoom become one, showing how many; tapping it zooms in.
+  var GAP = 34;  // px
+  function clusters(m) {
+    var groups = [];
+    function redo() {
+      groups.forEach(function (g) { g.marker.remove(); });
+      groups = [];
+      var ids = Object.keys(markers);
+      var used = {};
+      ids.forEach(function (id) {
+        if (used[id]) return;
+        var here = m.project(markers[id].getLngLat());
+        var near = ids.filter(function (o) {
+          if (used[o]) return false;
+          var there = m.project(markers[o].getLngLat());
+          return Math.hypot(here.x - there.x, here.y - there.y) < GAP;
+        });
+        near.forEach(function (o) { used[o] = true; });
+        near.forEach(function (o) { markers[o].getElement().style.visibility = near.length > 1 && !moving ? "hidden" : ""; });
+        if (near.length > 1 && !moving) {
+          var b = node("button", "ap-pin ap-cluster", String(near.length));
+          b.type = "button";
+          b.setAttribute("aria-label", near.length + " traps here; zoom in");
+          var bounds = new maplibregl.LngLatBounds();
+          near.forEach(function (o) { bounds.extend(markers[o].getLngLat()); });
+          b.addEventListener("click", function () { m.fitBounds(bounds, { padding: 80, maxZoom: 20 }); });
+          groups.push({ marker: new maplibregl.Marker({ element: b }).setLngLat(bounds.getCenter()).addTo(m) });
+        }
+      });
+    }
+    m.on("load", redo);
+    m.on("zoomend", redo);
+    clusterRedo = redo;
+  }
+  var clusterRedo = function () {};
 
   // Blocks: each drawn outline with its name. People who manage the farm can draw one: pick the block, tap its
   // corners, save. (A block's traps stay where they are; the outline is for the eye.)
@@ -215,6 +292,7 @@
       Object.keys(markers).forEach(function (id) { markers[id].setDraggable(moving); });
       places.forEach(function (b) { b.hidden = !moving; });
       el.classList.toggle("moving", moving);
+      clusterRedo();  // while moving, every pin shows on its own
       moveNote.textContent = moving ? "Drag a pin to where the trap hangs; it's saved when you let go." : "";
     });
     places.forEach(function (b) {
