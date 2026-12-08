@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from . import (
     __version__,
+    alert_mail,
     alerts,
     auth,
     biofix,
@@ -301,7 +302,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
     no_login_prefixes = ("/api/v1/hub/", "/static/")
     # Pages for someone who can't log in yet (an invite, a forgotten password): open, and still know who is
     # logged in when someone is.
-    login_optional = ("/invite/", "/forgot", "/reset/")
+    login_optional = ("/invite/", "/forgot", "/reset/", "/confirm-email/")
     # Wrong passwords per address (the old shared password) and per address and account (logging in).
     throttle = auth.Throttle()
 
@@ -598,11 +599,55 @@ def create_app(start_worker: bool = False) -> FastAPI:
         r.used_at = utcnow()
         return log_in(request, db, user, "/")
 
-    def account_page(request: Request, db: Session, done: str = "", error: str = "", status_code: int = 200):
+    def account_page(request: Request, db: Session, done: str = "", error: str = "", status_code: int = 200,
+                     link: str = ""):
+        user = db.get_one(User, viewer(request).user_id)
+        p = alert_mail.pref(db, user.id)
         return templates.TemplateResponse(request, "account.html", {
-            "user": db.get(User, viewer(request).user_id), "min_password": auth.MIN_PASSWORD, "done": done,
-            "error": error,
+            "user": user, "min_password": auth.MIN_PASSWORD, "done": done, "error": error,
+            "pref": p, "confirmed": alert_mail.confirmed(user, p), "how_choices": alert_mail.HOW,
+            "hours": alert_mail.HOURS, "kinds": alerts.KINDS, "mail": mail.configured(), "link": link,
         }, status_code=status_code)
+
+    def account_user(request: Request, db: Session) -> User:
+        v = viewer(request)
+        user = db.get(User, v.user_id) if v.user_id else None
+        if user is None:
+            raise HTTPException(403, "Log in first.")
+        return user
+
+    @app.post("/account/alerts", response_class=HTMLResponse)
+    def save_alert_prefs(request: Request, how: str = Form(default=""), hour: int = Form(default=7),
+                         kinds: list[str] = Form(default=[]), db: Session = Depends(get_session)):
+        user = account_user(request, db)
+        try:
+            alert_mail.save(db, user.id, how, hour, kinds)
+        except ValueError as e:
+            return account_page(request, db, error=str(e), status_code=422)
+        return account_page(request, db, done="Saved what you hear about.")
+
+    @app.post("/account/confirm-email", response_class=HTMLResponse)
+    def send_confirm(request: Request, db: Session = Depends(get_session)):
+        user = account_user(request, db)
+        keys = (f"confirm:{user.id}",)
+        if sends.wait(*keys):
+            return account_page(request, db, error="Several links went out just now. Try again in a few minutes.",
+                                status_code=429)
+        sends.fail(*keys)
+        token = alert_mail.start_confirm(db, user)
+        url = f"{site_url(request)}/confirm-email/{token}"
+        if mail.configured():
+            mail.send(user.email, "Confirm your email for Apple Pi alerts",
+                      f"Open this link to get Apple Pi alerts at {user.email}. It works once, for "
+                      f"{alert_mail.CONFIRM_DAYS} days:\n{url}\n\nIf you didn't ask for this, ignore this email.\n")
+            return account_page(request, db, done=f"We've emailed a link to {user.email}. Open it to start getting alerts.")
+        return account_page(request, db, link=url,
+                            done="This server can't send email yet, so here is the link. Open it to confirm.")
+
+    @app.get("/confirm-email/{token}", response_class=HTMLResponse)
+    def confirm_email(token: str, request: Request, db: Session = Depends(get_session)):
+        user = alert_mail.confirm(db, token)
+        return bare(request, "confirm_email.html", {"email": user.email if user else ""}, 200 if user else 404)
 
     @app.get("/account", response_class=HTMLResponse)
     def account(request: Request, db: Session = Depends(get_session)):
@@ -614,9 +659,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
     def change_password(request: Request, current: str = Form(default=""), new: str = Form(default=""),
                         db: Session = Depends(get_session)):
         v = viewer(request)
-        user = db.get(User, v.user_id) if v.user_id else None
-        if user is None:
-            raise HTTPException(403, "Log in first.")
+        user = account_user(request, db)
         who = request.client.host if request.client else ""
         keys = (f"ip:{who}", f"email:{user.email}")
         if throttle.wait(*keys):
