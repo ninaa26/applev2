@@ -59,6 +59,45 @@
     </ul>
   </aside>
 
+  <section class="span-12 ap-card ap-stack" id="scouting" aria-labelledby="scout-h">
+    <h2 class="ap-subheading" id="scout-h">Scouting, {{ today.year }}</h2>
+    <div class="ap-grid">
+      <div class="span-4 ap-stack">
+        <h3 class="ap-label">Bloom stages</h3>
+        <ul class="ap-list ap-bloom">{% for k, label, c in scout.bloom %}<li><span>{{ label }}</span>{% if c %}<b class="ap-data">{{ c.on.strftime('%b %-d') }}</b>{% else %}<span class="ap-muted">not yet</span>{% endif %}</li>{% endfor %}</ul>
+        {% if can.act %}<form class="ap-stack" method="post" action="/blocks/{{ block.id }}/scout">{{ csrf_field }}<input type="hidden" name="kind" value="bloom">
+          <label class="ap-field"><span>Stage reached</span><select name="stage">{% for k, label in stages.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+          <label class="ap-field"><span>On</span><input type="date" name="on" value="{{ today }}" max="{{ today }}"></label>
+          <div><button class="ap-btn" type="submit">Save stage</button></div>
+        </form>{% endif %}
+        <p class="ap-caption">Pink opens leafroller sampling; petal fall times oriental fruit moth's first generation and starts the plum curculio clock.</p>
+      </div>
+      <div class="span-4 ap-stack">
+        <h3 class="ap-label">OFM fruit checks</h3>
+        {% if scout.fruit %}<ul class="ap-list">{% for c in scout.fruit %}{% set lv, words = scout_reading(c) %}<li><span>{{ c.on.strftime('%b %-d') }}: {{ c.data.damaged }} of {{ c.data.fruit }} fruit <span class="ap-badge {{ {'ok': 'ok', 'watch': 'warn', 'act': 'crit'}[lv] }}">{{ '%.1f'|format(scout_share(c)) }}%</span></span><span class="ap-caption">{{ words }}</span></li>{% endfor %}</ul>
+        {% else %}<p class="ap-body ap-muted">None yet this season. Usually in July and again in late August.</p>{% endif %}
+        {% if can.act %}<form class="ap-stack" method="post" action="/blocks/{{ block.id }}/scout">{{ csrf_field }}<input type="hidden" name="kind" value="ofm_fruit">
+          <div class="ap-row2"><label class="ap-field"><span>Fruit looked at</span><input name="fruit" inputmode="numeric" pattern="[0-9]*" required placeholder="100"></label>
+          <label class="ap-field"><span>Damaged</span><input name="damaged" inputmode="numeric" pattern="[0-9]*" required placeholder="0"></label></div>
+          <label class="ap-field"><span>On</span><input type="date" name="on" value="{{ today }}" max="{{ today }}"></label>
+          <div><button class="ap-btn" type="submit">Save check</button></div>
+        </form>{% endif %}
+      </div>
+      <div class="span-4 ap-stack">
+        <h3 class="ap-label">Harvest damage</h3>
+        {% if scout.harvest %}<ul class="ap-list">{% for c in scout.harvest %}<li><span>{{ c.on.strftime('%b %-d, %Y') }}: {{ c.data.fruit }} fruit</span><span class="ap-caption">{{ c.data.stings }} stings, {{ c.data.entries }} entries: {{ '%.1f'|format(scout_share(c)) }}% damaged</span></li>{% endfor %}</ul>
+        {% else %}<p class="ap-body ap-muted">None recorded. The one check on whether the season's decisions worked.</p>{% endif %}
+        {% if can.act %}<form class="ap-stack" method="post" action="/blocks/{{ block.id }}/scout">{{ csrf_field }}<input type="hidden" name="kind" value="harvest">
+          <label class="ap-field"><span>Fruit sampled</span><input name="fruit" inputmode="numeric" pattern="[0-9]*" required placeholder="500"></label>
+          <div class="ap-row2"><label class="ap-field"><span>Stings</span><input name="stings" inputmode="numeric" pattern="[0-9]*" placeholder="0"></label>
+          <label class="ap-field"><span>Entries</span><input name="entries" inputmode="numeric" pattern="[0-9]*" placeholder="0"></label></div>
+          <label class="ap-field"><span>On</span><input type="date" name="on" value="{{ today }}" max="{{ today }}"></label>
+          <div><button class="ap-btn" type="submit">Save harvest count</button></div>
+        </form>{% endif %}
+      </div>
+    </div>
+  </section>
+
   {% if can.manage %}
   <section class="span-12 ap-card ap-stack" aria-labelledby="edit">
     <h2 class="ap-subheading" id="edit">Block details</h2>
