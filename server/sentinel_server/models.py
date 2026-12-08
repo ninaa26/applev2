@@ -451,6 +451,8 @@ class Block(Base):
     disruption_product: Mapped[str] = mapped_column(String(120), default="", server_default="")
     disrupted_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     thresholds: Mapped[dict] = mapped_column(JSON, default=dict)  # pest -> {watch, act, ...}; see thresholds.py
+    # Its outline on the map: [[lon, lat], ...], the ring not closed (mapview.parse_shape). None: not drawn.
+    shape: Mapped[list | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     traps: Mapped[list[Trap]] = relationship(back_populates="block", order_by="Trap.id")
 

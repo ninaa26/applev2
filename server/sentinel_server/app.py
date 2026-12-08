@@ -180,7 +180,7 @@ EVENT_LABELS = {
     "invite_cancelled": "Invite cancelled", "role_changed": "Role changed", "person_removed": "Taken off the farm",
     "reset_link_made": "Password reset link made", "shared": "Shown on the public address",
     "unshared": "No longer on the public address", "block_added": "Block added", "block_changed": "Block changed",
-    "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed", "report_contact": "Weekly report contact",
+    "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed", "report_contact": "Weekly report contact", "block_drawn": "Block drawn on the map",
     "camera_swapped": "Camera swapped", "note_note": "Note", "note_spray": "Spray", "note_upkeep": "Trap fixed or moved",
 }
 CORRECTION_LABELS = {"add": "Added a box", "move": "Moved a box", "delete": "Removed a box", "label": "Relabelled a box",
@@ -1019,7 +1019,13 @@ def create_app(start_worker: bool = False) -> FastAPI:
         # With no camera placed yet, a hub's place still lets someone who manages the farm start dragging pins.
         centre = mapview.centre(placed) or mapview.centre(
             [{"lat": h.lat, "lon": h.lon} for h in services.hubs(db, v.farms) if h.lat is not None])
+        farm_blocks = services.blocks(db, v.farms)
+        drawn = mapview.shapes(farm_blocks)
+        if centre is None and drawn["features"]:
+            ring = drawn["features"][0]["geometry"]["coordinates"][0]
+            centre = (sum(p[1] for p in ring) / len(ring), sum(p[0] for p in ring) / len(ring))
         return templates.TemplateResponse(request, "map.html", {
+            "blocks": [{"id": b.id, "name": b.name, "drawn": bool(b.shape)} for b in farm_blocks], "shapes": drawn,
             "pins": all_pins, "placed": placed, "unplaced": [p for p in all_pins if p not in placed],
             "centre": centre, "show": show, "shown": mapview.SHOWN, "csrf": v.csrf or "",
         })
@@ -1227,6 +1233,20 @@ def create_app(start_worker: bool = False) -> FastAPI:
             db.rollback()
             return block_page(request, db, db.get_one(Block, block_id), str(e), 422)
         return RedirectResponse(f"/blocks/{block_id}", status_code=303)
+
+    @app.post("/blocks/{block_id}/shape")
+    def block_shape(block_id: int, request: Request, shape: str = Form(default=""), db: Session = Depends(get_session),
+                    _: auth.Viewer = need("manage")):
+        """The block's outline, drawn on the map (JSON corners), or cleared when empty. Answers JSON."""
+        block = own_block(db, request, block_id)
+        try:
+            ring = mapview.parse_shape(shape)
+        except ValueError as e:
+            return JSONResponse({"error": str(e)}, status_code=422)
+        block.shape = ring
+        db.add(Event(farm_id=block.farm_id, kind="block_drawn",
+                     payload={"note": f"{block.name}: {mapview.acres(ring):.1f} acres" if ring else f"{block.name}: cleared"}))
+        return JSONResponse({"id": block.id, "acres": round(mapview.acres(ring), 1) if ring else None})
 
     @app.post("/traps/{trap_id}/request-photo")
     def request_photo(trap_id: str, request: Request, db: Session = Depends(get_session),

@@ -64,6 +64,7 @@
       if (pins.length > 1) map.fitBounds(bounds, { padding: 60, maxZoom: 18, duration: 0 });
       map.on("error", function (e) { if (!map.isStyleLoaded() && e && e.error) fail(); });
       satellite(map);
+      blocks(map);
     } catch (err) {
       fail();
     }
@@ -102,6 +103,82 @@
       set(want);
     });
     buttons.forEach(function (b) { b.addEventListener("click", function () { set(b.dataset.view); }); });
+  }
+
+  // Blocks: each drawn outline with its name. People who manage the farm can draw one: pick the block, tap its
+  // corners, save. (A block's traps stay where they are; the outline is for the eye.)
+  var shapes = JSON.parse(document.getElementById("ap-shapes").textContent);
+  var drawing = null;  // corners while drawing: [[lon, lat], ...]
+
+  function drawnData() {
+    var pts = drawing || [];
+    var feats = [];
+    if (pts.length > 1) feats.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: pts.concat(pts.length > 2 ? [pts[0]] : []) } });
+    pts.forEach(function (p) { feats.push({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: p } }); });
+    return { type: "FeatureCollection", features: feats };
+  }
+
+  function blocks(m) {
+    m.on("load", function () {
+      m.addSource("ap-blocks", { type: "geojson", data: shapes });
+      m.addLayer({ id: "ap-blocks-fill", type: "fill", source: "ap-blocks", paint: { "fill-color": "#b5d36b", "fill-opacity": 0.12 } });
+      m.addLayer({ id: "ap-blocks-line", type: "line", source: "ap-blocks", paint: { "line-color": "#b5d36b", "line-width": 2 } });
+      m.addLayer({ id: "ap-blocks-name", type: "symbol", source: "ap-blocks",
+                   layout: { "text-field": ["get", "name"], "text-size": 13, "text-font": ["Noto Sans Bold"] },
+                   paint: { "text-color": "#ffffff", "text-halo-color": "#2a2420", "text-halo-width": 1.5 } });
+      m.addSource("ap-drawing", { type: "geojson", data: drawnData() });
+      m.addLayer({ id: "ap-drawing-line", type: "line", source: "ap-drawing", paint: { "line-color": "#f5c542", "line-width": 2, "line-dasharray": [2, 1] } });
+      m.addLayer({ id: "ap-drawing-pts", type: "circle", source: "ap-drawing", filter: ["==", "$type", "Point"],
+                   paint: { "circle-radius": 5, "circle-color": "#f5c542", "circle-stroke-color": "#2a2420", "circle-stroke-width": 1.5 } });
+      drawTools(m);
+    });
+  }
+
+  function drawTools(m) {
+    var box = document.getElementById("ap-draw");
+    if (!box || !csrf) return;
+    var pick = document.getElementById("ap-draw-block");
+    var start = document.getElementById("ap-draw-start"), undo = document.getElementById("ap-draw-undo");
+    var done = document.getElementById("ap-draw-done"), cancel = document.getElementById("ap-draw-cancel");
+    var note = document.getElementById("ap-move-note");
+    box.hidden = false;
+
+    function mode(on) {
+      drawing = on ? [] : null;
+      start.hidden = pick.disabled = on;
+      undo.hidden = done.hidden = cancel.hidden = !on;
+      m.getCanvas().style.cursor = on ? "crosshair" : "";
+      m.getSource("ap-drawing").setData(drawnData());
+      note.textContent = on ? "Tap each corner of " + pick.options[pick.selectedIndex].text.replace(" (drawn)", "") + " in turn, then Save outline." : "";
+    }
+    start.addEventListener("click", function () { mode(true); });
+    cancel.addEventListener("click", function () { mode(false); });
+    undo.addEventListener("click", function () { if (drawing) { drawing.pop(); m.getSource("ap-drawing").setData(drawnData()); } });
+    m.on("click", function (e) {
+      if (!drawing) return;
+      drawing.push([+e.lngLat.lng.toFixed(6), +e.lngLat.lat.toFixed(6)]);
+      m.getSource("ap-drawing").setData(drawnData());
+    });
+    done.addEventListener("click", function () {
+      if (!drawing || drawing.length < 3) { note.textContent = "A block needs at least 3 corners."; return; }
+      var id = pick.value, name = pick.options[pick.selectedIndex].text.replace(" (drawn)", ""), ring = drawing;
+      note.textContent = "Saving " + name + "…";
+      fetch("/blocks/" + encodeURIComponent(id) + "/shape", {
+        method: "POST", credentials: "same-origin", headers: { Accept: "application/json" },
+        body: new URLSearchParams({ csrf: csrf, shape: JSON.stringify(ring) }),
+      }).then(function (r) {
+        return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+      }).then(function (x) {
+        if (!x.ok) { note.textContent = "Couldn't save: " + (x.j.error || "try again."); return; }
+        shapes.features = shapes.features.filter(function (f) { return String(f.properties.id) !== String(id); });
+        shapes.features.push({ type: "Feature", properties: { id: +id, name: name, acres: x.j.acres },
+                               geometry: { type: "Polygon", coordinates: [ring.concat([ring[0]])] } });
+        m.getSource("ap-blocks").setData(shapes);
+        pick.options[pick.selectedIndex].text = name + " (drawn)";
+        mode(false);
+        note.textContent = "Saved " + name + ": about " + x.j.acres + " acres.";
+      }).catch(function () { note.textContent = "Couldn't save: no connection."; });
+    });
   }
 
   // Moving traps (people who manage the farm): pins can be dragged, and a trap with no place yet can be put

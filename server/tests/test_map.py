@@ -100,3 +100,26 @@ def test_a_dragged_pin_saves_the_place_and_says_so_in_json():
         assert 'id="ap-move"' not in page and 'data-csrf=""' in page
         csrf = re.search(r'name="csrf" value="([^"]+)"', scout.get("/account").text).group(1)
         assert scout.post("/traps/T1/location", data={"csrf": csrf, "lat": "1", "lon": "1"}).status_code == 403
+
+
+def test_a_block_outline_drawn_on_the_map():
+    _setup()
+    with session_scope() as db:
+        block_id = db.get_one(Trap, "T1").block_id
+    square = [[-76.4612, 42.4452], [-76.4600, 42.4452], [-76.4600, 42.4443], [-76.4612, 42.4443]]
+    with TestClient(create_app()) as client:
+        client.post("/login", data={"email": "owner@farm.test", "password": PASSWORD})
+        page = client.get("/map").text
+        csrf = re.search(r'data-csrf="([^"]+)"', page).group(1)
+        assert "Draw block" in page and '"features": []' in page
+        r = client.post(f"/blocks/{block_id}/shape", data={"csrf": csrf, "shape": json.dumps(square + [square[0]])})
+        assert r.status_code == 200 and 2 < r.json()["acres"] < 3  # about 100 m by 100 m
+        shapes = json.loads(re.search(r'id="ap-shapes">(.*?)</script>', client.get("/map").text, re.S).group(1))
+        (f,) = shapes["features"]
+        assert f["properties"]["name"] == "Block A" and f["geometry"]["coordinates"][0] == square + [square[0]]
+        for bad in ("[[1, 2], [3, 4]]", "not json", "[[500, 1], [1, 1], [2, 2]]"):
+            r = client.post(f"/blocks/{block_id}/shape", data={"csrf": csrf, "shape": bad})
+            assert r.status_code == 422 and r.json()["error"]
+        assert "Block drawn on the map" in client.get("/history").text
+        assert client.post(f"/blocks/{block_id}/shape", data={"csrf": csrf, "shape": ""}).json() == {"id": block_id, "acres": None}
+        assert client.post("/blocks/999/shape", data={"csrf": csrf, "shape": ""}).status_code == 404
