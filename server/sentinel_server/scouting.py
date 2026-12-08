@@ -5,7 +5,7 @@
 - OFM fruit checks (July and late August): fruit looked at and fruit damaged, as a share.
 - Harvest damage: fruit sampled, stings and entries. The only check on whether the season's decisions worked.
 
-Leafroller sequential sampling comes in its own module once its stop lines are sourced.
+- Leafroller sequential sampling: trees of 10 sites until the stop lines say treat or don't (oblr.py).
 """
 
 from __future__ import annotations
@@ -15,10 +15,12 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import oblr
 from .models import Block, Event, ScoutCheck
 
 STAGES = {"green_tip": "Green tip", "pink": "Pink", "bloom": "Bloom", "petal_fall": "Petal fall"}
-KINDS = {"bloom": "Bloom stage", "ofm_fruit": "OFM fruit check", "harvest": "Harvest damage"}
+KINDS = {"bloom": "Bloom stage", "ofm_fruit": "OFM fruit check", "harvest": "Harvest damage",
+         "oblr": "Leafroller sampling"}
 MAX_FRUIT = 100_000
 
 
@@ -54,6 +56,17 @@ def record(db: Session, block: Block, kind: str, on: date, form: dict[str, str],
         if not fruit or stings + entries > fruit:
             raise ValueError("Stings and entries are counted on the fruit sampled, so they can't add up to more.")
         data = {"fruit": fruit, "stings": stings, "entries": entries}
+    elif kind == "oblr":
+        plan = oblr.PLANS.get(form.get("plan", ""))
+        if plan is None:
+            raise ValueError("Pick bloom or summer sampling.")
+        trees = oblr.parse_trees(form.get("trees", ""))
+        result, sampled, infested = oblr.decide(plan, trees)
+        if result == "continue":
+            raise ValueError("Keep sampling: the count hasn't reached a stop line yet.")
+        if oblr.decide(plan, trees[:-1])[0] != "continue":
+            raise ValueError("The sample had already stopped before the last tree. Start it again.")
+        data = {"plan": plan.key, "trees": trees, "sampled": sampled, "infested": infested, "result": result}
     else:
         raise ValueError("Unknown check.")
     c = ScoutCheck(farm_id=block.farm_id, block_id=block.id, kind=kind, on=on, data=data,
@@ -85,6 +98,9 @@ def summary(c: ScoutCheck) -> str:
     d = c.data
     if c.kind == "bloom":
         return f"{STAGES[d['stage']]} on {c.on:%b %-d}"
+    if c.kind == "oblr":
+        return (f"Leafroller, {oblr.PLANS[d['plan']].label.lower()}: {d['infested']} of {d['sampled']} sites, "
+                f"{oblr.RESULTS[d['result']].lower()}")
     if c.kind == "ofm_fruit":
         return f"{d['damaged']} of {d['fruit']} fruit damaged ({share(c):.1f}%)"
     return f"{d['stings']} stings and {d['entries']} entries in {d['fruit']} fruit ({share(c):.1f}%)"
@@ -97,4 +113,5 @@ def for_block(db: Session, block: Block, year: int) -> dict:
     bloom = {c.data["stage"]: c for c in this_year if c.kind == "bloom"}
     return {"bloom": [(k, label, bloom.get(k)) for k, label in STAGES.items()],
             "fruit": [c for c in this_year if c.kind == "ofm_fruit"],
+            "oblr": [c for c in this_year if c.kind == "oblr"],
             "harvest": [c for c in checks if c.kind == "harvest"]}  # every year: comparing seasons is the point

@@ -45,6 +45,7 @@ from . import (
     health,
     mail,
     mapview,
+    oblr,
     photos,
     report,
     scouting,
@@ -181,7 +182,7 @@ EVENT_LABELS = {
     "invite_cancelled": "Invite cancelled", "role_changed": "Role changed", "person_removed": "Taken off the farm",
     "reset_link_made": "Password reset link made", "shared": "Shown on the public address",
     "unshared": "No longer on the public address", "block_added": "Block added", "block_changed": "Block changed",
-    "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed", "report_contact": "Weekly report contact", "block_drawn": "Block drawn on the map", "scout_bloom": "Bloom stage", "scout_ofm_fruit": "OFM fruit check", "scout_harvest": "Harvest damage",
+    "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed", "report_contact": "Weekly report contact", "block_drawn": "Block drawn on the map", "scout_bloom": "Bloom stage", "scout_ofm_fruit": "OFM fruit check", "scout_harvest": "Harvest damage", "scout_oblr": "Leafroller sampling",
     "camera_swapped": "Camera swapped", "note_note": "Note", "note_spray": "Spray", "note_upkeep": "Trap fixed or moved",
 }
 CORRECTION_LABELS = {"add": "Added a box", "move": "Moved a box", "delete": "Removed a box", "label": "Relabelled a box",
@@ -1214,6 +1215,24 @@ def create_app(start_worker: bool = False) -> FastAPI:
         except ValueError as e:
             return block_page(request, db, block, str(e), 422)
         return RedirectResponse(f"/blocks/{block_id}#scouting", status_code=303)
+
+    @app.get("/blocks/{block_id}/oblr", response_class=HTMLResponse)
+    def block_oblr(block_id: int, request: Request, plan: str = "", db: Session = Depends(get_session),
+                   v: auth.Viewer = need("act")):
+        """Leafroller sequential sampling, a tree at a time, one-handed on a phone."""
+        block = own_block(db, request, block_id)
+        today = services.local_date(utcnow())
+        # Degree days since the leafroller biofix, from the block's leafroller traps (the furthest along).
+        pheno = [p for t in block.traps if t.retired_at is None and t.lure == "OBLR"
+                 if (p := services.phenology_status(db, t)) and p.get("dd") is not None]
+        dd = max(pheno, key=lambda p: p["dd"]) if pheno else None
+        if plan not in oblr.PLANS:  # bloom until the leafroller flight has started, summer after
+            plan = "summer" if dd else "bloom"
+        return templates.TemplateResponse(request, "oblr.html", {
+            "block": block, "plans": oblr.PLANS, "plan": oblr.PLANS[plan], "tables": oblr.tables(), "dd": dd,
+            "today": today, "results": oblr.RESULTS,
+            "past": scouting.for_block(db, block, today.year)["oblr"], "scout_summary": scouting.summary,
+        })
 
     @app.get("/blocks/{block_id}", response_class=HTMLResponse)
     def block_view(block_id: int, request: Request, db: Session = Depends(get_session)):

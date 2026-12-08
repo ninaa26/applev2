@@ -70,6 +70,10 @@
           <label class="ap-field"><span>On</span><input type="date" name="on" value="{{ today }}" max="{{ today }}"></label>
           <div><button class="ap-btn" type="submit">Save stage</button></div>
         </form>{% endif %}
+        <h3 class="ap-label">Leafroller sampling</h3>
+        {% if scout.oblr %}<ul class="ap-list">{% for c in scout.oblr %}<li><span>{{ c.on.strftime('%b %-d') }}: {{ c.data.infested }} of {{ c.data.sampled }} sites</span><span class="ap-badge {{ 'crit' if c.data.result == 'treat' else 'ok' }}">{{ 'Treat' if c.data.result == 'treat' else "Don't treat" }}</span></li>{% endfor %}</ul>
+        {% else %}<p class="ap-body ap-muted">None yet this season.</p>{% endif %}
+        {% if can.act %}<div><a class="ap-btn" href="/blocks/{{ block.id }}/oblr">Sample leafrollers</a></div>{% endif %}
         <p class="ap-caption">Pink opens leafroller sampling; petal fall times oriental fruit moth's first generation and starts the plum curculio clock.</p>
       </div>
       <div class="span-4 ap-stack">

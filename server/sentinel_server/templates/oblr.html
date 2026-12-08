@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% set nav = 'overview' %}
+{% block title %}Leafroller sampling, {{ block.name }} · Apple Pi{% endblock %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <a class="ap-back" href="/blocks/{{ block.id }}#scouting">{{ block.name }}</a>
+    <h1 class="ap-title">Leafroller sampling</h1>
+    <p class="ap-lead">Look at 10 {{ plan.sites }} on a tree and enter how many have a leafroller larva. Go tree to tree across the block until it says stop: often 2 to 6 trees.</p>
+  </div>
+</header>
+
+<nav class="ap-seg" aria-label="When">{% for k, p in plans.items() %}<a href="?plan={{ k }}"{% if k == plan.key %} aria-current="page"{% endif %}>{{ p.label }}</a>{% endfor %}</nav>
+<p class="ap-caption">{{ plan.when }} Threshold {{ plan.percent }}% of {{ plan.sites }} infested.
+{% if dd %}This block's leafroller traps are at {{ '%.0f'|format(dd.dd) }} degree days since the biofix{% if dd.dd < 600 %}; summer sampling starts at about 600{% endif %}.{% endif %}</p>
+
+<section class="ap-card ap-stack ap-sampler" id="sampler" aria-live="polite">
+  <div class="ap-sample-state">
+    <p class="ap-label" id="s-tree">Tree 1</p>
+    <p class="ap-sample-big" id="s-count">0 of 0 infested</p>
+    <p class="ap-sample-result" id="s-result">Keep sampling</p>
+  </div>
+  <p class="ap-body" id="s-ask">How many of this tree's 10 have a larva?</p>
+  <div class="ap-sample-keys" id="s-keys">
+    {% for n in range(11) %}<button type="button" class="ap-btn" data-n="{{ n }}">{{ n }}</button>{% endfor %}
+  </div>
+  <p class="ap-caption" id="s-trees"></p>
+  <form class="ap-btns" method="post" action="/blocks/{{ block.id }}/scout">{{ csrf_field }}
+    <input type="hidden" name="kind" value="oblr"><input type="hidden" name="plan" value="{{ plan.key }}">
+    <input type="hidden" name="trees" id="s-input"><input type="hidden" name="on" value="{{ today }}">
+    <button type="button" class="ap-btn ghost" id="s-undo" disabled>Undo last tree</button>
+    <button type="submit" class="ap-btn primary" id="s-save" hidden>Save the result</button>
+  </form>
+</section>
+
+<section class="ap-card ap-stack" aria-labelledby="past">
+  <h2 class="ap-subheading" id="past">This season</h2>
+  {% if past %}<ul class="ap-list">{% for c in past %}<li><span>{{ c.on.strftime('%b %-d') }}</span><span>{{ scout_summary(c) }}</span></li>{% endfor %}</ul>
+  {% else %}<p class="ap-body ap-muted">No samples yet this season.</p>{% endif %}
+  <p class="ap-caption">After a don't treat in summer, sample again 3 to 5 days later (about 100 degree days); a second don't treat means no spray for this generation. Stop lines from Cornell's sequential sampling charts (Information Bulletin 231).</p>
+</section>
+
+<script type="application/json" id="s-tables">{{ tables[plan.key]|tojson }}</script>
+<script>
+  (() => {
+    const t = JSON.parse(document.getElementById('s-tables').textContent);
+    const words = {{ results|tojson }};
+    const $ = id => document.getElementById(id);
+    let trees = [];
+    // The same rule as oblr.decide: treat at the treat line, stop at or under the don't-treat line, 100 sites at most.
+    const decide = () => {
+      const n = trees.length * 10, hit = trees.reduce((a, b) => a + b, 0);
+      if (!trees.length) return ['continue', 0, 0];
+      if (hit >= t.treat[Math.min(n, 100)]) return ['treat', n, hit];
+      if (n >= 100 || (t.dont[n] !== undefined && hit <= t.dont[n])) return ['dont', n, hit];
+      return ['continue', n, hit];
+    };
+    const show = () => {
+      const [r, n, hit] = decide(), done = r !== 'continue';
+      $('s-tree').textContent = done ? `Stopped after ${trees.length} tree${trees.length > 1 ? 's' : ''}` : `Tree ${trees.length + 1}`;
+      $('s-count').textContent = `${hit} of ${n} infested`;
+      $('s-result').textContent = words[r];
+      $('s-result').dataset.r = r;
+      $('s-ask').hidden = $('s-keys').hidden = done;
+      $('s-save').hidden = !done;
+      $('s-undo').disabled = !trees.length;
+      $('s-trees').textContent = trees.length ? 'Trees so far: ' + trees.join(', ') : '';
+      $('s-input').value = trees.join(',');
+    };
+    $('s-keys').addEventListener('click', e => {
+      const b = e.target.closest('button[data-n]');
+      if (b) { trees.push(+b.dataset.n); show(); }
+    });
+    $('s-undo').addEventListener('click', () => { trees.pop(); show(); });
+    show();
+  })();
+</script>
+{% endblock %}
