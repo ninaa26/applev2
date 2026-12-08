@@ -32,6 +32,28 @@
     </ul>
   </section>
   {% endif %}
+  <section class="span-6 ap-card ap-stack" id="alerts">
+    <h2 class="ap-subheading">Alerts by email</h2>
+    {% if confirmed %}
+    <p class="ap-body">{{ icon('check') }} Going to {{ user.email }}, confirmed {{ pref.confirmed_at|local('%b %-d') }}.</p>
+    {% else %}
+    <p class="ap-body">Nothing is emailed until you confirm {{ user.email }} is yours.</p>
+    <form method="post" action="/account/confirm-email">{{ csrf_field }}<button class="ap-btn" type="submit">{{ icon('mail') }}{{ 'Email me a link' if mail else 'Make a link' }}</button></form>
+    {% if link %}<p class="ap-caption">Link: <a href="{{ link }}">{{ link }}</a></p>{% endif %}
+    {% endif %}
+    <form class="ap-stack" method="post" action="/account/alerts">
+      {{ csrf_field }}
+      <fieldset class="ap-choices"><legend>How</legend>
+        {% for k, label in how_choices.items() %}<label class="ap-choice"><input type="radio" name="how" value="{{ k }}"{% if pref.how == k %} checked{% endif %}> {{ label }}</label>{% endfor %}
+      </fieldset>
+      <label class="ap-field"><span>Daily email at</span><select name="hour">{% for h in hours %}<option value="{{ h }}"{% if pref.hour == h %} selected{% endif %}>{{ (h - 1) % 12 + 1 }} {{ 'am' if h < 12 else 'pm' }}</option>{% endfor %}</select></label>
+      <fieldset class="ap-choices"><legend>What about</legend>
+        {% for k, label in kinds.items() %}<label class="ap-choice"><input type="checkbox" name="kinds" value="{{ k }}"{% if k in pref.kinds %} checked{% endif %}> {{ label }}</label>{% endfor %}
+      </fieldset>
+      <div><button class="ap-btn primary" type="submit">Save</button></div>
+    </form>
+    <p class="ap-caption">Each alert is emailed once, and not at all if you've already marked it seen on the <a href="/alerts">Alerts</a> page.</p>
+  </section>
   <section class="span-6 ap-card ap-stack">
     <h2 class="ap-subheading">Change your password</h2>
     <form class="ap-stack" method="post" action="/account/password">

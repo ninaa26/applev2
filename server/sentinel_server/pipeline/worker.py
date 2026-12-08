@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import alerts, daily_weather, newa, services, weather
+from .. import alert_mail, alerts, daily_weather, newa, services, weather
 from ..db import session_scope
 from ..models import Capture, Card, Detection, Event, Track, Trap, utcnow
 from ..settings import get_settings
@@ -370,13 +370,20 @@ ALERTS_EVERY_S = 900  # how often the traps are looked over for alerts (alerts.p
 
 
 def check_alerts() -> int:
-    """New alerts: each thing once, however often this runs."""
+    """New alerts: each thing once, however often this runs. Then the emails that are due."""
     try:
         with session_scope() as db:
-            return sum(not a.quiet for a in alerts.check(db))
+            n = sum(not a.quiet for a in alerts.check(db))
     except Exception:
         log.exception("alert check failed")
         return 0
+    try:  # then email anyone whose time has come (a separate step: a mail problem mustn't lose new alerts)
+        with session_scope() as db:
+            if sent := alert_mail.send_due(db):
+                log.info("%d alert emails sent", sent)
+    except Exception:
+        log.exception("alert email failed")
+    return n
 
 
 def run_forever(stop_flag=None) -> None:

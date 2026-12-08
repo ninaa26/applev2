@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}Confirm your email · Apple Pi{% endblock %}
+{% block bare %}
+<div class="ap-login ap-stack">
+  <a class="ap-brand" href="/">{{ mark(36) }}<span>Apple Pi</span></a>
+  <section class="ap-card ap-stack">
+    <h1 class="ap-heading">{% if email %}Email confirmed{% else %}This link doesn't work{% endif %}</h1>
+    {% if email %}
+    <div class="ap-callout ok" role="status">{{ icon('check') }}<p>Alerts can now go to {{ email }}. Pick which ones, and when, on your Account page.</p></div>
+    <a class="ap-btn primary" href="/account">Your account</a>
+    {% else %}
+    <p class="ap-body">It may have been used already, be more than 2 days old, or be for an address your account no longer has. Ask for a new one on your Account page.</p>
+    <a class="ap-btn" href="/account">Your account</a>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

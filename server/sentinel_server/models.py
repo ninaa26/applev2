@@ -273,6 +273,44 @@ class Alert(Base):
     at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
+class AlertPref(Base):
+    """What one person hears about by email, and how: each alert as it comes, one digest a day at an hour
+    they pick, or none. Nothing is sent until the address is confirmed (confirmed_email must match User.email)."""
+
+    __tablename__ = "alert_prefs"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    how: Mapped[str] = mapped_column(String(8), default="digest", server_default="digest")  # each, digest, off
+    hour: Mapped[int] = mapped_column(Integer, default=7, server_default="7")  # local hour for the digest
+    kinds: Mapped[list] = mapped_column(JSON, default=list)  # alerts.KINDS keys this person wants
+    confirmed_email: Mapped[str] = mapped_column(String(254), default="", server_default="")
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_digest_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+class EmailConfirm(Base):
+    """A link sent to an address to show it is the person's. Only the token's SHA-256 is kept; good for two
+    days, once."""
+
+    __tablename__ = "email_confirms"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    email: Mapped[str] = mapped_column(String(254))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AlertSent(Base):
+    """An alert went to a person by email: each alert is emailed to a person once."""
+
+    __tablename__ = "alert_sent"
+    __table_args__ = (UniqueConstraint("alert_id", "user_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(ForeignKey("alerts.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class AlertSeen(Base):
     """A person marked an alert seen. Per person: one scout clearing the list doesn't clear the owner's."""
 
