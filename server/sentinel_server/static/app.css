@@ -661,3 +661,5 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-map-pop .ap-caption{color:#5b554c}
 .ap-map-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);margin-bottom:var(--space-2)}
 .ap-map.moving .ap-pin{cursor:grab;outline:3px dashed rgba(255,255,255,.8);outline-offset:2px}
+.ap-seg button{color:var(--muted);font:500 13px/1 var(--font-sans);padding:9px 12px;border-radius:4px;background:none;border:0;cursor:pointer}
+.ap-seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--rule)}

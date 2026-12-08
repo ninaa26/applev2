@@ -63,11 +63,45 @@
       });
       if (pins.length > 1) map.fitBounds(bounds, { padding: 60, maxZoom: 18, duration: 0 });
       map.on("error", function (e) { if (!map.isStyleLoaded() && e && e.error) fail(); });
+      satellite(map);
     } catch (err) {
       fail();
     }
   } else {
     fail();
+  }
+
+  // Satellite: Esri's World Imagery (sharp to zoom 19, where USGS's public-domain imagery stops at 16) under
+  // the map's own roads and labels. The choice is remembered on this device.
+  function satellite(m) {
+    var group = document.getElementById("ap-view");
+    if (!group) return;
+    var buttons = Array.prototype.slice.call(group.querySelectorAll("button"));
+    var want = "map";
+    try { want = localStorage.getItem("ap-map-view") || "map"; } catch (e) { /* private mode */ }
+
+    function set(view) {
+      if (!m.getLayer("ap-sat")) return;
+      var sat = view === "satellite";
+      m.setLayoutProperty("ap-sat", "visibility", sat ? "visible" : "none");
+      buttons.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.view === view ? "true" : "false"); });
+      try { localStorage.setItem("ap-map-view", view); } catch (e) { /* private mode */ }
+    }
+
+    m.on("load", function () {
+      m.addSource("ap-sat", {
+        type: "raster", tileSize: 256, maxzoom: 19,
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+        attribution: "Satellite: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+      });
+      // Under the first layer of labels, so road and place names stay on top of the photo.
+      var firstLabel = (m.getStyle().layers || []).filter(function (l) { return l.type === "symbol"; })[0];
+      m.addLayer({ id: "ap-sat", type: "raster", source: "ap-sat", layout: { visibility: "none" } },
+                 firstLabel ? firstLabel.id : undefined);
+      group.hidden = false;
+      set(want);
+    });
+    buttons.forEach(function (b) { b.addEventListener("click", function () { set(b.dataset.view); }); });
   }
 
   // Moving traps (people who manage the farm): pins can be dragged, and a trap with no place yet can be put
