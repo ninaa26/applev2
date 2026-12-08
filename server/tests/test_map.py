@@ -69,4 +69,33 @@ def test_no_places_yet_says_where_to_set_them():
     with TestClient(create_app()) as client:
         client.post("/login", data={"email": "owner@farm.test", "password": PASSWORD})
         page = client.get("/map").text
-        assert "No trap has a place yet" in page and "maplibre-gl.js" not in page
+        assert "No trap or hub has a place yet" in page and "maplibre-gl.js" not in page
+
+
+def test_a_dragged_pin_saves_the_place_and_says_so_in_json():
+    _setup()
+    with session_scope() as db:
+        auth.add_user(db, "scout@farm.test", PASSWORD, name="Sam", role="scout")
+    with TestClient(create_app()) as client:
+        client.post("/login", data={"email": "owner@farm.test", "password": PASSWORD})
+        page = client.get("/map").text
+        csrf = re.search(r'data-csrf="([^"]+)"', page).group(1)
+        assert 'id="ap-move"' in page and "Put it on the map" in page  # T3 has no place
+        r = client.post("/traps/T3/location", data={"csrf": csrf, "lat": "42.443214", "lon": "-76.461234"},
+                        headers={"Accept": "application/json"})
+        assert r.status_code == 200 and r.json() == {"id": "T3", "lat": 42.44321, "lon": -76.46123}
+        r = client.post("/traps/T3/location", data={"csrf": csrf, "lat": "north", "lon": "1"},
+                        headers={"Accept": "application/json"})
+        assert r.status_code == 422 and "latitude" in r.json()["error"]
+        trap_page = client.get("/traps/T3").text
+        assert "42.44321, -76.46123" in trap_page and "Use my location" in trap_page  # the Place form
+        history = client.get("/history").text
+        assert "Location set" in history and "42.44321, -76.46123" in history
+    with session_scope() as db:
+        assert (db.get_one(Trap, "T3").lat, db.get_one(Trap, "T3").lon) == (42.44321, -76.46123)
+    with TestClient(create_app()) as scout:
+        scout.post("/login", data={"email": "scout@farm.test", "password": PASSWORD})
+        page = scout.get("/map").text
+        assert 'id="ap-move"' not in page and 'data-csrf=""' in page
+        csrf = re.search(r'name="csrf" value="([^"]+)"', scout.get("/account").text).group(1)
+        assert scout.post("/traps/T1/location", data={"csrf": csrf, "lat": "1", "lon": "1"}).status_code == 403

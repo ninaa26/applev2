@@ -54,7 +54,7 @@
         } catch (e) { say(''); }
       }, 300);
     };
-    const put = (la, lo) => { lat.value = (+la).toFixed(4); lon.value = (+lo).toFixed(4); where(); };
+    const put = (la, lo) => { lat.value = (+la).toFixed(5); lon.value = (+lo).toFixed(5); where(); };
     [lat, lon].forEach(f => f.addEventListener('change', () => {  // "76.4712 W" becomes -76.4712
       const v = coord(f.value); if (v !== null) f.value = v; where();
     }));

@@ -51,9 +51,9 @@ def test_hub_location_on_add_and_on_its_page():
         assert _add(client, trap_id="T1", kind="hub", lat="42.45343", lon="-76.47351")[0] == 200
         assert _add(client, trap_id="T2", kind="esp32", hub_id="T1", lat="1", lon="1")[0] == 200
         with session_scope() as db:
-            assert (db.get(Trap, "T1").lat, db.get(Trap, "T1").lon) == (42.4534, -76.4735)
+            assert (db.get(Trap, "T1").lat, db.get(Trap, "T1").lon) == (42.45343, -76.47351)
             assert db.get(Trap, "T2").lat is None  # a camera goes by its hub's location
-            assert weather.location(db, db.get(Trap, "T2")) == (42.4534, -76.4735)
+            assert weather.location(db, db.get(Trap, "T2")) == (42.45343, -76.47351)
 
         assert "42.4534, -76.4735" in client.get("/traps/T1").text
         assert client.post("/traps/T1/location", data={"lat": "42.5", "lon": ""}).status_code == 422

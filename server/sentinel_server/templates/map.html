@@ -16,12 +16,16 @@
   <nav class="ap-seg" aria-label="Catch shown">{% for k, label in shown %}<a href="?show={{ k }}"{% if k == show %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
 </div>
 
-{% if placed %}
-<div class="ap-map" id="ap-map" data-show="{{ show }}" data-lat="{{ centre[0] }}" data-lon="{{ centre[1] }}" role="region" aria-label="Map of the traps (the same traps are listed below)"></div>
+{% if centre %}
+{% if can.manage %}<div class="ap-map-tools ap-noprint">
+  <button class="ap-btn sm" type="button" id="ap-move" aria-pressed="false" hidden>{{ icon('map-pin') }}Move traps</button>
+  <p class="ap-caption" id="ap-move-note" role="status"></p>
+</div>{% endif %}
+<div class="ap-map" id="ap-map" data-show="{{ show }}" data-lat="{{ centre[0] }}" data-lon="{{ centre[1] }}" data-csrf="{{ csrf if can.manage else '' }}" role="region" aria-label="Map of the traps (the same traps are listed below)"></div>
 <p class="ap-caption ap-map-fail" id="ap-map-fail" hidden>The map couldn't load (it needs the internet for the map itself). The traps are all in the list below.</p>
 <p class="ap-caption">Map © <a href="https://openfreemap.org">OpenFreeMap</a>, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
 {% else %}
-<div class="ap-callout" role="status">{{ icon('map-pin') }}<p>No trap has a place yet. Set where each one hangs on Set up traps, and they'll show here.</p></div>
+<div class="ap-callout" role="status">{{ icon('map-pin') }}<p>No trap or hub has a place yet. Open a trap and use Place (standing at the trap, "Use my location" is quickest), and it will show here.</p></div>
 {% endif %}
 
 <section class="ap-card ap-stack" id="traps">
@@ -32,11 +36,12 @@
   <p class="ap-caption" id="ap-nearest-note" hidden></p>
   <ul class="ap-list ap-map-list" id="ap-map-list">
     {% for p in pins %}
-    <li data-id="{{ p.id }}"{% if p.lat is not none %} data-lat="{{ p.lat }}" data-lon="{{ p.lon }}"{% endif %}>
+    <li data-id="{{ p.id }}" data-name="{{ p.name }}"{% if p.lat is not none %} data-lat="{{ p.lat }}" data-lon="{{ p.lon }}"{% endif %}>
       <span class="ap-pin st-{{ p.state }}" aria-hidden="true">{% if p.counts[show] is none %}–{% else %}{{ p.counts[show] }}{% endif %}</span>
       <div>
         <a href="/traps/{{ p.id }}">{{ p.name }}</a> <span class="ap-caption">{{ p.pest_label }}{% if p.block %} · {{ p.block }}{% endif %}</span>
         <p class="ap-caption">{{ p.state_text }}: {% if p.counts[show] is none %}no usable photo{% else %}{{ p.counts[show] }} moth{{ '' if p.counts[show] == 1 else 's' }}{% endif %}, {{ dict(shown)[show]|lower }}.{% if p.outlook %} {{ p.outlook }}.{% endif %}{% if p.lat is none %} Not on the map: no place set.{% endif %} <span class="ap-dist"></span></p>
+        {% if p.lat is none and can.manage and centre %}<button class="ap-btn sm ap-place" type="button" hidden>Put it on the map</button>{% endif %}
       </div>
     </li>
     {% endfor %}
@@ -44,7 +49,7 @@
 </section>
 
 <script type="application/json" id="ap-pins">{{ placed|tojson }}</script>
-{% if placed %}
+{% if centre %}
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
 <script src="/static/map.js?v={{ MAP_V }}"></script>
 {% endif %}
