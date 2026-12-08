@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_chart.html" import timing_svg %}
+{% from "_location.html" import location_fields, location_script %}
 {% from "_status.html" import camera_status, outlook_badge, ddtrack, catch_chart, species_key, lure_badge, lure_fields, level_badge %}
 {% set nav = 'overview' %}
 {% block title %}{{ trap.name or trap.id }} · Apple Pi{% endblock %}
@@ -66,6 +67,15 @@
         <p class="ap-caption">Pick a block or type a new name. Empty takes it out of any block.</p>
         <label class="ap-field"><span>Block</span><input name="block" list="block-names" value="{{ trap.block.name if trap.block else '' }}" maxlength="120" autocomplete="off"></label>
         <datalist id="block-names">{% for b in blocks %}<option value="{{ b.name }}">{% endfor %}</datalist>
+        <button class="ap-btn primary" type="submit">Save</button>
+      </form>
+    </details>
+    <details class="ap-pop" id="place">
+      <summary class="ap-btn">{{ icon('map-pin') }}Place</summary>
+      <form method="post" action="/traps/{{ trap.id }}/location">{{ csrf_field }}
+        <h3 class="ap-subheading">Where it hangs</h3>
+        <p class="ap-caption">{% if trap.lat is not none %}Now {{ '%.5f, %.5f'|format(trap.lat, trap.lon) }} (<a href="/map">on the map</a>).{% else %}Not set, so it isn't on the <a href="/map">map</a>.{% endif %} Standing at the trap, "Use my location" is quickest; on the map you can also drag its pin.</p>
+        {{ location_fields(trap.lat, trap.lon) }}
         <button class="ap-btn primary" type="submit">Save</button>
       </form>
     </details>
@@ -340,4 +350,5 @@ document.querySelectorAll('.ap-tlegend button').forEach(function (b) {
   {% else %}<p class="ap-body ap-muted">No photos yet.</p>{% endif %}
 </section>
 <script src="/static/photo.js?v={{ JS_V }}" defer></script>
+{% if can.manage %}{{ location_script() }}{% endif %}
 {% endblock %}

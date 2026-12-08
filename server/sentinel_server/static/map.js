@@ -6,6 +6,7 @@
   var pins = JSON.parse(document.getElementById("ap-pins").textContent);
   var show = el ? el.dataset.show : "d7";
   var markers = {};
+  var map = null;
 
   function fail() {
     if (el) el.hidden = true;
@@ -40,7 +41,7 @@
 
   if (el && window.maplibregl) {
     try {
-      var map = new maplibregl.Map({
+      map = new maplibregl.Map({
         container: el, style: "https://tiles.openfreemap.org/styles/liberty",
         center: [parseFloat(el.dataset.lon), parseFloat(el.dataset.lat)], zoom: 16, attributionControl: { compact: true },
         cooperativeGestures: true,  // on a phone, one finger scrolls the page; two move the map
@@ -57,6 +58,7 @@
         pin.style.width = pin.style.height = size + "px";
         markers[p.id] = new maplibregl.Marker({ element: pin })
           .setLngLat([p.lon, p.lat]).setPopup(new maplibregl.Popup({ offset: size / 2 + 4 }).setDOMContent(popup(p))).addTo(map);
+        markers[p.id].on("dragend", function () { save(p.id, p.name, markers[p.id].getLngLat()); });
         bounds.extend([p.lon, p.lat]);
       });
       if (pins.length > 1) map.fitBounds(bounds, { padding: 60, maxZoom: 18, duration: 0 });
@@ -66,6 +68,58 @@
     }
   } else {
     fail();
+  }
+
+  // Moving traps (people who manage the farm): pins can be dragged, and a trap with no place yet can be put
+  // in the middle of the map and dragged from there. Each drop is saved at once.
+  var csrf = el ? el.dataset.csrf : "";
+  var moveBtn = document.getElementById("ap-move");
+  var moveNote = document.getElementById("ap-move-note");
+  var moving = false;
+
+  function save(id, name, ll) {
+    var li = list.querySelector('li[data-id="' + CSS.escape(id) + '"]');
+    moveNote.textContent = "Saving " + name + "…";
+    var body = new URLSearchParams({ csrf: csrf, lat: ll.lat.toFixed(5), lon: ll.lng.toFixed(5) });
+    fetch("/traps/" + encodeURIComponent(id) + "/location", {
+      method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" },
+    }).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+    }).then(function (x) {
+      if (!x.ok) { moveNote.textContent = "Couldn't save " + name + ": " + (x.j.error || "try again."); return; }
+      moveNote.textContent = "Saved " + name + " at " + x.j.lat.toFixed(5) + ", " + x.j.lon.toFixed(5) + ".";
+      if (li) { li.dataset.lat = x.j.lat; li.dataset.lon = x.j.lon; }
+    }).catch(function () {
+      moveNote.textContent = "Couldn't save " + name + ": no connection.";
+    });
+  }
+
+  if (moveBtn && map && csrf) {
+    moveBtn.hidden = false;
+    var places = Array.prototype.slice.call(document.querySelectorAll(".ap-place"));
+    moveBtn.addEventListener("click", function () {
+      moving = !moving;
+      moveBtn.setAttribute("aria-pressed", moving ? "true" : "false");
+      moveBtn.lastChild.textContent = moving ? "Done moving" : "Move traps";
+      Object.keys(markers).forEach(function (id) { markers[id].setDraggable(moving); });
+      places.forEach(function (b) { b.hidden = !moving; });
+      el.classList.toggle("moving", moving);
+      moveNote.textContent = moving ? "Drag a pin to where the trap hangs; it's saved when you let go." : "";
+    });
+    places.forEach(function (b) {
+      b.addEventListener("click", function () {
+        var li = b.closest("li");
+        var id = li.dataset.id, name = li.dataset.name;
+        var pin = node("button", "ap-pin st-none", "?");
+        pin.type = "button";
+        pin.setAttribute("aria-label", name);
+        markers[id] = new maplibregl.Marker({ element: pin, draggable: true }).setLngLat(map.getCenter()).addTo(map);
+        markers[id].on("dragend", function () { save(id, name, markers[id].getLngLat()); });
+        save(id, name, map.getCenter());
+        b.remove();
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    });
   }
 
   // Walking the orchard: the list sorted by the nearest trap, with how far each is.

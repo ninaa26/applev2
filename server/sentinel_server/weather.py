@@ -79,7 +79,7 @@ def parse_location(lat: str, lon: str) -> tuple[float | None, float | None]:
         raise ValueError("location: give both latitude and longitude as numbers, e.g. 42.4459 and -76.4712") from None
     if not (-90 <= la <= 90 and -180 <= lo <= 180):
         raise ValueError("location: latitude is -90 to 90 and longitude -180 to 180")
-    return round(la, 4), round(lo, 4)
+    return round(la, 5), round(lo, 5)  # about a metre: enough to find a trap in a row
 
 
 def forget(db: Session, trap: Trap) -> int:

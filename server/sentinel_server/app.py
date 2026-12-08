@@ -870,19 +870,25 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.post("/traps/{trap_id}/location")
     def set_location(trap_id: str, request: Request, lat: str = Form(default=""), lon: str = Form(default=""),
-                     db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
-        """Where a hub (or Pi trap) is, for the weather on its cameras' photos; both empty forgets it."""
+                     next: str = Form(default=""), db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
+        """Where a trap or hub is: for the map, and for the weather on its (or its cameras') photos. Both empty
+        forgets it. The map's dragged pins send this too, asking for JSON back instead of the trap page."""
         trap = own_trap(db, request, trap_id)
+        wants_json = "application/json" in request.headers.get("accept", "")
         try:
             where = weather.parse_location(lat, lon)
         except ValueError as e:
+            if wants_json:
+                return JSONResponse({"error": str(e)}, status_code=422)
             raise HTTPException(422, str(e)) from e
         if where != (trap.lat, trap.lon):
             trap.lat, trap.lon = where
             weather.forget(db, trap)
             db.add(Event(trap_id=trap.id, kind="location_set",
-                         payload={"note": f"{where[0]:.4f}, {where[1]:.4f}" if where[0] is not None else "cleared"}))
-        return RedirectResponse(f"/traps/{trap_id}", status_code=303)
+                         payload={"note": f"{where[0]:.5f}, {where[1]:.5f}" if where[0] is not None else "cleared"}))
+        if wants_json:
+            return JSONResponse({"id": trap.id, "lat": trap.lat, "lon": trap.lon})
+        return RedirectResponse(safe_next(next) if next else f"/traps/{trap_id}", status_code=303)
 
     @app.post("/traps/{trap_id}/block")
     def set_block(trap_id: str, request: Request, block: str = Form(default=""), db: Session = Depends(get_session),
@@ -981,9 +987,12 @@ def create_app(start_worker: bool = False) -> FastAPI:
         all_pins = mapview.pins(db, services.camera_traps(db, v.farms))
         placed = [p for p in all_pins if p["lat"] is not None and p["lon"] is not None]
         show = show if show in dict(mapview.SHOWN) else "d7"
+        # With no camera placed yet, a hub's place still lets someone who manages the farm start dragging pins.
+        centre = mapview.centre(placed) or mapview.centre(
+            [{"lat": h.lat, "lon": h.lon} for h in services.hubs(db, v.farms) if h.lat is not None])
         return templates.TemplateResponse(request, "map.html", {
             "pins": all_pins, "placed": placed, "unplaced": [p for p in all_pins if p not in placed],
-            "centre": mapview.centre(placed), "show": show, "shown": mapview.SHOWN,
+            "centre": centre, "show": show, "shown": mapview.SHOWN, "csrf": v.csrf or "",
         })
 
     @app.get("/report", response_class=HTMLResponse)
