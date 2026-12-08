@@ -273,6 +273,22 @@ class Alert(Base):
     at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
+class ScoutCheck(Base):
+    """Something a person looked at in a block (scouting.py): a bloom stage reached, a fruit check, a harvest
+    damage count. What was counted is in data; kind says which."""
+
+    __tablename__ = "scout_checks"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    farm_id: Mapped[int | None] = mapped_column(ForeignKey("farms.id"), nullable=True, index=True)
+    block_id: Mapped[int] = mapped_column(ForeignKey("blocks.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # bloom, ofm_fruit, harvest
+    on: Mapped[date] = mapped_column(Date, index=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class AlertPref(Base):
     """What one person hears about by email, and how: each alert as it comes, one digest a day at an hour
     they pick, or none. Nothing is sent until the address is confirmed (confirmed_email must match User.email)."""
