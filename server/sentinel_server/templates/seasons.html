@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% set nav = 'seasons' %}
+{% block title %}Seasons · Apple Pi{% endblock %}
+{% macro n(x) %}{% if x is none %}<span class="ap-muted">–</span>{% else %}{{ '%.1f'|format(x) if x % 1 else '%d'|format(x) }}{% endif %}{% endmacro %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <h1 class="ap-title">Seasons</h1>
+    <p class="ap-lead">{{ year }} against {{ year - 1 }}{% if this_year %}, so far{% endif %}: which blocks carried the pressure, how disruption held, and whether the catch showed up as damage. For planning next season's disruption and sprays.</p>
+  </div>
+</header>
+<nav class="ap-seg" aria-label="Year">{% for y in years %}<a href="?year={{ y }}"{% if y == year %} aria-current="page"{% endif %}>{{ y }}</a>{% endfor %}</nav>
+
+{% for p in pests %}
+{% set top = p.blocks[0] %}
+<section class="ap-card ap-stack" aria-labelledby="h-{{ p.pest }}">
+  <h2 class="ap-subheading" id="h-{{ p.pest }}"><span class="ap-sp"><i class="ap-dot sp-{{ p.pest }}"></i>{{ p.label }}</span></h2>
+  <p class="ap-body">{% if top.per_trap %}{{ top.name }} carried the most: {{ n(top.per_trap) }} a trap{% set ch = change(top.per_trap, top.per_trap_last) %}{% if ch %} ({{ ch }} on {{ year - 1 }}){% endif %}.{% else %}No moths caught in {{ year }}.{% endif %}
+  {% if p.disruption %}{% set d = p.disruption %}Disrupted blocks caught {{ n(d.on) }} a trap against {{ n(d.off) }} in the rest{% if d.on_last is not none and d.off_last is not none %} ({{ n(d.on_last) }} against {{ n(d.off_last) }} in {{ year - 1 }}){% endif %}.{% if d.off and d.on >= d.off %} Disruption isn't showing in the catch: check the dispensers and the block edges.{% endif %}{% endif %}</p>
+
+  <h3 class="ap-label">By block, moths a trap</h3>
+  <div class="ap-tablewrap"><table class="ap-table stack">
+    <thead><tr><th>Block</th><th class="num">{{ year - 1 }}</th><th class="num">{{ year }}</th><th>Change</th>{% if p.pest == "OFM" %}<th>Fruit checks</th>{% endif %}<th>Harvest damage</th></tr></thead>
+    <tbody>
+    {% for b in p.blocks %}
+    <tr>
+      <td>{% if b.block %}<a class="name" href="/blocks/{{ b.block.id }}#scouting">{{ b.name }}</a>{% else %}{{ b.name }}{% endif %}<span class="sub">{{ b.traps|length }} trap{{ 's' if b.traps|length > 1 }}{% if b.disrupted %}, disrupted{% endif %}</span></td>
+      <td class="num" data-label="{{ year - 1 }}">{{ n(b.per_trap_last) }}</td>
+      <td class="num" data-label="{{ year }}">{{ n(b.per_trap) }}</td>
+      <td data-label="Change">{{ change(b.per_trap, b.per_trap_last) or '–' }}</td>
+      {% if p.pest == "OFM" %}<td data-label="Fruit checks">{% if b.fruit %}worst {{ '%.1f'|format(share(b.fruit)) }}% ({{ b.fruit.on.strftime('%b %-d') }}){% else %}<span class="ap-muted">none</span>{% endif %}</td>{% endif %}
+      <td data-label="Harvest damage">{% if b.harvest %}{{ '%.1f'|format(share(b.harvest)) }}% of {{ b.harvest.data.fruit }} fruit{% else %}<span class="ap-muted">none</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+
+  <h3 class="ap-label">Each trap's flight</h3>
+  <div class="ap-tablewrap"><table class="ap-table stack">
+    <thead><tr><th>Trap</th><th class="num">{{ year - 1 }}</th><th class="num">{{ year }}</th><th>First catch</th><th>Sustained</th><th>Peak week</th><th>Flight</th></tr></thead>
+    <tbody>
+    {% for b in p.blocks %}{% for t in b.traps %}
+    <tr>
+      <td><a class="name" href="/traps/{{ t.trap.id }}">{{ t.trap.name or t.trap.id }}</a><span class="sub">{{ b.name }}</span></td>
+      <td class="num" data-label="{{ year - 1 }}">{{ n(t.last_total) }}</td>
+      <td class="num" data-label="{{ year }}">{{ t.total }}</td>
+      <td data-label="First catch">{{ t.first.strftime('%b %-d') if t.first else '–' }}</td>
+      <td data-label="Sustained">{{ t.sustained.strftime('%b %-d') if t.sustained else '–' }}</td>
+      <td data-label="Peak week">{% if t.peak %}to {{ t.peak.strftime('%b %-d') }} ({{ t.peak_n }}){% else %}–{% endif %}</td>
+      <td data-label="Flight" class="ap-caption">{{ t.spread or '–' }}</td>
+    </tr>
+    {% endfor %}{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% else %}
+<p class="ap-body ap-muted">No camera traps took photos in {{ year }}.</p>
+{% endfor %}
+<p class="ap-caption">A season is the calendar year. Sustained catch is NEWA's biofix rule: more than one moth two weeks in a row. The flight's spread is the weeks holding the middle 80% of the season's moths. OFM fruit checks (the worst of the season) and harvest damage come from each block's Scouting section.</p>
+{% endblock %}

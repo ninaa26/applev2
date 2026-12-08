@@ -49,6 +49,7 @@ from . import (
     photos,
     report,
     scouting,
+    seasons,
     services,
     thresholds,
     weather,
@@ -1009,6 +1010,25 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "years": years, "year": yr, "span": span, "spans": compare.SPANS, "by": by, "blocks": blocks,
             "block": block if block in blocks else "", "species": species, "weeks": weeks,
             "empty_season": span == "season" and not any(c.has_data for c in charts),
+        })
+
+    @app.get("/seasons", response_class=HTMLResponse)
+    def seasons_page(request: Request, year: str = "", db: Session = Depends(get_session)):
+        """A season against the one before: where the pressure was, disruption, catch against damage."""
+        v = not_public(request)  # harvest damage is the farm's own business
+        today = services.local_date(utcnow())
+        traps = services.camera_traps(db, v.farms)
+        years = compare.years(db, traps, today)
+        yr = int(year) if year.isdigit() and int(year) in years else today.year
+        pests = []
+        for sp in PESTS:
+            blocks = seasons.build(db, traps, sp, yr)
+            if blocks:
+                pests.append({"pest": sp, "label": seasons.label(sp), "blocks": blocks,
+                              "disruption": seasons.disruption(blocks)})
+        return templates.TemplateResponse(request, "seasons.html", {
+            "years": years, "year": yr, "pests": pests, "change": seasons.change, "share": scouting.share,
+            "this_year": yr == today.year,
         })
 
     @app.get("/map", response_class=HTMLResponse)
