@@ -642,3 +642,6 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-choices legend{font:500 13.5px/1.3 var(--font-sans);color:var(--ink);padding:0;margin-bottom:4px;width:100%}
 .ap-choice{display:inline-flex;align-items:center;gap:8px;min-height:44px;font:400 15px/1.3 var(--font-sans);color:var(--ink)}
 .ap-choice input{width:18px;height:18px;accent-color:var(--moss)}
+/* Weekly report */
+.ap-report-to{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:end}
+.ap-report-to .ap-field{flex:1 1 260px}

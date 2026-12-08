@@ -285,6 +285,7 @@ class AlertPref(Base):
     confirmed_email: Mapped[str] = mapped_column(String(254), default="", server_default="")
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_digest_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    weekly: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")  # the Monday report
 
 
 class EmailConfirm(Base):
@@ -428,6 +429,10 @@ class Farm(Base):
     # Days a lure lasts, by lure type, where the farm's lures differ from LURE_TYPES (makers only say "as
     # directed", so a farm sets what its packets say).
     lure_days: Mapped[dict] = mapped_column(JSON, default=dict)
+    # The weekly report also goes here (an extension educator, a consultant without an account), and the
+    # local day it last went out, so it goes once a week.
+    report_to: Mapped[str] = mapped_column(String(254), default="", server_default="")
+    report_sent_on: Mapped[date | None] = mapped_column(Date, nullable=True)
 
 
 class Block(Base):

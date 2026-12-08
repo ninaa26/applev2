@@ -7,7 +7,10 @@
     <h1 class="ap-title">Alerts</h1>
     <p class="ap-lead">{% if unseen %}{{ unseen }} you haven't seen.{% else %}Nothing new.{% endif %} Each thing is told once and never repeated the next day; the same kind on the same day comes as one group. The last {{ days }} days.</p>
   </div>
-  {% if can_mark and unseen %}<form method="post" action="/alerts/seen">{{ csrf_field }}<input type="hidden" name="all" value="1"><button class="ap-btn" type="submit">{{ icon('check') }}Mark all seen</button></form>{% endif %}
+  <div class="ap-actions">
+    <a class="ap-btn" href="/report">{{ icon('calendar-check') }}Weekly report</a>
+    {% if can_mark and unseen %}<form method="post" action="/alerts/seen">{{ csrf_field }}<input type="hidden" name="all" value="1"><button class="ap-btn" type="submit">{{ icon('check') }}Mark all seen</button></form>{% endif %}
+  </div>
 </header>
 
 {% set ns = namespace(day=none) %}

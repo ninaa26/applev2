@@ -50,6 +50,7 @@
       <fieldset class="ap-choices"><legend>What about</legend>
         {% for k, label in kinds.items() %}<label class="ap-choice"><input type="checkbox" name="kinds" value="{{ k }}"{% if k in pref.kinds %} checked{% endif %}> {{ label }}</label>{% endfor %}
       </fieldset>
+      <label class="ap-choice"><input type="checkbox" name="weekly" value="1"{% if pref.weekly %} checked{% endif %}> The weekly report, Mondays at 7 am</label>
       <div><button class="ap-btn primary" type="submit">Save</button></div>
     </form>
     <p class="ap-caption">Each alert is emailed once, and not at all if you've already marked it seen on the <a href="/alerts">Alerts</a> page.</p>

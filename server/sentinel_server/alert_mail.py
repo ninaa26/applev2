@@ -34,7 +34,7 @@ def pref(db: Session, user_id: int) -> AlertPref:
     """The person's choices; everything, as a daily digest at 7 am, until they change them."""
     p = db.get(AlertPref, user_id)
     if p is None:
-        p = AlertPref(user_id=user_id, how="digest", hour=7, kinds=list(alerts.KINDS), confirmed_email="")
+        p = AlertPref(user_id=user_id, how="digest", hour=7, kinds=list(alerts.KINDS), confirmed_email="", weekly=True)
         db.add(p)
         db.flush()
     return p
@@ -70,13 +70,13 @@ def confirm(db: Session, token: str) -> User | None:
     return user
 
 
-def save(db: Session, user_id: int, how: str, hour: int, kinds: list[str]) -> AlertPref:
+def save(db: Session, user_id: int, how: str, hour: int, kinds: list[str], weekly: bool = True) -> AlertPref:
     if how not in HOW:
         raise ValueError("Pick how you'd like alerts.")
     if hour not in HOURS:
         raise ValueError("Pick an hour for the daily email.")
     p = pref(db, user_id)
-    p.how, p.hour, p.kinds = how, hour, [k for k in alerts.KINDS if k in set(kinds)]
+    p.how, p.hour, p.kinds, p.weekly = how, hour, [k for k in alerts.KINDS if k in set(kinds)], weekly
     return p
 
 

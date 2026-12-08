@@ -44,6 +44,7 @@ from . import (
     health,
     mail,
     photos,
+    report,
     services,
     thresholds,
     weather,
@@ -177,7 +178,7 @@ EVENT_LABELS = {
     "invite_cancelled": "Invite cancelled", "role_changed": "Role changed", "person_removed": "Taken off the farm",
     "reset_link_made": "Password reset link made", "shared": "Shown on the public address",
     "unshared": "No longer on the public address", "block_added": "Block added", "block_changed": "Block changed",
-    "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed",
+    "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed", "report_contact": "Weekly report contact",
     "camera_swapped": "Camera swapped", "note_note": "Note", "note_spray": "Spray", "note_upkeep": "Trap fixed or moved",
 }
 CORRECTION_LABELS = {"add": "Added a box", "move": "Moved a box", "delete": "Removed a box", "label": "Relabelled a box",
@@ -618,10 +619,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.post("/account/alerts", response_class=HTMLResponse)
     def save_alert_prefs(request: Request, how: str = Form(default=""), hour: int = Form(default=7),
-                         kinds: list[str] = Form(default=[]), db: Session = Depends(get_session)):
+                         kinds: list[str] = Form(default=[]), weekly: str = Form(default=""),
+                         db: Session = Depends(get_session)):
         user = account_user(request, db)
         try:
-            alert_mail.save(db, user.id, how, hour, kinds)
+            alert_mail.save(db, user.id, how, hour, kinds, weekly=bool(weekly))
         except ValueError as e:
             return account_page(request, db, error=str(e), status_code=422)
         return account_page(request, db, done="Saved what you hear about.")
@@ -960,6 +962,53 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "dates": {t.id: catches.capture_dates(db, t, today.year) for t in shown},
             "season_start": date(today.year, 1, 1),
         })
+
+    def report_farm(db: Session, v: auth.Viewer) -> Farm | None:
+        """The farm the report is for: the one being looked at, else the viewer's first (or the only one)."""
+        if v.farm_id is not None:
+            return db.get(Farm, v.farm_id)
+        q = select(Farm).order_by(Farm.id)
+        if v.farms is not None:
+            q = q.where(Farm.id.in_(v.farms))
+        return db.scalar(q)
+
+    @app.get("/report", response_class=HTMLResponse)
+    def report_page(request: Request, week: str = "", db: Session = Depends(get_session)):
+        """The weekly report as a page, for any week; prints as the PDF."""
+        v = not_public(request)
+        farm = report_farm(db, v)
+        if farm is None:
+            raise HTTPException(404, "No farm yet.")
+        today = services.local_date(utcnow())
+        latest = report.last_full_week(today)
+        try:
+            wk = catches.week_ending(date.fromisoformat(week)) if week else latest
+        except ValueError:
+            raise HTTPException(422, "Give the week as a date, like 2026-06-14.") from None
+        wk = min(wk, catches.week_ending(today))
+        r = report.build(db, farm, wk)
+        return templates.TemplateResponse(request, "report.html", {
+            "r": r, "latest": latest, "this_week": catches.week_ending(today),
+            "weeks": [latest - timedelta(weeks=i) for i in range(-1, 12)], "sent_when": report.SENT_WHEN,
+            "can_contact": v.can("people"), "to": report.recipients(db, farm) if v.can("people") else [],
+            "error": request.query_params.get("error", ""),
+        })
+
+    @app.post("/report/contact")
+    def report_contact(request: Request, email: str = Form(default=""), db: Session = Depends(get_session),
+                       v: auth.Viewer = need("people")):
+        """The farm's extension contact (or anyone without an account) who also gets the weekly report."""
+        farm = db.get_one(Farm, need_farm(v))
+        email = auth.normal_email(email)[:254]
+        user_part, at, domain = email.partition("@")
+        if email and not (at and user_part and "." in domain.strip(".") and "@" not in domain
+                          and not any(c.isspace() for c in email)):
+            return RedirectResponse("/report?error=That+doesn%27t+look+like+an+email+address.", status_code=303)
+        old = farm.report_to
+        farm.report_to = email[:254]
+        db.add(Event(kind="report_contact", farm_id=farm.id, user_id=v.user_id,
+                     payload={"note": f"{old or 'nobody'} → {email or 'nobody'}"}))
+        return RedirectResponse("/report#send", status_code=303)
 
     @app.get("/export/{kind}.{fmt}")
     def export(kind: str, fmt: str, request: Request, start: str = "", end: str = "", species: str = "",
