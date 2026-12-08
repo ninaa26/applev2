@@ -999,8 +999,10 @@ def create_app(start_worker: bool = False) -> FastAPI:
                        v: auth.Viewer = need("people")):
         """The farm's extension contact (or anyone without an account) who also gets the weekly report."""
         farm = db.get_one(Farm, need_farm(v))
-        email = auth.normal_email(email)
-        if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        email = auth.normal_email(email)[:254]
+        user_part, at, domain = email.partition("@")
+        if email and not (at and user_part and "." in domain.strip(".") and "@" not in domain
+                          and not any(c.isspace() for c in email)):
             return RedirectResponse("/report?error=That+doesn%27t+look+like+an+email+address.", status_code=303)
         old = farm.report_to
         farm.report_to = email[:254]
