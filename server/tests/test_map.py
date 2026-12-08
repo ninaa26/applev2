@@ -56,6 +56,7 @@ def test_the_page_lists_every_trap_and_maps_the_placed_ones():
         assert sorted(p["id"] for p in data) == ["T1", "T2"]
         assert all(f'href="/traps/{t}"' in page for t in ("T1", "T2", "T3"))  # the list has everyone
         assert "Not on the map: no place set." in page and 'integrity="sha384-' in page
+        assert 'data-view="satellite"' in page and "Satellite: Esri" in page  # the Map / Satellite switch
         assert client.get("/map?show=today").status_code == 200
         assert client.get("/map?show=nonsense").status_code == 200
     with TestClient(create_app()) as visitor:
