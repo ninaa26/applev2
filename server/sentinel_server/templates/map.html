@@ -23,6 +23,13 @@
 {% if centre %}
 {% if can.manage %}<div class="ap-map-tools ap-noprint">
   <button class="ap-btn sm" type="button" id="ap-move" aria-pressed="false" hidden>{{ icon('map-pin') }}Move traps</button>
+  {% if blocks %}<span class="ap-draw" id="ap-draw" hidden>
+    <label class="ap-field ap-draw-pick"><span class="ap-sr">Block to draw</span><select id="ap-draw-block">{% for b in blocks %}<option value="{{ b.id }}">{{ b.name }}{% if b.drawn %} (drawn){% endif %}</option>{% endfor %}</select></label>
+    <button class="ap-btn sm" type="button" id="ap-draw-start">Draw block</button>
+    <button class="ap-btn sm" type="button" id="ap-draw-undo" hidden>Undo corner</button>
+    <button class="ap-btn sm primary" type="button" id="ap-draw-done" hidden>Save outline</button>
+    <button class="ap-btn sm ghost" type="button" id="ap-draw-cancel" hidden>Cancel</button>
+  </span>{% endif %}
   <p class="ap-caption" id="ap-move-note" role="status"></p>
 </div>{% endif %}
 <div class="ap-map" id="ap-map" data-show="{{ show }}" data-lat="{{ centre[0] }}" data-lon="{{ centre[1] }}" data-csrf="{{ csrf if can.manage else '' }}" role="region" aria-label="Map of the traps (the same traps are listed below)"></div>
@@ -53,6 +60,7 @@
 </section>
 
 <script type="application/json" id="ap-pins">{{ placed|tojson }}</script>
+<script type="application/json" id="ap-shapes">{{ shapes|tojson }}</script>
 {% if centre %}
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
 <script src="/static/map.js?v={{ MAP_V }}"></script>
