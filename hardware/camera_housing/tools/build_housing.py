@@ -1381,7 +1381,13 @@ def bank_well(p, z1):
     block = yz_solid(under_band(p, zr - 0.01, z1, 0.0, WALL), -xo, xo)
     hollow = zbox(-half, half, p["floor"] - w["depth"] + WALL, top + 1, z_in, z1 + 0.01)
     cut_floor = zbox(-half, half, p["floor"] - 0.01, top + 1, z_in, z1 + 0.01)
-    return block.cut(hollow), cut_floor
+    well = block.cut(hollow)
+    if half > BANK["size"][1] / 2 + BANK["rail"][2] + BANK["rail"][1] + 0.01:
+        # wider than the rails (the holder's): its own side walls, from its floor up to the main floor's top (the
+        # bank's rails are its walls)
+        for sx in (-1, 1):
+            well = well.union(zbox(*sorted((sx * half, sx * xo)), p["floor"] - w["depth"] + 0.01, top, z_in - 0.01, z1 + 0.01))
+    return well, cut_floor
 
 
 def buck_frame(p):
