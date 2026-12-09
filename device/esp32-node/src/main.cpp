@@ -19,6 +19,7 @@
 // Comparing offsets an hour or more apart gives the RTC's drift (drift.h), which shortens or lengthens
 // the next sleep.
 #include <Arduino.h>
+#include <Adafruit_NeoPixel.h>
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
 #include <LittleFS.h>
@@ -45,6 +46,18 @@
 #ifndef SETUP_HOLD_MS
 #define SETUP_HOLD_MS 3000               // hold BUTTON_PIN this long on a button wake for setup mode
 #endif
+#ifndef LED_STRIP_PIN
+#define LED_STRIP_PIN -1                 // WS2812 strips' DIN, or -1 for none
+#endif
+#ifndef LED_STRIP_COUNT
+#define LED_STRIP_COUNT 15               // LEDs on the longest strip (strips sharing DIN show the same)
+#endif
+#ifndef LED_STRIP_BRIGHTNESS
+#define LED_STRIP_BRIGHTNESS 128         // 0-255
+#endif
+#ifndef LED_POWER_PIN
+#define LED_POWER_PIN -1                 // GPIO switching the strips' power (MOSFET), or -1: always powered
+#endif
 
 #ifndef TRAP_ID
 #define TRAP_ID ""  // a release build: the id and key come from pairing
@@ -53,7 +66,7 @@
 #define API_KEY ""
 #endif
 
-#define FW_VERSION "0.3.0"
+#define FW_VERSION "0.3.1"
 #ifdef RELEASE_BUILD
 #define FW_KIND "release"
 #else
@@ -173,6 +186,40 @@ static String isoTime(double unix) {
 
 // ------------------------------------------------------------------ camera
 
+// The liner light: a MOSFET-switched LED (LED_PIN) and/or WS2812 strips (LED_STRIP_PIN), white while on.
+// Off, the strips' DIN is held low through deep sleep so noise on it can't light them.
+static Adafruit_NeoPixel strip(LED_STRIP_COUNT, LED_STRIP_PIN, NEO_GRB + NEO_KHZ800);
+static const bool HAS_LIGHT = LED_PIN >= 0 || LED_STRIP_PIN >= 0;
+
+static void lightOn() {
+  if (LED_PIN >= 0) { pinMode(LED_PIN, OUTPUT); digitalWrite(LED_PIN, HIGH); }
+  if (LED_POWER_PIN >= 0) {
+    gpio_hold_dis((gpio_num_t)LED_POWER_PIN);
+    pinMode(LED_POWER_PIN, OUTPUT); digitalWrite(LED_POWER_PIN, HIGH);
+    delay(5);  // let the strips' chips power up before they get data
+  }
+  if (LED_STRIP_PIN >= 0) {
+    gpio_hold_dis((gpio_num_t)LED_STRIP_PIN);
+    strip.begin();
+    strip.setBrightness(LED_STRIP_BRIGHTNESS);
+    strip.fill(strip.Color(255, 255, 255));
+    strip.show();
+  }
+}
+
+static void lightOff() {
+  if (LED_PIN >= 0) digitalWrite(LED_PIN, LOW);
+  if (LED_STRIP_PIN >= 0) {
+    strip.clear();
+    strip.show();
+    delay(1);
+    pinMode(LED_STRIP_PIN, OUTPUT); digitalWrite(LED_STRIP_PIN, LOW);
+    gpio_hold_en((gpio_num_t)LED_STRIP_PIN);
+  }
+  if (LED_POWER_PIN >= 0) { digitalWrite(LED_POWER_PIN, LOW); gpio_hold_en((gpio_num_t)LED_POWER_PIN); }
+  if (LED_STRIP_PIN >= 0 || LED_POWER_PIN >= 0) gpio_deep_sleep_hold_en();
+}
+
 static bool cameraInit() {
   camera_config_t c = {};
   c.pin_pwdn = -1; c.pin_reset = -1; c.pin_xclk = CAM_PIN_XCLK;
@@ -193,11 +240,11 @@ static bool cameraInit() {
 // Photograph the liner and queue it in flash as /q/<seq>-<id>.jpg + .json.
 static bool captureToQueue(const char *wake_reason, bool new_card) {
   if (!cameraInit()) { setError("camera not found"); return false; }
-  if (LED_PIN >= 0) { pinMode(LED_PIN, OUTPUT); digitalWrite(LED_PIN, HIGH); delay(LED_SETTLE_MS); }
+  if (HAS_LIGHT) { lightOn(); delay(LED_SETTLE_MS); }
   for (int i = 0; i < CAM_SETTLE_FRAMES; i++) { camera_fb_t *f = esp_camera_fb_get(); if (f) esp_camera_fb_return(f); }
   camera_fb_t *fb = esp_camera_fb_get();
   double taken = clockNow();
-  if (LED_PIN >= 0) digitalWrite(LED_PIN, LOW);
+  if (HAS_LIGHT) lightOff();
   if (!fb) { setError("capture failed"); esp_camera_deinit(); return false; }
 
   sensor_t *s = esp_camera_sensor_get();
@@ -434,7 +481,7 @@ static void runPreview() {
   if (!cameraInit()) { setError("camera not found"); return; }
   sensor_t *s = esp_camera_sensor_get();
   s->set_framesize(s, PREVIEW_FRAMESIZE);
-  if (LED_PIN >= 0) { pinMode(LED_PIN, OUTPUT); digitalWrite(LED_PIN, HIGH); }
+  if (HAS_LIGHT) lightOn();
 
   httpd_handle_t web = nullptr, stream = nullptr;
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
@@ -457,7 +504,7 @@ static void runPreview() {
   delay(500);  // let an open stream see the deadline and end
   if (stream) httpd_stop(stream);
   if (web) httpd_stop(web);
-  if (LED_PIN >= 0) digitalWrite(LED_PIN, LOW);
+  if (HAS_LIGHT) lightOff();
   esp_camera_deinit();
 }
 

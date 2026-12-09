@@ -31,8 +31,15 @@
 #define CAM_AGC_GAIN -1               // fixed gain 0-30, or -1 for auto
 #define CAM_SETTLE_FRAMES 8           // frames thrown away while exposure settles
 
-// Liner light: GPIO driving the LED MOSFET, or -1 for none.
+// Liner light. Either a plain LED switched by a MOSFET (LED_PIN), or WS2812 strips (pads 5V, GND, DIN):
+// each strip's DIN through its own 330 ohm resistor to LED_STRIP_PIN; strips sharing the pin show the same.
+// LED_POWER_PIN: a MOSFET in the strips' GND so they draw nothing between photos (otherwise about 1 mA per
+// LED, all the time); -1 when they're wired straight to GND. -1 for any of these: not fitted.
 #define LED_PIN -1
+#define LED_STRIP_PIN -1          // e.g. 14
+#define LED_STRIP_COUNT 15        // LEDs on the longest strip
+#define LED_STRIP_BRIGHTNESS 128  // 0-255; full white is about 60 mA per LED
+#define LED_POWER_PIN -1          // e.g. 21
 #define LED_SETTLE_MS 300
 
 // Button that wakes the trap to mean "fresh liner installed" (GPIO0 is the BOOT button), or -1.

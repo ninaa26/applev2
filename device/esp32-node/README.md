@@ -47,6 +47,25 @@ camera pins in `node_config.h` and maybe `board_build.arduino.memory_type` in `p
 of the flash (3.9 MB) to the photo queue. Before 0.3.0 it had one slot and a 5.9 MB queue: a board on 0.2.x
 needs one flash over USB to change it.
 
+## Liner light
+
+The light is on for each photo (from `LED_SETTLE_MS` before it until it is taken) and for the whole setup
+preview. Two kinds, set in `node_config.h`:
+
+- **A plain LED or strip switched by a MOSFET:** its gate on `LED_PIN`.
+- **WS2812 strips** (pads 5V, GND, DIN; firmware 0.3.1): 5V to the 5 V supply, GND to ground, and each
+  strip's DIN through its own 330 Ω resistor to `LED_STRIP_PIN` (GPIO14 is free on the Freenove board).
+  Strips sharing the pin show the same light. They light white at `LED_STRIP_BRIGHTNESS` (0–255; 128 by
+  default). Full white is about 60 mA per LED, so two 15-LED strips at 128 draw about 0.9 A. Between
+  photos the firmware holds DIN low through deep sleep.
+  Dark WS2812s still draw about 1 mA per LED. Wired straight to GND, two 15-LED strips cost about 30 mA all
+  the time, which empties a pair of 18650s in about a week. For a trap on batteries, put a logic-level
+  N-channel MOSFET (AO3400, IRLZ44N) in the strips' GND, its gate on `LED_POWER_PIN` (e.g. GPIO21) through
+  100 Ω, with 10 kΩ from gate to ground. The ESP32's 3.3 V data is just below what 5 V WS2812s are
+  specified for; it usually works, and a 74AHCT125 on DIN fixes it when colours flicker.
+
+Not yet tried on a board (Dec 9 2026): the WS2812 light was built, not run.
+
 ## Serial output
 
 What a normal wake looks like (format, not a recorded run):
