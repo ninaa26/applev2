@@ -1,0 +1,476 @@
+{
+ "shape": "one triangle",
+ "lens": 147.3,
+ "cam_z": 0.0,
+ "edge": 131.6,
+ "gap": 63.9,
+ "panel_angle": 63.5,
+ "old_panel_angle": 48.4,
+ "pitch": 63.5,
+ "apex_angle": 53.0,
+ "floor": 145.3,
+ "bottom": 132.6,
+ "floor_rise": 12.7,
+ "apex": 206.6,
+ "corner": 36.9,
+ "height": 74.0,
+ "sheet": 2.0,
+ "hole_across": 14.0,
+ "hole_along": 14.0,
+ "sight_room": 14.3,
+ "seen_across": 214.0,
+ "seen_along": 327.1,
+ "length": 278.0,
+ "margin_across": 20.0,
+ "margin_along": 64.6,
+ "taller_by": 96.6,
+ "panel": 147.0,
+ "fit": [
+  57.2,
+  28.2,
+  17.5
+ ],
+ "room": 3.0,
+ "fit_z": [
+  10.0,
+  67.2
+ ],
+ "fit_spare": 66.8,
+ "inside_width": 54.6,
+ "inside_height": 54.8,
+ "overall": 228.6,
+ "hanger": {
+  "base": 71.0,
+  "top": 24.0,
+  "height": 22.0,
+  "thick": 8.0,
+  "hole": 10.0,
+  "spine": 12.0,
+  "top_y": 228.6
+ },
+ "spine_room": 22.3,
+ "camera_headroom": 43.2,
+ "margin": 20.0,
+ "drip": {
+  "up": 2.0,
+  "root": 4.0,
+  "length": 16.0,
+  "droop": 15.0,
+  "kick": 2.0,
+  "lands_down_slope": 32.7
+ },
+ "checks": {
+  "camera fits under the ridge": true,
+  "drips land below the bolts": true,
+  "fits beside the hole": true,
+  "sightline clears the clips": true,
+  "clear of the spine": true,
+  "camera sees the whole card": true,
+  "drawer clear of the cap": true,
+  "ESP32 passes through the hatch": true,
+  "camera and ESP32 sit in their mounts without overlapping them": true,
+  "a Dupont plug fits on every pin": true,
+  "the buck clears the camera, its cover, the ribbon and the ESP32": true,
+  "the buck's posts clear the camera's cover and its bosses": true,
+  "the bulkhead and the whip sit in the boss": true,
+  "drawer slides out with everything on it, a plug on every pin": true,
+  "ribbon reaches the socket": true,
+  "the bank and its strap fit under the roof": true,
+  "the whip is a quarter wavelength from the eye": true
+ },
+ "drawer_overlap_mm3": 0.0,
+ "hatch": {
+  "frame": 3.0,
+  "top_bar": 11.0,
+  "hood": 11.0,
+  "plate": 4.0,
+  "slide": 0.4,
+  "groove": [
+   2.0,
+   1.2
+  ],
+  "boss": 4.5,
+  "insert": 4.1,
+  "screw": 3.4,
+  "boss_len": 8.0,
+  "handle": [
+   32.0,
+   8.0,
+   10.0,
+   3.0,
+   0.8
+  ],
+  "pass_room": 1.0,
+  "band_room": 0.6,
+  "rim": 1.0,
+  "block": 10.0,
+  "skirt": 8.0,
+  "corner": [
+   26.4,
+   5.0
+  ],
+  "gusset": [
+   0.75,
+   4.2
+  ],
+  "top_screw": 3.6,
+  "top_insert": 7.0,
+  "step": 0.4,
+  "peg": [
+   2.5,
+   1.4,
+   0.2,
+   10.0
+  ],
+  "opening_half_at_esp32_top": 15.1,
+  "esp32_half": 14.1,
+  "screws": [
+   [
+    0.0,
+    191.0
+   ],
+   [
+    -26.4,
+    140.3
+   ],
+   [
+    26.4,
+    140.3
+   ]
+  ],
+  "band": 158.4
+ },
+ "mounts": {
+  "camera": {
+   "module": 8.7,
+   "height": 4.1,
+   "lens_d": 4.5,
+   "lens_out": 0.6,
+   "fit": 0.15,
+   "wall": 1.6,
+   "back_gap": 0.2,
+   "rib": 0.15,
+   "rib_w": 1.0,
+   "key": 0.6,
+   "key_gap": 0.2,
+   "key_room": 0.1,
+   "glass": 1.8,
+   "aperture": 0.5,
+   "land": 0.4,
+   "cone": 62.0,
+   "screw_x": 9.6,
+   "lobe": 3.0,
+   "ear": 2.0,
+   "boss": 2.8,
+   "pilot": 1.6,
+   "screw": 2.4,
+   "skin": 0.6
+  },
+  "esp32": {
+   "at": 48.0,
+   "dir": -1,
+   "lift": 2.3,
+   "pocket": [
+    10.6,
+    0.15
+   ],
+   "ledge": [
+    10.6,
+    14.3
+   ],
+   "notch": [
+    12.2,
+    13.2
+   ],
+   "stop": [
+    14.3,
+    15.4
+   ],
+   "post": [
+    11.0,
+    15.4
+   ],
+   "post_len": 5.0,
+   "post_gap": 0.4,
+   "finger": [
+    9.6,
+    11.3
+   ],
+   "finger_over": 1.0,
+   "groove": [
+    3.9,
+    0.5
+   ],
+   "keel": [
+    5.2,
+    1.0
+   ],
+   "plug": [
+    2.54,
+    14.0
+   ],
+   "wire": 2.0,
+   "tab": 2.0,
+   "pilot": 1.6,
+   "screw": 2.4,
+   "pilot_floor": 0.8
+  },
+  "board_y0": 149.6,
+  "esp32_middle_z": -48.0,
+  "flipped": true,
+  "esp32_z": [
+   -73.7,
+   -16.5
+  ],
+  "leds": {
+   "width": 12.0,
+   "thick": 3.18,
+   "dome": 12.0,
+   "edge": 0.6,
+   "pitch": 16.667,
+   "inner": 6.4,
+   "clear": 0.2,
+   "wall": 1.0,
+   "arm": 2.0,
+   "lead": 5.0,
+   "leg_room": 0.5,
+   "count": 16,
+   "open_cam": 20.0,
+   "nose": 3.4,
+   "loop_room": 0.6,
+   "flat": 10.85,
+   "curb": [
+    0.8,
+    0.5
+   ],
+   "top_len": 12.5,
+   "clamp": 2.5,
+   "clamp_out": 18.6,
+   "preload": 0.3,
+   "insert": 4.0,
+   "insert_depth": 6.0,
+   "screw": 3.4,
+   "head": [
+    12.0,
+    5.0
+   ],
+   "x_mid": 12.6,
+   "z": [
+    -129.42,
+    115.09
+   ],
+   "face_y": 142.12,
+   "s_under": 22.16,
+   "y_back_top": 152.1
+  },
+  "ribbon_path": 47.5,
+  "ribbon_flex": 67.0,
+  "clash_mm3": 0.0,
+  "slide_overlap_mm3": 0.15,
+  "plug_clash_mm3": 0.0,
+  "plug_top": 167.65,
+  "plug_clear_of_frame": 0.22,
+  "floor_left_under_board": 0.89,
+  "floor_left_under_ribbon": 0.53
+ },
+ "bank": {
+  "size": [
+   76.0,
+   19.0,
+   41.0
+  ],
+  "chamfer": 1.0,
+  "rail": [
+   8.0,
+   2.0,
+   0.6
+  ],
+  "lead": 1.5,
+  "stop": [
+   8.5,
+   2.0,
+   2.5
+  ],
+  "end_gap": 0.6,
+  "strap": [
+   12.0,
+   1.5
+  ],
+  "strap_at": 0.5,
+  "staple": [
+   2.5,
+   2.0,
+   4.0,
+   0.4
+  ],
+  "port_y": [
+   10.5,
+   30.5
+  ],
+  "plug": [
+   8.0,
+   6.0,
+   2.5
+  ],
+  "z": [
+   47.4,
+   123.4
+  ],
+  "strap_z": 85.4,
+  "staple_x": [
+   17.4,
+   19.9
+  ],
+  "port_to_camera_cover": 41.3,
+  "wall_room_at_shoulder": 8.61,
+  "roof_room_over_strap": 8.37,
+  "well": {
+   "depth": 21.5,
+   "wall": 1.6,
+   "front_room": 1.0,
+   "half_min": 16.6,
+   "half_inside": 16.6,
+   "z_inside": 43.8,
+   "underside_steps_down": [
+    20.7,
+    42.2
+   ],
+   "bottom_y": 123.8
+  }
+ },
+ "power": {
+  "kind": "2 x 18650 holder + LM2596 buck",
+  "holder": {
+   "size": [
+    76.0,
+    19.0,
+    41.0
+   ],
+   "chamfer": 1.0,
+   "depth": 21.5,
+   "terminal_y": [
+    10.5,
+    30.5
+   ],
+   "wires": [
+    8.0,
+    6.0,
+    2.5
+   ]
+  },
+  "buck": {
+   "pcb": [
+    48.5,
+    23.0,
+    1.2
+   ],
+   "under": 1.03,
+   "top": 12.37,
+   "envelope": 26.0,
+   "tape": 0.8,
+   "screw_room": 2.0,
+   "room": 0.2,
+   "posts": [
+    [
+     6.5,
+     11.3,
+     19.0,
+     20.6
+    ],
+    [
+     -11.3,
+     -6.5,
+     19.0,
+     20.6
+    ],
+    [
+     6.4,
+     11.3,
+     -16.0,
+     -13.0
+    ],
+    [
+     -7.5,
+     -6.4,
+     -16.0,
+     -13.0
+    ]
+   ],
+   "pins": [
+    [
+     -10.6,
+     -7.6
+    ],
+    [
+     -10.0,
+     18.3
+    ]
+   ],
+   "board_underside_y": 154.23,
+   "middle_z": 19.4,
+   "standoff_height": 6.93,
+   "top_y": 166.6
+  }
+ },
+ "radio": {
+  "removed": "2026-12-09, for the power bank (RADIO_ON)"
+ },
+ "antenna": {
+  "at": 93.0,
+  "boss": 16.0,
+  "rise": 3.0,
+  "plate": 2.0,
+  "hole": 6.8,
+  "bore": 10.5,
+  "csk": 9.2,
+  "oring": [
+   6.0,
+   1.5
+  ],
+  "seat": 0.6,
+  "sma": {
+   "thread": [
+    6.35,
+    8.7
+   ],
+   "nut": [
+    8.0,
+    2.0
+   ],
+   "washer": [
+    9.5,
+    0.5
+   ],
+   "hex": [
+    8.0,
+    3.3
+   ],
+   "body": [
+    6.4,
+    3.0
+   ],
+   "crimp": [
+    4.6,
+    6.0
+   ],
+   "shrink": [
+    3.6,
+    11.0
+   ],
+   "cable": 1.13,
+   "cable_len": 281.0,
+   "engage": 0.3,
+   "run_y": 190.0,
+   "hairpin": [
+    4.0,
+    8.0
+   ]
+  },
+  "boss_top": 209.6,
+  "shoulder": 207.6,
+  "whip_base": 213.0,
+  "whip_top": 383.0,
+  "to_eye": 93.0,
+  "thread_left_for_whip": 3.6
+ }
+}
