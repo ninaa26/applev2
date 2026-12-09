@@ -47,10 +47,13 @@
 #define SETUP_HOLD_MS 3000               // hold BUTTON_PIN this long on a button wake for setup mode
 #endif
 #ifndef LED_STRIP_PIN
-#define LED_STRIP_PIN -1                 // WS2812 strips' DIN, or -1 for none
+#define LED_STRIP_PIN -1                 // WS2812 strip's DIN, or -1 for none
+#endif
+#ifndef LED_STRIP2_PIN
+#define LED_STRIP2_PIN -1                // a second strip's DIN on its own pin, or -1
 #endif
 #ifndef LED_STRIP_COUNT
-#define LED_STRIP_COUNT 15               // LEDs on the longest strip (strips sharing DIN show the same)
+#define LED_STRIP_COUNT 15               // LEDs on the longest strip
 #endif
 #ifndef LED_STRIP_BRIGHTNESS
 #define LED_STRIP_BRIGHTNESS 128         // 0-255
@@ -186,10 +189,14 @@ static String isoTime(double unix) {
 
 // ------------------------------------------------------------------ camera
 
-// The liner light: a MOSFET-switched LED (LED_PIN) and/or WS2812 strips (LED_STRIP_PIN), white while on.
-// Off, the strips' DIN is held low through deep sleep so noise on it can't light them.
-static Adafruit_NeoPixel strip(LED_STRIP_COUNT, LED_STRIP_PIN, NEO_GRB + NEO_KHZ800);
-static const bool HAS_LIGHT = LED_PIN >= 0 || LED_STRIP_PIN >= 0;
+// The liner light: a MOSFET-switched LED (LED_PIN) and/or WS2812 strips (LED_STRIP_PIN, and LED_STRIP2_PIN for a
+// second strip on its own pin), white while on. Off, each DIN is held low through deep sleep so noise on it
+// can't light the strips.
+static const int STRIP_PINS[2] = {LED_STRIP_PIN, LED_STRIP2_PIN};
+static Adafruit_NeoPixel strips[2] = {Adafruit_NeoPixel(LED_STRIP_COUNT, LED_STRIP_PIN, NEO_GRB + NEO_KHZ800),
+                                      Adafruit_NeoPixel(LED_STRIP_COUNT, LED_STRIP2_PIN, NEO_GRB + NEO_KHZ800)};
+static const bool HAS_STRIP = LED_STRIP_PIN >= 0 || LED_STRIP2_PIN >= 0;
+static const bool HAS_LIGHT = LED_PIN >= 0 || HAS_STRIP;
 
 static void lightOn() {
   if (LED_PIN >= 0) { pinMode(LED_PIN, OUTPUT); digitalWrite(LED_PIN, HIGH); }
@@ -198,26 +205,28 @@ static void lightOn() {
     pinMode(LED_POWER_PIN, OUTPUT); digitalWrite(LED_POWER_PIN, HIGH);
     delay(5);  // let the strips' chips power up before they get data
   }
-  if (LED_STRIP_PIN >= 0) {
-    gpio_hold_dis((gpio_num_t)LED_STRIP_PIN);
-    strip.begin();
-    strip.setBrightness(LED_STRIP_BRIGHTNESS);
-    strip.fill(strip.Color(255, 255, 255));
-    strip.show();
+  for (int i = 0; i < 2; i++) {
+    if (STRIP_PINS[i] < 0) continue;
+    gpio_hold_dis((gpio_num_t)STRIP_PINS[i]);
+    strips[i].begin();
+    strips[i].setBrightness(LED_STRIP_BRIGHTNESS);
+    strips[i].fill(strips[i].Color(255, 255, 255));
+    strips[i].show();
   }
 }
 
 static void lightOff() {
   if (LED_PIN >= 0) digitalWrite(LED_PIN, LOW);
-  if (LED_STRIP_PIN >= 0) {
-    strip.clear();
-    strip.show();
+  for (int i = 0; i < 2; i++) {
+    if (STRIP_PINS[i] < 0) continue;
+    strips[i].clear();
+    strips[i].show();
     delay(1);
-    pinMode(LED_STRIP_PIN, OUTPUT); digitalWrite(LED_STRIP_PIN, LOW);
-    gpio_hold_en((gpio_num_t)LED_STRIP_PIN);
+    pinMode(STRIP_PINS[i], OUTPUT); digitalWrite(STRIP_PINS[i], LOW);
+    gpio_hold_en((gpio_num_t)STRIP_PINS[i]);
   }
   if (LED_POWER_PIN >= 0) { digitalWrite(LED_POWER_PIN, LOW); gpio_hold_en((gpio_num_t)LED_POWER_PIN); }
-  if (LED_STRIP_PIN >= 0 || LED_POWER_PIN >= 0) gpio_deep_sleep_hold_en();
+  if (HAS_STRIP || LED_POWER_PIN >= 0) gpio_deep_sleep_hold_en();
 }
 
 static bool cameraInit() {
