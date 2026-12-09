@@ -43,6 +43,7 @@ from . import (
     fleet,
     fleetchart,
     health,
+    liners,
     mail,
     mapview,
     oblr,
@@ -1610,6 +1611,26 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "farm_traps": [t for t in services.camera_traps(db, frozenset({trap.farm_id}) if trap.farm_id else None)
                            if t.id != trap_id],
         })
+
+    @app.get("/traps/{trap_id}/liners", response_class=HTMLResponse)
+    def trap_liners(trap_id: str, request: Request, db: Session = Depends(get_session)):
+        """Every liner the trap has had: dates, catch and last photo."""
+        trap = own_trap(db, request, trap_id)
+        return templates.TemplateResponse(request, "liners.html", {"trap": trap, "liners": liners.history(db, trap)})
+
+    @app.get("/traps/{trap_id}/liners/{card_id}", response_class=HTMLResponse)
+    def trap_liner(trap_id: str, card_id: str, request: Request, db: Session = Depends(get_session)):
+        """One liner filling up, a day at a time."""
+        trap = own_trap(db, request, trap_id)  # first, so another farm's trap is a 404 whatever the liner
+        every = liners.history(db, trap)
+        liner = next((x for x in every if str(x.card.id) == card_id), None)
+        if liner is None:
+            raise HTTPException(404, "No such liner on this trap.")
+        frames = liners.frames(db, trap, liner.card)
+        lapse = [{"id": f.capture.id, "src": f"/media/{f.capture.image_path}", "day": f.day.strftime("%a %b %-d"),
+                  "pest": f.pest, "all_moths": f.all_moths} for f in frames]
+        return templates.TemplateResponse(request, "liner.html", {
+            "trap": trap, "liner": liner, "frames": frames, "lapse": lapse, "of": len(every)})
 
     @app.get("/traps/{trap_id}/photos", response_class=HTMLResponse)
     def trap_photos(trap_id: str, request: Request, page: int = 1, db: Session = Depends(get_session),

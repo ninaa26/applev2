@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% set nav = 'overview' %}
+{% block title %}Liner {{ liner.number }}, {{ trap.name or trap.id }} · Apple Pi{% endblock %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <a class="ap-back" href="/traps/{{ trap.id }}/liners">Liners of {{ trap.name or trap.id }}</a>
+    <h1 class="ap-title">Liner {{ liner.number }} of {{ of }}</h1>
+    <p class="ap-lead">In {{ liner.start|local('%b %-d, %Y') }}{% if liner.end %}, out {{ liner.end|local('%b %-d') }} after {{ liner.days }} days{% else %}, still in the trap{% endif %}. With {{ 'an' if SPECIES_LABELS.get(liner.lure, 'x')[0] in 'AEIOU' else 'a' }} {{ SPECIES_LABELS.get(liner.lure, liner.lure)|lower }} lure, it caught {{ liner.pest }} of them and {{ liner.all_moths }} moths in all.</p>
+  </div>
+</header>
+{% if frames %}
+<section class="ap-card ap-stack ap-lapse" aria-label="Time-lapse">
+  <figure class="ap-lapse-fig">
+    <a id="lp-link" href="/captures/{{ frames[-1].capture.id }}"><img id="lp-img" src="/media/{{ frames[-1].capture.image_path }}" alt="The liner on {{ frames[-1].day.strftime('%b %-d') }}"></a>
+    <figcaption><b id="lp-day">{{ frames[-1].day.strftime('%a %b %-d') }}</b> · <span id="lp-n">day {{ frames|length }} of {{ frames|length }}: {{ frames[-1].pest }} of its pest, {{ frames[-1].all_moths }} moths in all</span></figcaption>
+  </figure>
+  <div class="ap-lapse-controls">
+    <button type="button" class="ap-btn primary" id="lp-play">Play</button>
+    <input type="range" id="lp-range" min="0" max="{{ frames|length - 1 }}" value="{{ frames|length - 1 }}" aria-label="Day">
+  </div>
+  <p class="ap-caption">The last good photo of each day; the counts are what was on the liner by then, after every correction. Tap the photo to open it.</p>
+</section>
+<script>
+  (() => {
+    const F = {{ lapse|tojson }};
+    const $ = id => document.getElementById(id), r = $('lp-range'), img = $('lp-img'), play = $('lp-play');
+    F.forEach(f => { const i = new Image(); i.src = f.src; });  // so playback doesn't wait on each photo
+    let timer = null;
+    const show = i => {
+      const f = F[i];
+      r.value = i; img.src = f.src; img.alt = 'The liner on ' + f.day; $('lp-link').href = '/captures/' + f.id;
+      $('lp-day').textContent = f.day;
+      $('lp-n').textContent = `day ${i + 1} of ${F.length}: ${f.pest} of its pest, ${f.all_moths} moths in all`;
+    };
+    const stop = () => { clearInterval(timer); timer = null; play.textContent = 'Play'; };
+    play.addEventListener('click', () => {
+      if (timer) return stop();
+      if (+r.value === F.length - 1) show(0);
+      play.textContent = 'Pause';
+      timer = setInterval(() => { const i = +r.value + 1; if (i >= F.length) stop(); else show(i); }, 600);
+    });
+    r.addEventListener('input', () => { stop(); show(+r.value); });
+  })();
+</script>
+{% else %}<div class="ap-card ap-empty"><h2 class="ap-subheading">No usable photos of this liner</h2></div>{% endif %}
+{% endblock %}
