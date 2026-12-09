@@ -54,6 +54,15 @@
         "cd design/schematics && exec python3 -m http.server 8790 --bind 127.0.0.1"
       ],
       "port": 8790
+    },
+    {
+      "name": "led-bench",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "-c",
+        "exec \"$HOME/.local/share/uv/tools/platformio/bin/python\" field-tests/led-camera-bench/bench.py --http 8780"
+      ],
+      "port": 8780
     }
   ]
 }
