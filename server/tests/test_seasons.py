@@ -1,7 +1,7 @@
 """Seasons: each trap's season total against the year before, by block; disrupted blocks against the rest;
 first, sustained and peak catch; catch next to the block's damage; and the page (members only)."""
 import itertools
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sentinel_server import auth, scouting, seasons, services
 from sentinel_server.app import create_app
 from sentinel_server.db import session_scope
-from sentinel_server.models import Block, Capture, Track, utcnow
+from sentinel_server.models import Block, Capture, Track, WeatherDay, utcnow
 
 PASSWORD = "correct horse battery"
 _n = itertools.count()
@@ -80,3 +80,45 @@ def test_the_page():
         assert client.get("/seasons?year=nonsense").status_code == 200
     with TestClient(create_app()) as visitor:
         assert visitor.get("/seasons", headers={"Tailscale-Funnel-Request": "1"}).status_code == 403
+
+
+def _days(week: date, counts: list[int]) -> list[date]:
+    """Catch dates: counts[i] moths on the Wednesday of the i-th week after `week`."""
+    return [week + timedelta(weeks=i, days=3) for i, n in enumerate(counts) for _ in range(n)]
+
+
+def test_flights_read_off_the_weekly_catch():
+    mon = date(2026, 5, 4)
+    one = _days(mon, [1, 4, 8, 3, 1, 0, 1])
+    assert len(seasons.flights(one)) == 1  # a straggler after the fall isn't a flight
+    two = _days(mon, [2, 6, 9, 2, 0, 1, 4, 7, 3])
+    assert seasons.flights(two) == [date(2026, 5, 10), date(2026, 6, 21)]
+    three = two + _days(mon + timedelta(weeks=9), [1, 0, 3, 5])
+    assert len(seasons.flights(three)) == 3
+    assert seasons.flights(_days(mon, [1, 0, 2])) == [date(2026, 5, 10)]  # too small to call two flights
+    assert seasons.flights([]) == []
+
+
+def test_the_model_check_on_two_traps():
+    y = services.local_date(utcnow()).year - 1
+    mon = date(y, 5, 4) - timedelta(days=date(y, 5, 4).weekday())
+    with session_scope() as db:
+        auth.add_user(db, "owner@farm.test", PASSWORD, name="Olive", farm_name="Apple Hill")
+        services.create_trap(db, "T1", "North gate", "Block A", lure="OFM")
+        services.create_trap(db, "T2", "Shed", "Block B", lure="OFM")
+        for trap, counts in (("T1", [2, 6, 9, 2, 0, 1, 4, 7, 3]), ("T2", [0, 0, 2, 5, 3])):
+            for d in _days(mon, counts):
+                _photo(db, trap, d, 1)
+        for t in db.scalars(select(Track)):
+            t.species = "OFM"
+        db.add_all(WeatherDay(day=mon + timedelta(days=i), tmax_f=75, tmin_f=55, source="newa:test")
+                   for i in range(120))  # 20 DD45 a day
+        db.flush()
+        mc = seasons.model_check(db, services.camera_traps(db), "OFM", y, date(y + 1, 1, 1))
+        gate, shed = mc["rows"]
+        assert gate.biofix == mon + timedelta(days=3) and shed.biofix == mon + timedelta(weeks=2, days=3)
+        assert mc["spread"] == 14 and mc["most_flights"] == 2
+        # Degree days from the biofix through the Monday the second flight's week began, both days counted.
+        assert gate.second_dd == 20 * (((gate.flights[1] - timedelta(days=6)) - gate.biofix).days + 1)
+        assert gate.predicted == gate.biofix + timedelta(days=48)  # 965 DD at 20 a day: day 49
+        assert gate.days_off == ((gate.flights[1] - timedelta(days=6)) - gate.predicted).days
