@@ -152,6 +152,7 @@
    "key": 0.6,
    "key_gap": 0.2,
    "key_room": 0.1,
+   "ledge": 2.2,
    "glass": 1.8,
    "aperture": 0.5,
    "land": 0.4,

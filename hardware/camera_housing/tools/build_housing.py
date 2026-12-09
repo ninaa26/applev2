@@ -108,7 +108,7 @@ ROOM = 3.0                     # wiggle room around what goes inside
 # ribs on all three bite `rib` into it) and key into a groove in the floor, and lobes on the side walls take M2 screws
 # into two bosses on the floor. So the camera can't slide or turn; the crush ribs alone keep it from lifting.
 CAM_MOUNT = dict(module=8.7, height=4.1, lens_d=4.5, lens_out=0.6, fit=0.15, wall=1.6, back_gap=0.2, rib=0.15, rib_w=1.0,
-                 key=0.6, key_gap=0.2, key_room=0.1, glass=1.8, aperture=0.5, land=0.4, cone=62.0,
+                 key=0.6, key_gap=0.2, key_room=0.1, ledge=2.2, glass=1.8, aperture=0.5, land=0.4, cone=62.0,
                  screw_x=9.6, lobe=3.0, ear=2.0, boss=2.8, pilot=1.6, screw=2.4, skin=0.6)
 # The ESP32 (Freenove ESP32-S3 WROOM CAM) lies upside down: components down, its header pins pointing up into the cap,
 # so every pin is free for a Dupont plug (the LED strips' wires) and nothing goes through the drawer's floor. It rests
@@ -712,7 +712,19 @@ def camera_hole(p):
     r1 = r0 + (WALL + 1 - c["land"]) * math.tan(math.radians(c["cone"]))
     land = cq.Solid.makeCylinder(r0, c["land"] + 0.01, cq.Vector(0, top - c["land"], p["cam_z"]), cq.Vector(0, 1, 0))
     cone = cq.Solid.makeCone(r1, r0, WALL + 1 - c["land"] + 0.01, cq.Vector(0, top - WALL - 1, p["cam_z"]), cq.Vector(0, 1, 0))
-    return cq.Workplane("XY").add(land).union(cq.Workplane("XY").add(cone))
+    hole = cq.Workplane("XY").add(land).union(cq.Workplane("XY").add(cone))
+    # Since 2026-12-09 the floor under the module is cut out as a square, as wide as the groove's inside edge, and the
+    # module rests on a triangular ledge in each corner (`ledge` along each edge). The countersink above still trims
+    # their undersides, so the view is what it was.
+    half = c["module"] / 2 + c["fit"] - c["key_room"]
+    s = c["ledge"]
+    square = cq.Workplane("XY").box(2 * half, WALL + 2, 2 * half).translate((0, top - WALL / 2, p["cam_z"]))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            tri = (cq.Workplane("XZ").polyline([(sx * half, sz * half), (sx * (half - s), sz * half), (sx * half, sz * (half - s))])
+                   .close().extrude(-(WALL + 0.02)).translate((0, top - WALL - 0.01, p["cam_z"])))
+            square = square.cut(tri)
+    return hole.union(square)
 
 
 def esp32_frame(p):

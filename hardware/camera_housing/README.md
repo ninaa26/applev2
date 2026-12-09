@@ -44,8 +44,10 @@ front end ramps up over 4 mm so the drawer finds its way in. Checked by sliding 
 The camera, the ESP32 and the power bank are mounted on the drawer:
 
 - Camera: the OV5640 module, measured: a base 8.7 × 8.7 × 4.1 mm with a Ø4.5 mm lens centred on it, 4.7 mm overall. It sits
-  lens down with its base on the floor, at 147.3 mm, and its lens 0.6 mm down in a countersunk hole, Ø5.2 at the top and
-  widening at 62° off vertical, so its sides stay outside the 120° view. Round it goes a cover (`camera_cover.stl`) on
+  lens down at 147.3 mm. Under it the floor is cut out as an 8.8 mm square (the inside edge of the cover's groove), and
+  the module's corners rest on a triangular ledge in each corner of the square, 2.2 mm along each edge (since
+  2026-12-09; before that it sat on a solid floor). The ledges' undersides follow the old countersink (Ø5.2 at the top,
+  widening at 62° off vertical), so they stay outside the 120° view. Round it goes a cover (`camera_cover.stl`) on
   three sides only: it's open on the ribbon's side and open at the back, so a heatsink can go on the module. There's room
   for one with plenty of height, 43 mm to the ridge. The walls stop 0.2 mm short of the module's back, so a heatsink wider
   than the module can sit on it. They hug the module, with crush ribs on all three that bite 0.15 mm, and key 0.6 mm into
