@@ -52,6 +52,7 @@ from . import (
     scouting,
     seasons,
     services,
+    sprays,
     thresholds,
     weather,
 )
@@ -75,6 +76,7 @@ from .models import (
     Lure,
     Membership,
     Review,
+    Spray,
     Track,
     Trap,
     User,
@@ -184,7 +186,7 @@ EVENT_LABELS = {
     "invite_cancelled": "Invite cancelled", "role_changed": "Role changed", "person_removed": "Taken off the farm",
     "reset_link_made": "Password reset link made", "shared": "Shown on the public address",
     "unshared": "No longer on the public address", "block_added": "Block added", "block_changed": "Block changed",
-    "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed", "report_contact": "Weekly report contact", "block_drawn": "Block drawn on the map", "scout_bloom": "Bloom stage", "scout_ofm_fruit": "OFM fruit check", "scout_harvest": "Harvest damage", "scout_oblr": "Leafroller sampling",
+    "trap_moved": "Moved to a block", "lure_changed": "New lure", "lure_days_set": "Lure life changed", "report_contact": "Weekly report contact", "block_drawn": "Block drawn on the map", "scout_bloom": "Bloom stage", "scout_ofm_fruit": "OFM fruit check", "scout_harvest": "Harvest damage", "scout_oblr": "Leafroller sampling", "spray_added": "Spray", "spray_removed": "Spray taken off",
     "camera_swapped": "Camera swapped", "note_note": "Note", "note_spray": "Spray", "note_upkeep": "Trap fixed or moved",
 }
 CORRECTION_LABELS = {"add": "Added a box", "move": "Moved a box", "delete": "Removed a box", "label": "Relabelled a box",
@@ -1221,7 +1223,35 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "today": services.local_date(utcnow()), "stages": scouting.STAGES,
             "scout": scouting.for_block(db, block, services.local_date(utcnow()).year),
             "scout_reading": scouting.reading, "scout_share": scouting.share, "scout_summary": scouting.summary,
+            "sprays": sprays.for_block(db, block), "targets": sprays.TARGETS, "spray_why": sprays.why,
+            "spray_until": sprays.until,
         }, status_code=status_code)
+
+    @app.post("/blocks/{block_id}/sprays", response_class=HTMLResponse)
+    async def block_spray(block_id: int, request: Request, db: Session = Depends(get_session),
+                          v: auth.Viewer = need("act")):
+        """A spray on the block, with each trap's reading that week kept as the reason."""
+        block = own_block(db, request, block_id)
+        form = {k: str(val)[:500] for k, val in (await request.form()).items()}
+        try:
+            on = parse_day(form.get("on", ""))
+            if on > services.local_date(utcnow()):
+                raise ValueError("That day hasn't come yet.")
+            sprays.add(db, block, form, on, v.user_id)
+        except ValueError as e:
+            return block_page(request, db, block, str(e), 422)
+        return RedirectResponse(f"/blocks/{block_id}#sprays", status_code=303)
+
+    @app.post("/blocks/{block_id}/sprays/{spray_id}/remove")
+    def block_spray_remove(block_id: int, spray_id: str, request: Request, db: Session = Depends(get_session),
+                           v: auth.Viewer = need("act")):
+        """Take off a spray entered by mistake (History keeps that it was)."""
+        block = own_block(db, request, block_id)  # first, so another farm's block is a 404 whatever the spray
+        sp = db.get(Spray, int(spray_id)) if spray_id.isdigit() else None
+        if sp is None or sp.block_id != block.id:
+            raise HTTPException(404, "No such spray on this block.")
+        sprays.remove(db, sp, block, v.user_id)
+        return RedirectResponse(f"/blocks/{block_id}#sprays", status_code=303)
 
     @app.post("/blocks/{block_id}/scout", response_class=HTMLResponse)
     async def block_scout(block_id: int, request: Request, db: Session = Depends(get_session),
