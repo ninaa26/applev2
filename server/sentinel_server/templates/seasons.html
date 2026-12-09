@@ -52,6 +52,26 @@
     {% endfor %}{% endfor %}
     </tbody>
   </table></div>
+  {% set mc = p.check %}{% if mc %}
+  <h3 class="ap-label">Model check</h3>
+  <p class="ap-body">{% if mc.spread is not none %}Biofix dates ran from {{ mc.earliest[0].strftime('%b %-d') }} ({{ mc.earliest[1].name or mc.earliest[1].id }}) to {{ mc.latest[0].strftime('%b %-d') }} ({{ mc.latest[1].name or mc.latest[1].id }}), {{ mc.spread }} day{{ 's' if mc.spread != 1 }} apart{% if mc.spread > 7 %}: the blocks ran on different clocks, so keep a biofix per block rather than one for the farm{% endif %}.{% elif mc.earliest %}One biofix, {{ mc.earliest[0].strftime('%b %-d') }}.{% else %}No trap reached a biofix.{% endif %}
+  {% if mc.most_flights >= 3 %}A third flight showed in the catch: a third generation, worth covering next season.{% elif mc.most_flights == 2 %}Two flights showed in the catch.{% endif %}</p>
+  <div class="ap-tablewrap"><table class="ap-table stack">
+    <thead><tr><th>Trap</th><th>Biofix</th><th class="num">Flights</th><th>Second flight</th>{% if mc.next %}<th>Model's next flight</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in mc.rows %}
+    <tr>
+      <td><a class="name" href="/traps/{{ r.trap.id }}">{{ r.trap.name or r.trap.id }}</a></td>
+      <td data-label="Biofix">{{ r.biofix.strftime('%b %-d') if r.biofix else '–' }}</td>
+      <td class="num" data-label="Flights">{{ r.flights|length }}</td>
+      <td data-label="Second flight">{% if r.flights|length > 1 %}week to {{ r.flights[1].strftime('%b %-d') }}{% if r.second_dd is not none %} <span class="ap-caption">({{ '%.0f'|format(r.second_dd) }} DD)</span>{% endif %}{% else %}–{% endif %}</td>
+      {% if mc.next %}<td data-label="Model's next flight">{% if r.predicted %}{{ r.predicted.strftime('%b %-d') }}{% if r.days_off is not none %} <span class="ap-caption">({% if r.days_off|abs <= 3 %}on time{% else %}seen {{ r.days_off|abs }} days {{ 'later' if r.days_off > 0 else 'earlier' }}{% endif %})</span>{% endif %}{% else %}<span class="ap-muted">not reached</span>{% endif %}</td>{% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="ap-caption">Flights are read off the weekly catch: a new one when the catch falls to a quarter of the flight's peak or less, then rises again. Degree days are base {{ '%g'|format(mc.model.base_f) }} °F from the trap's biofix{% if mc.next %}; the model's next flight is at {{ '%g'|format(mc.next.dd) }} DD{% endif %}.</p>
+  {% endif %}
 </section>
 {% else %}
 <p class="ap-body ap-muted">No camera traps took photos in {{ year }}.</p>

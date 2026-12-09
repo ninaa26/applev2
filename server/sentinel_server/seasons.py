@@ -14,14 +14,14 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catches, phenology, scouting
 from .models import SPECIES_LABELS, Block, ScoutCheck, Trap
-from .services import first_photo_day, lure_catch_dates
+from .services import first_photo_day, lure_catch_dates, own_biofix, weather_days
 
 
 @dataclass
@@ -139,3 +139,90 @@ def change(now: float, before: float | None) -> str:
 
 def label(pest: str) -> str:
     return SPECIES_LABELS.get(pest, pest)
+
+
+# The model check (stage 12c): did the season go the way the degree-day model said?
+
+LOW = 0.25  # a flight has ended once a week's catch falls to a quarter of its peak or less
+MIN_PEAK = 3  # fewer moths than this at the top isn't called a flight
+
+
+def flights(dates: list[date]) -> list[date]:
+    """The week (its ending Sunday) each flight started, read off the weekly catch: a flight starts at the first
+    week with a catch, and a new one when, after the catch fell to a quarter of the flight's peak or less, it
+    rises again to at least 2 and twice that low. A rule of thumb for reading the catch, not a published one."""
+    if not dates:
+        return []
+    weeks = Counter(catches.week_ending(d) for d in dates)
+    first, last = min(weeks), max(weeks)
+    series = [(first + timedelta(weeks=i), weeks.get(first + timedelta(weeks=i), 0))
+              for i in range((last - first).days // 7 + 1)]
+    starts, peak, low = [first], 0, None
+    for w, n in series:
+        if low is not None and n >= 2 and n >= 2 * low:
+            if peak >= MIN_PEAK:
+                starts.append(w)
+            peak, low = n, None
+            continue
+        peak = max(peak, n)
+        if peak >= MIN_PEAK and n <= LOW * peak:
+            low = n if low is None else min(low, n)
+    return starts
+
+
+@dataclass
+class TrapModel:
+    trap: Trap
+    biofix: date | None
+    flights: list[date]
+    second_dd: float | None  # degree days from biofix to the week the second flight started
+    predicted: date | None  # the day the model's next flight was due, from the weather
+    days_off: int | None  # seen minus predicted, in days (positive: later than the model)
+
+
+def due_on(days: dict[date, tuple[float, float]], start: date, dd: float, base_f: float, end: date) -> date | None:
+    """The first day the degree days from `start` reached `dd`, or None by `end` (or with no weather)."""
+    total, d = 0.0, start
+    while d <= end:
+        if d not in days:
+            return None
+        total += phenology.be_degree_days(*days[d], base_f)
+        if total >= dd:
+            return d
+        d += timedelta(days=1)
+    return None
+
+
+def model_check(db: Session, traps: list[Trap], pest: str, year: int, today: date) -> dict | None:
+    model = phenology.MODELS.get(pest)
+    if model is None:
+        return None
+    nxt = next((m for m in model.milestones if m.short == "Next flight"), None)
+    rows = []
+    for t in traps:
+        if t.lure != pest:
+            continue
+        caught = lure_catch_dates(db, t, season=year)
+        if not caught:
+            continue
+        biofix = own_biofix(db, t, year)
+        starts = flights(caught)
+        second_dd = predicted = days_off = None
+        if biofix:
+            days, _ = weather_days(db, t.id)
+            end = min(date(year, 12, 31), today)
+            if len(starts) > 1 and starts[1] - timedelta(days=6) > biofix:
+                dd, missing = phenology.cumulative_dd(days, biofix, starts[1] - timedelta(days=6), model.base_f)
+                second_dd = None if missing else dd
+            if nxt:
+                predicted = due_on(days, biofix, nxt.dd, model.base_f, end)
+                if predicted and len(starts) > 1:
+                    days_off = (starts[1] - timedelta(days=6) - predicted).days
+        rows.append(TrapModel(t, biofix, starts, second_dd, predicted, days_off))
+    if not rows:
+        return None
+    fixed = sorted((r.biofix, r.trap) for r in rows if r.biofix)
+    return {"rows": rows, "next": nxt, "model": model,
+            "earliest": fixed[0] if fixed else None, "latest": fixed[-1] if len(fixed) > 1 else None,
+            "spread": (fixed[-1][0] - fixed[0][0]).days if len(fixed) > 1 else None,
+            "most_flights": max(len(r.flights) for r in rows)}

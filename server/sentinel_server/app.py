@@ -1026,7 +1026,8 @@ def create_app(start_worker: bool = False) -> FastAPI:
             blocks = seasons.build(db, traps, sp, yr)
             if blocks:
                 pests.append({"pest": sp, "label": seasons.label(sp), "blocks": blocks,
-                              "disruption": seasons.disruption(blocks)})
+                              "disruption": seasons.disruption(blocks),
+                              "check": seasons.model_check(db, traps, sp, yr, today)})
         return templates.TemplateResponse(request, "seasons.html", {
             "years": years, "year": yr, "pests": pests, "change": seasons.change, "share": scouting.share,
             "this_year": yr == today.year,
