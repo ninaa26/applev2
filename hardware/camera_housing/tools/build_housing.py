@@ -145,8 +145,14 @@ ESP_MOUNT = dict(at=48.0, dir=-1, lift=2.3, pocket=(10.6, 0.15), ledge=(10.6, 14
 # insert in the block between the pedestals; the block's top is `preload` below the strips' tops, so tightening the
 # screw flexes the bar down onto both. That end's LED faces up into the cap: keep it off.
 STRIP = json.loads((Path(__file__).resolve().parents[2] / "led_strip" / "led_strip.json").read_text())
-LED = dict(width=STRIP["width"], thick=STRIP["apex"], dome=STRIP["dome"], edge=STRIP["edge"], pitch=STRIP["pitch"],
-           inner=7.2, clear=0.2, wall=1.0, arm=2.0, lead=5.0, leg_room=0.5, count=16,
+# Since 2026-12-09 the strips are 12 mm wide (`width` below overrides led_strip.json's 9.5; the thickness is still that
+# strip's, so measure the new one) and they are laid in, not slid in: each lies in an open channel, a plain wall either
+# side `arm` deep, and its own adhesive holds it to the floor's underside. Under the power bank's well (WELL below) the
+# floor steps down, so the channels and the strips step down with it, at 45 deg, just before the well. Only the inner
+# wall is kept: the printed cap's corner gussets leave room under the floor out to 19.2 mm from the middle, so the strip's
+# outer edge is free, and its inner edge is 6.4 mm out (from 7.2), still 0.8 mm outside the camera's view at its face.
+LED = dict(width=12.0, thick=STRIP["apex"], dome=12.0, edge=STRIP["edge"], pitch=STRIP["pitch"],
+           inner=6.4, clear=0.2, wall=1.0, arm=2.0, lead=5.0, leg_room=0.5, count=16,
            open_cam=20.0, nose=3.4, loop_room=0.6, flat=10.85, curb=(0.8, 0.5), top_len=12.5, clamp=2.5,
            clamp_out=18.6, preload=0.3, insert=4.0, insert_depth=6.0, screw=3.4, head=(12.0, 5.0))
 ESP32 = (57.2, 28.2, 17.5)     # Freenove ESP32-S3 WROOM CAM: antenna to USB, across, pin tips to the module's top
@@ -170,7 +176,18 @@ BANK = dict(size=(102.0, 28.0, 28.0), chamfer=3.0, rail=(8.0, 2.0, 0.6), lead=1.
 # as a fraction from its port end; staple: on each side a bridge the strap loops round (beam thickness across, legs
 # along the trap, the window under the beam, its clearance); port_y: the ports' heights above the floor, USB-A then
 # micro USB; plug: the USB-A plug's body, across, high, long)
-FIT = (BANK["size"][0], max(ESP32[1], BANK["size"][1]), max(ESP32[2], BANK["size"][2]))   # what the cap is sized for
+# What the cap is sized for. From 2026-12-08 to 12-09 it was sized for the bank (13 mm taller, 6 mm wider: commit 358301a);
+# it is back to the ESP32 alone because that cap is the one printed, and the bank drops into a well in the drawer's floor
+# instead (WELL), low enough that it and its strap pass the hatch's frame.
+FIT = ESP32
+# The well: the floor under the bank `depth` lower than the rest, `wall` thick.
+# Its underside slopes up to the floor at 45 deg toward the camera, keeping it out of the camera's view. At 6 mm the
+# bank's USB-A plug, whose middle is 10 mm up the bank, sits on the floor in front of the well.
+WELL = dict(depth=6.0, wall=1.6, front_room=1.0)
+# (Its inside is the bank's rails, so it is 18.2 mm from the middle outside: under the floor the printed cap leaves
+# 19.2. The strap's bridges stand on the floor beside it.)
+# The radio's mount came off the drawer on 2026-12-09 to make room for the bank (RADIO_ON); its numbers stay below.
+RADIO_ON = False
 # The 900 MHz radio (docs/radio-range.md): a Waveshare Core1262-HF (SX1262), its numbers from Waveshare's STEP
 # (vendor/SX1262LoRaNode.STEP, not in git: a 22 x 19 x 1.6 mm blue board, a shield can 13 x 20.6 to 3.27 mm and its
 # printing 0.1 proud, which the bar rests on, an IPEX
@@ -511,8 +528,7 @@ def hatch_frame(p, body, x_in):
     t = math.radians(p["panel_angle"])
     leg_in = p["gap"] / 2 - LOOP / math.tan(t) - (GAP + LEG) / math.sin(t)
     x_leg = lambda y: leg_in - (y - p["bottom"]) / math.tan(t)   # noqa: E731  the clip's inner leg, inside face
-    lg = led_geometry(p)
-    x_top = lg["slot"][1] + LED["wall"] + LED["clear"] + h["gusset"][0]   # just clear of the LED channel's outer arm
+    x_top = 19.05   # just clear of the old 9.5 mm LED channel's outer arm: frozen, since that cap is printed
     y_low = p["bottom"] - h["gusset"][1]
     inside = poly([(-x_in(floor), floor - 0.01), (x_in(floor), floor - 0.01), (x_in(y_low), y_low), (-x_in(y_low), y_low)]).extrude(h["block"]).translate((0, 0, z_face - h["block"]))
     for bx, by in g["corner_screws"]:
@@ -599,17 +615,28 @@ def drawer(p, clear=()):
     groove, bosses, cam_pilots = camera_mount(p)
     esp_add, esp_cut, esp_pilots = esp32_mount(p)
     led_add, led_cutouts, led_pilots = led_channels(p)
-    radio_add, radio_pilots = radio_mount(p)
+    radio_add, radio_pilots = radio_mount(p) if RADIO_ON else (None, None)
     bank_add = bank_cradle(p)
+    well, well_cut = bank_well(p, z1)
+    tray = tray.cut(well_cut).union(well)
     tray = (tray.cut(camera_hole(p)).cut(groove).cut(esp_cut).cut(led_cutouts).union(bosses).union(esp_add).union(led_add)
-            .union(radio_add).union(bank_add))
+            .union(bank_add))
+    if RADIO_ON:
+        tray = tray.union(radio_add)
     top, zn = floor + WALL, led_geometry(p)["z_nose"]
     led_top = led_add.intersect(cq.Workplane("XY").box(400, 50, 300).translate((0, top + 25 - 0.01, zn + 1.01 + 150)))   # not the noses
-    ramps = print_ramps(bosses.union(esp_add).union(led_top).union(radio_add).union(bank_add), top, h["step"])
+    standing = bosses.union(esp_add).union(led_top)
+    ramps = print_ramps(standing.union(radio_add) if RADIO_ON else standing, top, h["step"])
+    # the bank's: down to the well's floor inside the well, and to the floor beside it
+    wh = well_frame(p)[0]
+    bank_ramps = print_ramps(bank_add, bank_frame(p)[0], h["step"])
+    ramps = ramps.union(bank_ramps.intersect(zbox(-wh, wh, 0, 400, -300, 300).union(zbox(-200, 200, top - 0.01, 400, -300, 300))))
     for c in clear:
         ramps = ramps.cut(c)
     ramps = ramps.intersect(zbox(-200, 200, top - 50, top + 100, z0 - 1, z1))   # the bank's rails run into the end plate
-    tray = tray.union(ramps).cut(esp_cut).cut(groove).cut(led_pilots).cut(esp_pilots).cut(radio_pilots).cut(cam_pilots)
+    tray = tray.union(ramps).cut(esp_cut).cut(groove).cut(led_pilots).cut(esp_pilots).cut(cam_pilots)
+    if RADIO_ON:
+        tray = tray.cut(radio_pilots)
     plate = poly(g["plate"]).extrude(h["plate"]).translate((0, 0, z1))
     plate = plate.cut(gasket_groove(g, floor).translate((0, 0, z1)))
     plate = plate.union(poly(g["skirt"]).extrude(h["plate"]).translate((0, 0, z1)))   # under the floor: the skirt
@@ -827,6 +854,18 @@ def led_band_top(p):
     return p["floor"] + 2 * e["nose"] + e["thick"] + e["clamp"]
 
 
+def led_walls(p, sx, z0, z1):
+    """One strip's open channel from z0 to z1: a plain wall on the slot's inner side, `arm` deep under the floor's
+    underside (stepping down with it before the well), left out near the camera."""
+    e, g = LED, led_geometry(p)
+    si, so = g["slot"]
+    band = under_band(p, z0, z1, e["arm"], 0.01)
+    X = lambda a, b: (min(sx * a, sx * b), max(sx * a, sx * b))   # noqa: E731
+    inner = yz_solid(band, *X(si - e["wall"], si))
+    near0, near1 = p["cam_z"] - e["open_cam"], p["cam_z"] + e["open_cam"]
+    return inner.cut(zbox(-100, 100, 0, 300, near0, near1))
+
+
 def led_sleeve(p, sx, z0, z1):
     """One strip's curved channel from z0 to z1: the silicone's outline grown by `clear` and by `clear + wall`, the
     ring between them kept from the floor down to `arm`, its inner arm left out near the camera, and the arms tapering
@@ -872,7 +911,7 @@ def led_channels(p):
     for sx in (-1, 1):
         X = lambda a, b, sx=sx: (min(sx * a, sx * b), max(sx * a, sx * b))   # noqa: E731
         c0 = zn + 2.0                                           # the channel starts just past the nose
-        part = led_sleeve(p, sx, c0, z1 + 1)
+        part = led_walls(p, sx, c0, z1 + 1)
         # the nose the strip wraps round, and the pedestal its end lies on (curbs either side, a block for the clamp's screws)
         nose = cq.Workplane("YZ").center(floor + e["nose"], zn).circle(e["nose"]).extrude(x1 - x0).translate((X(x0, x1)[0], 0, 0))
         part = part.union(nose.intersect(box(*X(x0, x1), floor, yb, zn - e["nose"] - 1, zn + 1)))
@@ -930,7 +969,7 @@ def led_strip_solid(p, sx, part="all"):
     w, t = e["width"], e["thick"]
     xm = sx * g["mid"]
     prof = led_profile()
-    under = cq.Workplane("XY").polyline([(xm + a, p["floor"] - h) for a, h in prof]).close().extrude(z1 - zn).translate((0, 0, zn))
+    under = yz_solid(under_band(p, zn, z1, t), xm - w / 2, xm + w / 2)   # stepping down before the well
     on_top = cq.Workplane("XY").polyline([(xm + a, g["y_back_top"] + h) for a, h in prof]).close().extrude(e["flat"]).translate((0, 0, zn))
     out = under.union(on_top)
     yc = p["floor"] + e["nose"]
@@ -1196,7 +1235,7 @@ def bank_frame(p):
     g_z1 = p["length"] / 2 - HATCH["hood"] - HATCH["plate"]    # the end plate's inner face
     z_back = g_z1 - b["end_gap"]
     z_port = z_back - b["size"][0]
-    return p["floor"] + WALL, z_port, z_back, z_port + b["strap_at"] * b["size"][0]
+    return p["floor"] + WALL - WELL["depth"], z_port, z_back, z_port + b["strap_at"] * b["size"][0]
 
 
 def bank_solid(p):
@@ -1211,11 +1250,12 @@ def bank_solid(p):
 def bank_staples(p):
     """Where each side's strap bridge is: (x inside, x outside, window top, beam top, z from, z to of the window)."""
     b = BANK
-    top, _, _, zs = bank_frame(p)
+    _, _, _, zs = bank_frame(p)
+    top = p["floor"] + WALL                                   # on the floor beside the well
     beam, leg, win, room = b["staple"]
     sw, st = b["strap"]
-    x0 = b["size"][1] / 2 + 2 * st + room
-    return x0, x0 + beam, top + win, top + b["rail"][0], zs - sw / 2 - room, zs + sw / 2 + room
+    x0 = max(b["size"][1] / 2 + 2 * st + room, well_frame(p)[0] + 0.8)
+    return x0, x0 + beam, top + win, top + win + beam, zs - sw / 2 - room, zs + sw / 2 + room
 
 
 def bank_cradle(p):
@@ -1236,9 +1276,9 @@ def bank_cradle(p):
                  zbox(*X(xi, xo), top - 0.01, top + rh, zw1 + leg, z_end + 0.01),
                  # the corner stop at the port end, a low lip (it prints as a short ledge), the plug between the two
                  zbox(*X(b["stop"][0], xo), top - 0.01, top + b["stop"][2], z0 - b["end_gap"] - b["stop"][1], z0 - b["end_gap"]),
-                 # the bridge: two legs and the beam over the window; the rails reach it
-                 zbox(*X(xi, sx1), top - 0.01, y_beam, zw0 - leg, zw0),
-                 zbox(*X(xi, sx1), top - 0.01, y_beam, zw1, zw1 + leg),
+                 # the bridge, on the floor beside the well: two legs and the beam over the window; the rails reach it
+                 zbox(*X(xi, sx1), p["floor"] + WALL - 0.01, y_beam, zw0 - leg, zw0),
+                 zbox(*X(xi, sx1), p["floor"] + WALL - 0.01, y_beam, zw1, zw1 + leg),
                  zbox(*X(sx0, sx1), y_win, y_beam, zw0 - 0.01, zw1 + 0.01)]
         for q in parts:
             add = q if add is None else add.union(q)
@@ -1251,19 +1291,72 @@ def bank_cradle(p):
     return add
 
 
+def well_frame(p):
+    """The well's inside half-width (the rails' outsides), its inside front (z, before the bank's corner stops), and
+    where the floor's underside starts down (zr) and reaches the well's underside (zf), 45 deg apart."""
+    b, w = BANK, WELL
+    _, z0, _, _ = bank_frame(p)
+    half = b["size"][1] / 2 + b["rail"][2] + b["rail"][1]       # the rails' outsides
+    z_in = z0 - b["end_gap"] - b["stop"][1] - w["front_room"]
+    zf = z_in - w["wall"]
+    return half, z_in, zf - w["depth"], zf
+
+
+def under_floor(p, z):
+    """The floor's underside at z: the floor, stepping down to the well's underside between zr and zf."""
+    _, _, zr, zf = well_frame(p)
+    d = WELL["depth"]
+    return p["floor"] - (0.0 if z <= zr else d if z >= zf else d * (z - zr) / (zf - zr))
+
+
+def under_band(p, z0, z1, below, above=0.0):
+    """A solid (in YZ, across all x, extruded later) following the floor's underside from z0 to z1: from `above` over
+    it down to `below` under it. Returns the polygon's points (y, z)."""
+    _, _, zr, zf = well_frame(p)
+    zs = [z0] + [z for z in (zr, zf) if z0 < z < z1] + [z1]
+    top = [(under_floor(p, z) + above, z) for z in zs]
+    bot = [(under_floor(p, z) - below, z) for z in reversed(zs)]
+    return top + bot
+
+
+def yz_solid(pts, x0, x1):
+    """A YZ polygon extruded across x from x0 to x1."""
+    return cq.Workplane("YZ").polyline(pts).close().extrude(x1 - x0).translate((x0, 0, 0))
+
+
+def bank_well(p, z1):
+    """The well under the bank: (the solid to add, the floor to cut away first). It runs from in front of the bank to
+    the end plate (z1)."""
+    w = WELL
+    half, z_in, zr, zf = well_frame(p)
+    xo = half + w["wall"]
+    top = p["floor"] + WALL
+    # the whole block, from the floor's top down to the stepped underside, then hollowed above the well's floor
+    block = yz_solid(under_band(p, zr - 0.01, z1, 0.0, WALL), -xo, xo)
+    hollow = zbox(-half, half, p["floor"] - w["depth"] + WALL, top + 1, z_in, z1 + 0.01)
+    cut_floor = zbox(-half, half, p["floor"] - 0.01, top + 1, z_in, z1 + 0.01)
+    return block.cut(hollow), cut_floor
+
+
 def bank_extras(p):
     """The strap (round the bank's middle and the two bridges) and the USB-A plug in its port: the room they need."""
+    from shapely.geometry import Polygon, box as shapely_box
     b = BANK
     top, z0, z1, zs = bank_frame(p)
     sw, st = b["strap"]
     hw, h = b["size"][1] / 2, b["size"][2]
     sx0, sx1, y_win, y_beam, _, _ = bank_staples(p)
     za, zb = zs - sw / 2, zs + sw / 2
-    strap = zbox(-hw, hw, top + h + 0.05, top + h + 0.05 + st, za, zb)
+    y_rim = p["floor"] + WALL                                 # the floor beside the well, under the bridges
+    # round the bank's sides and over its top, following the chamfered edges (two layers' thickness all round, to be safe)
+    c = b["chamfer"]
+    prof = Polygon([(-hw, top), (hw, top), (hw, top + h - c), (hw - c, top + h), (-(hw - c), top + h), (-hw, top + h - c)])
+    ring = prof.buffer(0.05 + 2 * st, join_style=2).difference(prof.buffer(0.05, join_style=2))
+    ring = ring.intersection(shapely_box(-50, y_rim + 0.3, 50, 400))
+    strap = cq.Workplane("XY").polyline(list(ring.exterior.coords)[:-1]).close().extrude(zb - za).translate((0, 0, za))
     for sx in (-1, 1):
         X = lambda a, c, sx=sx: (sx * a, sx * c)   # noqa: E731
-        strap = strap.union(zbox(*X(hw + 0.05, hw + 0.05 + 2 * st), top + 0.3, top + h + 0.05 + st, za, zb))   # both layers
-        strap = strap.union(zbox(*X(hw + 0.05, sx1 + 0.1 + st), top + 0.3, top + 0.3 + st, za, zb))           # under the beam
+        strap = strap.union(zbox(*X(hw + 0.05, sx1 + 0.1 + st), y_rim + 0.3, y_rim + 0.3 + st, za, zb))           # under the beam
         strap = strap.union(zbox(*X(sx1 + 0.1, sx1 + 0.1 + st), top + 0.3, y_beam + 0.1 + st, za, zb))       # up its outside
         strap = strap.union(zbox(*X(sx0 - 0.1, sx1 + 0.1 + st), y_beam + 0.1, y_beam + 0.1 + st, za, zb))     # over it
     pw, ph, pl = b["plug"]
@@ -1352,10 +1445,11 @@ def main():
     if p["floor_rise"] > 0.01:
         # what sits in or on the drawer's mounts, for its print ramps to keep off
         tabs = esp32_clamps(p)
-        keep = [v[0] for v in contents(p).values()] + [v[0] for v in radio_contents(p)[0].values()]
-        keep += [radio_contents(p)[1], dupont_plugs(p), camera_cover(p, ribs=False),
-                 tabs[0].union(tabs[1]).union(tabs[2]).union(tabs[3]), led_clamps(p)[0], radio_clamp(p).translate((0, RADIO["bar"][3], 0)),
+        keep = [v[0] for v in contents(p).values()]
+        keep += [dupont_plugs(p), camera_cover(p, ribs=False), tabs[0].union(tabs[1]).union(tabs[2]).union(tabs[3]), led_clamps(p)[0],
                  bank_solid(p), *bank_extras(p)]
+        if RADIO_ON:
+            keep += [v[0] for v in radio_contents(p)[0].values()] + [radio_contents(p)[1], radio_clamp(p).translate((0, RADIO["bar"][3], 0))]
         parts["drawer"] = drawer(p, keep)
         parts["drawer_pull_tab"] = drawer_pull_tab(p)
         overlap = body.intersect(parts["drawer"]).val().Volume()
@@ -1375,20 +1469,25 @@ def main():
         tabs = esp32_clamps(p)
         parts["drawer_esp32_clamps"] = tabs[0].union(tabs[1]).union(tabs[2]).union(tabs[3])
         parts["drawer_led_clamps"] = led_clamps(p)[0]
-        parts["drawer_radio_clamp"] = radio_clamp(p)
         inside = contents(p)
-        radio, radio_plugs = radio_contents(p)
-        inside.update(radio)
         fixed = antenna_parts(p)
+        radio_plugs = None
+        if RADIO_ON:
+            parts["drawer_radio_clamp"] = radio_clamp(p)
+            radio, radio_plugs = radio_contents(p)
+            inside.update(radio)
+        else:
+            fixed.pop("cable")                                   # no radio, so no pigtail
         solid = lambda w: w.val() if len(w.vals()) == 1 else cq.Compound.makeCompound(w.vals())   # noqa: E731
         held = [inside[k][0] for k in inside if k not in ("ribbon", "bank_strap")]
         # (the camera's cover without its crush ribs)
-        mounts = (parts["drawer"].union(camera_cover(p, ribs=False)).union(parts["drawer_esp32_clamps"])
-                  .union(parts["drawer_led_clamps"]).union(parts["drawer_radio_clamp"].translate((0, RADIO["bar"][3], 0))))
+        mounts = parts["drawer"].union(camera_cover(p, ribs=False)).union(parts["drawer_esp32_clamps"]).union(parts["drawer_led_clamps"])
+        if RADIO_ON:
+            mounts = mounts.union(parts["drawer_radio_clamp"].translate((0, RADIO["bar"][3], 0)))
         clash = sum(solid(mounts).intersect(solid(h)).Volume() for h in held)
         p["checks"]["camera and ESP32 sit in their mounts without overlapping them"] = clash < 0.5
         # the LED strips' Dupont plugs, one on every header pin, pointing up: clear of the drawer, its mounts and the cap
-        plugs = dupont_plugs(p).union(radio_plugs)
+        plugs = dupont_plugs(p).union(radio_plugs) if RADIO_ON else dupont_plugs(p)
         plug_clash = sum(solid(plugs).intersect(solid(w)).Volume() for w in (mounts, body))
         p["checks"]["a Dupont plug fits on every pin"] = plug_clash < 0.5
         inside["dupont_plugs"] = (plugs, (60, 60, 66))
@@ -1397,12 +1496,16 @@ def main():
         held_fixed = [fixed[k][0] for k in fixed if k != "cable"]
         ant_clash = sum(solid(body).intersect(solid(fixed[k][0])).Volume() for k in fixed if k not in ("cable", "oring"))   # the O-ring is squeezed
         p["checks"]["the bulkhead and the whip sit in the boss"] = ant_clash < 0.5
-        cable_clash = sum(solid(fixed["cable"][0]).intersect(solid(w)).Volume() for w in (body, mounts, plugs))
-        cable_clash += sum(solid(fixed["cable"][0]).intersect(solid(inside[k][0])).Volume() for k in inside if not k.startswith(("radio_ufl", "led")))
-        p["checks"]["the pigtail clears everything"] = cable_clash < 0.5
+        if RADIO_ON:
+            cable_clash = sum(solid(fixed["cable"][0]).intersect(solid(w)).Volume() for w in (body, mounts, plugs))
+            cable_clash += sum(solid(fixed["cable"][0]).intersect(solid(inside[k][0])).Volume() for k in inside if not k.startswith(("radio_ufl", "led")))
+            p["checks"]["the pigtail clears everything"] = cable_clash < 0.5
         # and the drawer slides out with all of it on, plugs included
-        moving = [parts["drawer"].union(parts["drawer_camera_cover"]).union(parts["drawer_esp32_clamps"]).union(parts["drawer_led_clamps"])
-                  .union(parts["drawer_radio_clamp"]).union(parts["drawer_pull_tab"])] + [v[0] for v in inside.values()]
+        loose = [k for k in ("drawer", "drawer_camera_cover", "drawer_esp32_clamps", "drawer_led_clamps", "drawer_radio_clamp", "drawer_pull_tab") if k in parts]
+        tray = parts[loose[0]]
+        for k in loose[1:]:
+            tray = tray.union(parts[k])
+        moving = [tray] + [v[0] for v in inside.values()]
         worst = 0.0
         still = [body] + held_fixed                               # the pigtail is unplugged from the radio first
         for dz in (0, 20, 60, 100, 150, 200, 300):
@@ -1432,7 +1535,11 @@ def main():
         y_r, z_r = radio_frame(p)
         y_top, y_s, y_base = antenna_frame(p)
         _, past, straight = cable_path(p)
-        p["radio"] = dict(RADIO, pcb_y=round(y_r, 2), z=[round(z_r, 2), round(z_r + RADIO["pcb"][0], 2)], bar_y=round(radio_bar_y(p), 2),
+        half_w, z_w, zr_w, zf_w = well_frame(p)
+        p["bank"]["well"] = dict(WELL, half_inside=round(half_w, 2), z_inside=round(z_w, 1), underside_steps_down=[round(zr_w, 1), round(zf_w, 1)],
+                                 bottom_y=round(p["floor"] - WELL["depth"], 2))
+        p["radio"] = {"removed": "2026-12-09, for the power bank (RADIO_ON)"} if not RADIO_ON else None
+        p["radio"] = p["radio"] or dict(RADIO, pcb_y=round(y_r, 2), z=[round(z_r, 2), round(z_r + RADIO["pcb"][0], 2)], bar_y=round(radio_bar_y(p), 2),
                           plug_top=round(y_r + RADIO["pcb"][2] + RADIO["header"]["body"] + RADIO["plug"][1], 2),
                           model="vendor/SX1262LoRaNode.STEP" if RADIO_STEP.exists() else "boxes (vendor/SX1262LoRaNode.STEP missing)")
         p["antenna"] = dict(ANTENNA, sma=SMA, boss_top=round(y_top, 2), shoulder=round(y_s, 2), whip_base=round(y_base, 2),
@@ -1442,9 +1549,12 @@ def main():
                                          slide_with_it_on=round(pigtail_slide(p), 1),
                                          ufl_past_the_hood_at=round(p["length"] / 2 - (radio_frame(p)[1] + RADIO["ipex"][0]), 1)))
         p["checks"]["the whip is a quarter wavelength from the eye"] = ANTENNA["at"] - EYE["base"] / 2 >= 0 and ANTENNA["at"] >= 82.0
-        p["checks"]["the pigtail reaches"] = straight + 8 <= SMA["cable_len"]
-        pig = p["antenna"]["pigtail"]
-        p["checks"]["the drawer slides out far enough to unplug the pigtail"] = pig["slide_with_it_on"] >= pig["ufl_past_the_hood_at"] + 5
+        if RADIO_ON:
+            p["checks"]["the pigtail reaches"] = straight + 8 <= SMA["cable_len"]
+            pig = p["antenna"]["pigtail"]
+            p["checks"]["the drawer slides out far enough to unplug the pigtail"] = pig["slide_with_it_on"] >= pig["ufl_past_the_hood_at"] + 5
+        else:
+            p["antenna"].pop("pigtail")
     if "drawer_esp32_clamps" in parts:
         one = esp32_clamps(p)[0]
         cq.exporters.export(one, str(out / "esp32_clamp.step"))
@@ -1452,9 +1562,10 @@ def main():
         one = led_clamps(p)[0]
         cq.exporters.export(one, str(out / "led_clamp.step"))
         cq.exporters.export(one, str(out / "led_clamp.stl"), tolerance=0.05, angularTolerance=0.2)
-        one = radio_clamp(p)
-        cq.exporters.export(one, str(out / "radio_clamp.step"))
-        cq.exporters.export(one, str(out / "radio_clamp.stl"), tolerance=0.05, angularTolerance=0.2)
+        if RADIO_ON:
+            one = radio_clamp(p)
+            cq.exporters.export(one, str(out / "radio_clamp.step"))
+            cq.exporters.export(one, str(out / "radio_clamp.stl"), tolerance=0.05, angularTolerance=0.2)
         one = parts["drawer_pull_tab"]
         cq.exporters.export(one, str(out / "pull_tab.step"))
         cq.exporters.export(one, str(out / "pull_tab.stl"), tolerance=0.05, angularTolerance=0.2)

@@ -1,7 +1,7 @@
 # Camera housing: a cap that makes the delta trap one taller triangle
 
 A closed cap that goes on the apex of the Alpha Scents delta trap ([../TRAP.md](../TRAP.md)) and holds the camera
-above the sticky card, with the ESP32, its radio and a power bank inside. Cut the trap along its apex fold so the two roof panels come apart (they
+above the sticky card, with the ESP32 and a power bank inside. Cut the trap along its apex fold so the two roof panels come apart (they
 keep their full length), and slide each panel's top edge up into the R-clip at one of the cap's bottom corners, as a
 channel the full 278 mm of the roof. The clip's outer leg carries straight on from the cap's wall, and its inner leg
 runs up its own line to the cap's floor, solid to the wall, so the outline is one clean triangle. The whole trap hangs from the cap, so the clips are built to carry it: legs
@@ -18,7 +18,7 @@ solid 12 mm down the full length, a beam that spreads the pull into both walls a
 raised a little above the clips and closed except for a hole under the camera; below it the cap is open between the
 clips. The camera sits on the floor, lens down through the hole, and the ESP32 lies on the same floor beside it.
 
-The floor is a drawer: it slides out of the cap's +z end with the camera, the ESP32, the radio and the power bank on it. Its 4 mm end plate
+The floor is a drawer: it slides out of the cap's +z end with the camera, the ESP32 and the power bank on it. Its 4 mm end plate
 closes on a 3 mm frame 18 mm in from the end, pressing a soft gasket cord (TPU or foam, in a 2 × 1.2 mm U-shaped
 groove on the plate) against it, held by three M3 screws into heat-set inserts, all outside the gasket's loop so
 their holes can't let water past it: one in an 11 mm bar of frame under the ridge, and one in each bottom corner of
@@ -29,7 +29,7 @@ underside, clear of the LED channel, down to the clip's inner leg), with at leas
 insert along its 8 mm. The
 opening is full width (the walls less the frame) from the floor up past the LED strips' upturned ends and their
 clamps, to 158.4 mm, then a column for the
-ESP32 and the power bank (15.1 mm either side of the middle), then the walls' slope up to the top bar. (Until 2026-11-01 there were two more screws in the frame's bottom
+ESP32 (15.1 mm either side of the middle), then the walls' slope up to the top bar. (Until 2026-11-01 there were two more screws in the frame's bottom
 corners, with ribs running the cap's length; the LED ends need that room.) The
 end wall is vertical, so rain runs down the seam rather than into it; the cap's walls and ridge carry on 11 mm past the
 plate as a hood; water running down the plate drips off the skirt's bottom edge. To pull the drawer out there is a
@@ -41,7 +41,7 @@ rain. Along each side, from the frame to the far end wall, it runs in a channel:
 outside its edge so it can't shift across, and a lip 2 mm thick, 0.3 mm over it, reaching 1.5 mm in, so it can't lift; the lip's
 front end ramps up over 4 mm so the drawer finds its way in. Checked by sliding it out 300 mm: nothing catches, and the ESP32 and the bank clear the frame by 1 mm a side.
 
-The camera, the ESP32, the radio and the power bank are mounted on the drawer:
+The camera, the ESP32 and the power bank are mounted on the drawer:
 
 - Camera: the OV5640 module, measured: a base 8.7 × 8.7 × 4.1 mm with a Ø4.5 mm lens centred on it, 4.7 mm overall. It sits
   lens down with its base on the floor, at 147.3 mm, and its lens 0.6 mm down in a countersunk hole, Ø5.2 at the top and
@@ -53,16 +53,14 @@ The camera, the ESP32, the radio and the power bank are mounted on the drawer:
   turn. Only the crush ribs keep it from lifting, so a heatsink's thermal tape doesn't need to hold it, but add a dab of
   silicone where the base meets the walls if it's loose. Print the cover with its lobes flat on the bed.
 - ESP32 (the Freenove ESP32-S3 WROOM CAM, its dimensions from Freenove's STEP on the trap-camera branch): it lies on
-  the camera's far side, its middle 48 mm from the camera (from 16.5 to 73.7 mm), toward the drawer's far end; the
-  radio lies between it and where the LED strips come up through the floor (until 2026-12-08 it was 64 mm out and the
-  radio was on the hatch's side). It lies upside down, components down and header pins up into the cap, so
+  the camera's far side, its middle 48 mm from the camera (from 16.5 to 73.7 mm), toward the drawer's far end (until 2026-12-08 it was 64 mm out). It lies upside down, components down and header pins up into the cap, so
   every pin is free for the LED strips' Dupont jumper plugs and nothing goes through the drawer's floor (the space
   above it stays sealed). It rests on two ledges under its long edges, notched for the pins' stubs, with its
   components in a shallow pocket in the floor (0.9 mm of floor left under them). Side stops along its edges and a
   post past each corner keep it from sliding; a clamp tab (`esp32_clamp.stl`, print 4) on each post, with an M2
   screw, reaches back over the board's corner, inside the pin row's spacer, so it can't lift. With a plug on every
-  one of the 40 pins the drawer still slides out: the build checks it. Since the cap grew for the power bank the
-  plugs' bodies clear the hatch's frame by 5.1 mm (it was 0.18). The USB-C ports face the far end and sit below the
+  one of the 40 pins the drawer still slides out: the build checks it. The
+  plugs' bodies clear the hatch's frame by only 0.22 mm, so bend their wires flat and use only the pins you need. The USB-C ports face the far end and sit below the
   floor's top, so a cable can't go in: in the trap the board runs from the power bank through its 5V and GND pins,
   and the firmware is updated over the air; on the bench, unscrew the four tabs and lift the board out. Hold the board
   when pushing plugs on.
@@ -72,19 +70,19 @@ The camera, the ESP32, the radio and the power bank are mounted on the drawer:
   on the real parts). `ESP_MOUNT["at"]` moves the board along the trap and `ESP_MOUNT["dir"]` picks which side of the
   camera it's on.
 
-- LED strips: two lines of the WS2812B strip from [../led_strip](../led_strip) (5 V, waterproof, 60/m; 9.5 mm wide,
-  its silicone one dome from edge to edge, 1/8 in at its apex from the strip's back, measured 2026-11-01). The build
-  reads these sizes from `../led_strip/led_strip.json`, so the channels follow any change to the strip there. 16 LEDs
-  (267 mm) each, under the drawer's floor, the inner edge 7.2 mm from the lens's axis (as close as the camera's view
-  allows; the middle 12.1 mm out), LEDs facing the card from 142.1 mm. Light from beside the
+- LED strips: two lines of 12 mm wide WS2812B strip (5 V, 60/m; since 2026-12-09, from 9.5 mm: the thickness is
+  still the 9.5 mm strip's, 1/8 in at its apex from the strip's back, from `../led_strip/led_strip.json`, so measure
+  the new strip). 16 LEDs (267 mm) each, under the drawer's floor, the inner edge 6.4 mm from the lens's axis (0.8 mm
+  outside the camera's view at the strip's face; the middle 12.6 mm out), LEDs facing the card from 142.1 mm. Light from beside the
   camera keeps each moth's shadow short and under it (the 2026-10-06 bench test, [../CAMERAS.md](../CAMERAS.md)),
   and two sides fill each other's: a 3 mm moth's shadow is a fraction of a millimetre at the card's middle and about
   1.5 mm at its edge before the other strip fills it. Across the card the light falls off toward the long edges (the white-card
-  calibration evens that out); along it 15 LEDs face the card, from −127 to +106 mm (the card is ±99). Each strip lies in a curved channel: a 1 mm sleeve whose inside follows the silicone's dome, 0.2 mm off it,
-  wrapping from the floor down each side to 2 mm from the strip's back (just behind the LEDs' faces, so it holds the
-  strip without shading any light). Its arms taper back to the floor over the last 5 mm at each end, so the strip
-  slides in, and within 20 mm of the camera the inner arm is left out (it would show at the image's corners). The
-  strip's own tape helps.
+  calibration evens that out); along it 15 LEDs face the card, from −127 to +106 mm (the card is ±99). Each strip is laid in, not slid in: it sticks by its own
+  adhesive to the floor's underside, against a 1 mm wall 2 mm deep along its inner edge (left out within 20 mm of
+  the camera, where it would show at the image's corners). Its outer edge is free: under the floor the printed cap's
+  corner gussets at the hatch leave room only out to 19.2 mm from the middle, and the strip reaches 18.6. Under the
+  power bank's well the floor is 6 mm lower, so the strips step down with it at 45° just before the well (from
+  10.2 to 16.2 mm along the trap), out of the camera's view.
   At the drawer's far end each strip goes up through a cutout in the floor, wrapping round a rounded nose (3.4 mm
   radius at the strip's back; the bend falls in the gap between two LEDs), and its input end (Din, +5 V, GND) lies on
   a pedestal on top, pads facing up, so the wires can be soldered on later, with the drawer out. One bar
@@ -99,18 +97,9 @@ The camera, the ESP32, the radio and the power bank are mounted on the drawer:
   enough for short shadows does that. Diffuse the strips (a frosted cover), set the exposure so the stripe doesn't
   clip, or for none at all, cross-polarise: polariser film over the strips and a crossed one over the lens hole.
 
-- Radio (added 2026-11-02; the plan is in [../../docs/radio-range.md](../../docs/radio-range.md)): a Waveshare
-  Core1262-HF (SX1262, 900 MHz), modelled from Waveshare's own STEP (`vendor/SX1262LoRaNode.STEP`, not in git: put
-  the file there and rebuild; without it the radio shows as boxes). A 22 × 19 × 1.6 mm board with a shield can to
-  3.27 mm (3.37 over its printing), an IPEX socket in one corner and 2 × 8 holes at 2.54 mm in rows 15.24 mm apart. It
-  lies flat on the drawer's floor at the far end, between the LED strips' upturned ends and the ESP32, from
-  −108.8 to −86.8 mm along the trap, its IPEX toward the hatch (until 2026-12-08 it was at 69 to 91 mm, on the
-  hatch's side of the camera, where the power bank is now). Solder two 1 × 8 headers in from the top, plastic
-  on the board, so its 6 mm pins point up and its stubs stick 1.4 mm out below: the jumpers to the ESP32 plug on from
-  above, like the LED strips' (their tops reach 167.9 mm, through the ESP32's column in the hatch). It stands
-  on a 2.5 mm pedestal between the stubs, with stops along its sides and at its ends, and a bar
-  (`radio_clamp.stl`) along the middle of its shield, clear of the IPEX and the headers, holds it down: two M2 × 6
-  self-tapping screws into bosses past its ends, the bar resting on the can's printing.
+- Radio: removed from the drawer on 2026-12-09 to make room for the power bank (`RADIO_ON = False` in the build; its
+  mount, bar and the 30 cm pigtail are in commit 358301a and its numbers stay in the script). The whip's boss is still
+  on the cap.
 - Antenna: the 915 MHz soft whip it's planned with (Slinkdsco, "17 cm", SMA male, 2 for $17.95), its profile traced
   off the listing's dimension photo (17 cm overall, a 13 mm knurled base, a boot tapering to a 4 mm whip, a 5.2 mm tip
   cap). It stands upright on the ridge 93.0 mm along from the eye (more than a quarter wavelength from the hook,
@@ -123,34 +112,29 @@ The camera, the ESP32, the radio and the power bank are mounted on the drawer:
   with the O-ring in a face groove outside the washer, water ran down the thread inside the washer and into the trap.
   That leaves 3.6 mm of thread for the whip's nut. The whip's top is 396 mm above the card.
   The SMA's sizes are standard (1/4-36 thread, 8 mm nut), its lengths traced from the photo: check them on the part.
-- Pigtail: 30 cm (u.FL to SMA female bulkhead, 1.13 mm cable; 281 mm of bare cable between the heat-shrink and the
-  u.FL). The radio's IPEX is 184.5 mm from the bulkhead, so the cable leaves the u.FL toward the hatch, turns back up
-  to 190 mm under the ridge, runs toward the far end on one side of the middle and turns in a flat hairpin 20 mm past
-  the u.FL (the slack), then runs the whole way along the other side to the bulkhead and up into it, above the dupont
-  plugs, the ESP32 and the bank. Pulling the drawer brings the radio toward the bulkhead, so the cable only
-  slackens: slide the drawer out about 235 mm (the u.FL is then past the hood; the pigtail would allow 446 mm),
-  unplug the u.FL, and take the drawer out. The slack loops loose inside the cap meanwhile, so pull slowly and keep it
-  clear of the pins.
 - Power bank (added 2026-12-08): the Miady 5000 mAh bar (USB-A out 5 V 2.4 A, micro USB in), 102 × 28 × 28 mm from
-  the listings: measure yours and set `BANK["size"]`. It lies on the floor at the hatch end, from 21.4 to 123.4 mm
-  along the trap, with both ports on the end toward the camera and the ESP32. It sits in a cradle: an 8 mm rail
-  along each side, 0.6 mm off it, with 1.5 mm lead-in chamfers; a 2.5 mm stop at each corner of its port end (the
-  USB-A plug fits between them, 8.5 mm either side of the middle) and the end plate 0.6 mm behind its other end. A
-  hook-and-loop strap, 12 mm wide, holds it down over its middle (72 mm along): on each side the rail is left out
-  for a bridge the strap loops round. Thread the strap from inside down the bank's side, out under the bridge's
-  beam (a 4 mm window), up and over it and back down inside, then over the bank and round the other bridge the same
-  way, and close it on itself. Nothing goes through the floor, since the LED strips and the cap's rails are under
-  it. The cap is sized for the bank (`--fit` is 102 × 28.2 × 28 mm): it has 5.9 mm to the walls at the bank's top
-  edges and 6.8 mm over the strap, and the bank and its strap pass the hatch's frame with the drawer. To swap it,
-  unplug the pigtail as above, pull the drawer out, open the strap, unplug the USB-A lead and lift the bank out. It
-  charges in place through its micro USB with the drawer out. Its USB-A plug has 15.3 mm to the camera cover: use a
-  short-bodied or right-angle plug.
+  the listings: measure yours and set `BANK["size"]`. Since 2026-12-09 the cap is the printed, ESP32-only one again
+  (63.5°), so the bank sits in a well: the floor under it is 6 mm lower, from just in front of the bank (17.8 mm
+  along the trap) to the end plate, its walls the bank's rails (16.6 mm from the middle inside, 18.2 outside, inside
+  the 19.2 the cap's gussets leave). That drops the bank's top corners below the hatch's frame, which they hit by
+  about 1.5 mm a side on the plain floor. It lies from 21.4 to 123.4 mm along the trap, both ports toward the camera
+  and the ESP32; at 6 mm down its USB-A port's middle is 4 mm above the main floor, so the plug lies on the floor in
+  front of the well. The cradle: an 8 mm rail along each side, 0.6 mm off it, with 1.5 mm lead-in chamfers; a 2.5 mm
+  stop at each corner of its port end (the plug fits between them) and the end plate 0.6 mm behind its other end. A
+  12 mm hook-and-loop strap holds it down over its middle (72 mm along), looped round a bridge on the floor beside the
+  well on each side (the rail is left out there): from inside, down the bank's side, out under the bridge's beam (a
+  4 mm window), up and over it and back, then over the bank and round the other bridge, closing on itself. It has
+  3.9 mm to the cap's walls at its shoulders and 4.6 mm over the strap, and it, the strap and the plug pass the
+  hatch's frame with the drawer (the build slides it out 300 mm). To swap it, pull the drawer out, open the strap,
+  unplug the USB-A lead and lift the bank out; it charges in place through its micro USB. The USB-A plug has 15.3 mm
+  to the camera cover: use a short-bodied or right-angle plug.
 
-- Wiring: Dupont F-F from the ESP32's pins to the radio's header pins, and soldered wire from its pins to the LED strips' pads (22 AWG for
+- Wiring: soldered wire from its pins to the LED strips' pads (22 AWG for
   5 V and GND, 26 AWG for data). Power comes from the bank through a short USB-A lead with bare 22 AWG ends: split its
   5 V and GND (solder and heat-shrink) into one pair on a 2-pin Dupont housing for the ESP32's 5V and GND pins and
-  one pair soldered to the LED strips' 5 V and GND pads, so the strips' current doesn't pass through the board. The radio's pins are the radio-link branch's defaults, the LED pin is the one left for it, and none is proven on the
-  real board. The wires run between the ESP32's header rows, as the drawer needs them to, and the radio's are about 19 cm, so 20 cm jumpers just reach.
+  one pair soldered to the LED strips' 5 V and GND pads, so the strips' current doesn't pass through the board. The radio's pins below are the radio-link branch's defaults, kept for when a radio goes back in (it isn't on the
+  drawer now); the LED pin is the one left for it, and none is proven on the real board. The wires run between the
+  ESP32's header rows, as the drawer needs them to.
 
   | Wire | ESP32 | Goes to |
   |---|---|---|
@@ -165,35 +149,34 @@ The camera, the ESP32, the radio and the power bank are mounted on the drawer:
   | DIO1, purple | GPIO1 | Radio DIO1 |
   | Data, yellow | GPIO2 | DIN on both LED strips, in parallel |
   | 5 V, red | 5V | The power bank's lead (its other 5 V branch goes to both LED strips) |
-  | GND, black | GND | The power bank's lead (with the radio's GND; its other GND branch goes to both LED strips) |
+  | GND, black | GND | The power bank's lead (its other GND branch goes to both LED strips) |
 
   The ESP32 has one GND pin, so the GND needs two wires crimped into one housing or a Y-splice. Add a 100 µF capacitor across the radio's 3V3 and GND,
   and 1000 µF across the strips' 5 V and GND. Set `LED_PIN` to 2 in the firmware. Two strips at full white draw up to 1.9 A, so power them with care.
 
-The build checks that nothing overlaps (the camera, the ESP32's stand-in, the radio, the power bank and its USB plug,
-the mounts and the clamps), that the bulkhead, whip and pigtail clear the cap and everything on the drawer, that the
-bank and its strap fit under the roof, and that the drawer slides out 300 mm with all of it on it (the pigtail
-unplugged).
+The build checks that nothing overlaps (the camera, the ESP32's stand-in, the power bank, its strap and its USB plug,
+the mounts and the clamps), that the bulkhead and whip clear the cap and everything on the drawer, that the bank
+and its strap fit under the roof, and that the drawer slides out 300 mm with all of it on it.
 
-The shape since 2026-12-08: the cap sized for the power bank (it was sized for the ESP32, so 13 mm lower and 6 mm
-narrower; that version is commit 1bd9440). (Earlier versions
+The shape since 2026-12-09: the cap sized for the ESP32, the one that is printed (from 2026-12-08 to 12-09 it was
+sized for the power bank, 13 mm taller and 6 mm wider: commit 358301a); the bank sits in a well in the drawer instead. (Earlier versions
 are in git history: the small cap of its own 83° slope, commit a77e579; a gambrel that held the battery, 04930da.)
 
 ## Why it's this shape
 
-- The cap's floor has to fit the power bank lying on it (102 × 28 × 28 mm), and the Freenove ESP32-S3 WROOM CAM
-  standing on its pins (57.2 × 28.2 × 17.5 mm, antenna included), long side along the trap, with 3 mm all round:
-  63 mm inside at the floor. (Until 2026-12-08 it was sized for the ESP32 alone: 55 mm.)
+- The cap's floor has to fit the Freenove ESP32-S3 WROOM CAM standing on its pins (57.2 × 28.2 × 17.5 mm, antenna
+  included), long side along the trap, with 3 mm all round: 55 mm inside at the floor. The power bank fits only
+  because it sits 6 mm lower, in the drawer's well.
 - The cap's walls take the panels' slope (one triangle). Each panel is 147 mm from the floor edge to the old peak; the
-  trap's peak goes from 110 to 220 mm (242 to the top of the hanger).
+  trap's peak goes from 110 to 207 mm (229 to the top of the hanger).
 - The camera sits on the cap's floor with its lens at 147 mm. The 120° lens (estimated as an equidistant fisheye:
   f ≈ 2.17 mm on the OV5640's 1/4" sensor, 36° to the long edges) needs 119.7 mm to see the card's 174 mm across; at
   147 mm it sees 214 × 327 mm, 20 mm past the card's long edges (`--margin`) and 65 mm past its ends, room for slop
   in aiming and the lens, cropped in software. To get it there the floor is raised 13 mm above the clips, with a 14 × 14 mm
   hole under the lens. Each clip's inner leg runs on up its own line to the raised floor, solid between it and the
-  wall, tying the clip into the floor; between the clips the cap is open below the floor. The raised floor still fits the bank (22 mm to spare along the trap), so the cap is 80 mm wide and
-  the panels stand at 64.9°, their tops 70.2 mm apart at 133 mm; the apex is at 220 mm, 242 mm to the top of the eye.
-  The camera has 56 mm above it to the solid ridge, and the sightline clears the clips' inner legs by 14.3 mm.
+  wall, tying the clip into the floor; between the clips the cap is open below the floor. The raised floor still fits the ESP32, so the cap is 75 mm wide and
+  the panels stand at 63.5°, their tops 63.9 mm apart at 132 mm; the apex is at 207 mm, 229 mm to the top of the eye.
+  The camera has 43 mm above it to the solid ridge, and the sightline clears the clips' inner legs by 14.3 mm.
 
 All of it follows from `--fit`, `--room` and `--sheet` (or `--apex-angle` and `--lens` for a separate cap); the page's
 calculator shows other values.
@@ -204,12 +187,13 @@ calculator shows other values.
   `--margin`, or `--apex-angle` and `--lens` for a separate cap; it stops if the contents, sightline, view or drawer
   don't fit) writes the cap (`housing.step`, `housing.stl`), the drawer (`drawer.step`, `drawer.stl`), `housing.glb`
   (both, with stand-ins for the camera, ribbon, ESP32 and LED strips), the camera's cover and the ESP32's and LED strips' clamps (`camera_cover.step/.stl`, `led_clamp.step/.stl`,
-  `esp32_clamp.step/.stl`), the radio's bar (`radio_clamp.step/.stl`), the pull tab (`pull_tab.step/.stl`) and `housing.json` (the numbers); `tools/print_check.py` checks the STLs for printing (`print_check.json`). The radio,
-  antenna, bulkhead and pigtail go in `housing.glb` too (`content_radio_*` ride on the drawer; `fixed_*` are the cap's).
+  `esp32_clamp.step/.stl`), the pull tab (`pull_tab.step/.stl`) and `housing.json` (the numbers); `tools/print_check.py` checks the STLs for printing (`print_check.json`). The
+  antenna and bulkhead go in `housing.glb` too (`fixed_*`, the cap's). With `RADIO_ON` the radio, its bar
+  (`radio_clamp.step/.stl`) and the pigtail come back.
 - `apple-pi_camera-housing.html` (+ `apple-pi_camera-housing-models.js`: housing.glb in base64 and housing.json)
   shows the cap on the trap with the ESP32, the card and the camera's view, the cross-section, and the calculator; its
-  Parts panel shows or hides the whole housing or each part (cap, drawer, clamps, camera, ribbon, ESP32, radio,
-  power bank, antenna).
+  Parts panel shows or hides the whole housing or each part (cap, drawer, clamps, camera, ribbon, ESP32, power
+  bank, antenna).
   Its LEDs button switches the strips on at night, as when the camera takes its photo: the LEDs glow and light the
   card and the trap through an area light along each strip (soft, the right spread and fall-off; no shadows), and the
   daylight goes.
@@ -229,9 +213,9 @@ calculator shows other values.
 
 ## Strength and rain tests (simulated, 2026-11-02)
 
-Not rerun since the cap grew for the power bank on 2026-12-08 (13 mm taller, panels at 64.9° instead of 63.5°):
-the numbers below are for the smaller cap, and `housing_test_slice.step/.stl` is still its slice. The steady load
-already counted a 400 g battery; the bank is about 100–140 g.
+These are for the cap as it is now (the ESP32-only cap, back since 2026-12-09). The drawer has changed since (the
+radio off, the bank's well and the 12 mm strips), but the steady load already counted a 400 g battery, and the bank
+is about 100–140 g.
 
 Rerun on 2026-11-02 with the radio and antenna added: the 3D strength model on a fresh test slice (the middle 60 mm of
 today's cap: the eye, the spine, both clips with one bolt hole each, and the drawer's channels), the hand checks with
@@ -297,11 +281,8 @@ the table below gives it. It checks three things:
 - overhangs: anything facing down more than 45° that reaches more than 2.5 mm from where it's held up, or bridges
   more than 10 mm, needs supports.
 
-As of 2026-11-02 no part needed supports. Rechecked 2026-12-08 after the cap grew for the power bank: the drawer
-still needs none (the bank's corner stops are 2.5 mm, so they print as short ledges); the cap shows 111 mm² in two
-patches (49 before), which it gets anyway as it prints with soluble supports; and the pull tab shows 87 mm² under one
-dimple, which the unchanged tab's old STL shows too, so `print_check.json` had been written before a later change
-to the tab. Every part is one closed solid, and no wall or floor that matters is thinner
+As of 2026-11-02 no part needed supports. The drawer of 2026-12-09 (the well and the open LED channels) prints on a
+Bambu P1P lying on its side (see below), so it hasn't been checked standing. Every part is one closed solid, and no wall or floor that matters is thinner
 than 0.8 mm. The only thin readings left are edges that come to a point (the clip legs' tips, the ridge, the steps'
 edges, the LED sleeves' tips), the camera hole's countersink running down to its 0.4 mm land, and the LED pedestals'
 0.5 mm curbs, all of which print fine. Every screw and insert hole is there and open, with this much plastic round it:
@@ -354,16 +335,19 @@ On 2026-11-02, so that nothing needs supports:
 
 | Part | File | Print it | Supports | Size on the bed × height |
 |---|---|---|---|---|
-| Cap | `housing.stl` | on the F370 in ABS, standing on its closed far end | soluble, as needed; keep the clip slots clear | 109 × 138, 278 mm tall |
-| Drawer | `drawer.stl` | standing on its end plate's outer face (use a brim: the floor is a 2 mm wall that tall) | none | 72 × 70, 265 mm tall |
+| Cap | `housing.stl` | on the F370 in ABS, standing on its closed far end | soluble, as needed; keep the clip slots clear | 103 × 126, 278 mm tall |
+| Drawer | `drawer.stl` | on a P1P: lying on its side, across the bed's diagonal (`drawer_bank_P1P_PLA.3mf`); on a taller printer, standing on its end plate | tree, from the bed and the drawer | 64 × 57 × 265 |
 | Pull tab | `pull_tab.stl` | on its side, one dimple down | none (the dimple bridges) | 32 × 11 × 8 |
 | Camera cover | `camera_cover.stl` | lobes flat on the bed | none | 25 × 11 × 4.3 |
 | ESP32 clamp tab | `esp32_clamp.stl`, print 4 (they are flat, so a tab turned over fits the other side) | flat | none | 6 × 6 × 2 |
 | LED clamp bar | `led_clamp.stl` | flat | none | 37 × 8 × 2.5 |
-| Radio bar | `radio_clamp.stl` | flat | none | 37 × 5.6 × 2 |
 
 - The cap and the drawer need about 280 mm of build height (a Prusa XL, Bambu H2D, Creality K1 Max or similar). On a
-  256 mm printer, split them across the middle (dovetail or pins, and glue), or shorten the trap's run.
+  256 mm printer, split the cap across the middle (dovetail or pins, and glue), and lay the drawer on its side across
+  the bed's diagonal. `drawer_bank_P1P_PLA.3mf` is that drawer for a Bambu P1P (sliced 2026-12-09 with Bambu Studio
+  2.09's CLI from 0.20mm Strength @BBL P1P and Generic PLA: 4 walls, 5 top and bottom layers, 20% gyroid, tree(auto)
+  supports at 35°, a 5 mm outer brim, textured PEI at 55 °C), on one plate with the pull tab, the camera cover, the
+  four ESP32 tabs and the LED clamp: 3 h 23 min, 65 g.
 - PETG or ASA, not PLA (it creeps under the steady load and softens in the sun). 0.4 mm nozzle, 0.2 mm layers, at
   least 4 walls and 5 top and bottom layers so the cap and the end plate keep water out.
 - Holes print a little small: run a drill through the Ø1.6, Ø2.4, Ø3.4 and Ø3.6 holes. Set the heat-set inserts with an
@@ -376,16 +360,13 @@ On 2026-11-02, so that nothing needs supports:
 Hardware:
 - 4 M3 heat-set inserts (M3 × 5.7, for the cap's Ø4.1 holes and the drawer's Ø4.0): 3 in the cap for the hatch, 1 in the drawer for the LED clamp.
 - 3 M3 × 10 screws for the hatch; 1 M3 × 6–8 for the LED clamp.
-- 2 M2 × 5 self-tapping screws for the camera cover, and 6 M2 × 6: 4 for the ESP32's tabs, 2 for the radio's bar.
-- The radio: a Waveshare Core1262-HF; the antenna: the Slinkdsco 915 MHz whip, a 30 cm u.FL-to-SMA female bulkhead
-  pigtail (1.13 mm cable; the whip's own 10 cm one is too short now), and a 6 mm ID × 1.5 mm nitrile O-ring for the
-  bulkhead.
+- 2 M2 × 5 self-tapping screws for the camera cover, and 4 M2 × 6 for the ESP32's tabs.
+- The two LED strips: 12 mm wide WS2812B, 16 LEDs each.
 - The power bank (Miady 5000 mAh), a 12 mm hook-and-loop strap about 15 cm long, and a short USB-A lead with bare ends
   (22 AWG), a 2-pin Dupont housing and heat-shrink for its split.
 - 10 M3 bolts (about M3 × 12) with nuts and sealing washers for the clips.
 - A 2 mm gasket cord (TPU or closed-cell foam) for the hatch's groove; silicone for the LED cutouts.
 - Glue for the pull tab's pegs (epoxy, or cyanoacrylate with a PETG primer).
-- The radio's headers are two 1 × 8 straight pin headers (its rows are 15.24 mm apart, so a 2 × 8 won't fit).
 
 ## Real tests before it goes on a trap
 
@@ -408,4 +389,4 @@ Hardware:
 - The lens angle is an estimate. Take a full-resolution photo of the grid card first (as in
   [../CAMERAS.md](../CAMERAS.md)) and rebuild with the lens height that really covers it.
 - The corrugated sheet is 2.0 mm thick. If another batch differs, rebuild with `--sheet`. Print `housing_test_slice.stl` first and push a piece of the sheet into its clips.
-- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 64.9°: they may not, so the lips may need new tabs or a different lock.
+- The lips' locking tabs were cut for the old 48.4° roof; check they still reach their slits at 63.5°: they may not, so the lips may need new tabs or a different lock.

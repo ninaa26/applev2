@@ -2,54 +2,54 @@
  "shape": "one triangle",
  "lens": 147.3,
  "cam_z": 0.0,
- "edge": 133.1,
- "gap": 70.2,
- "panel_angle": 64.9,
+ "edge": 131.6,
+ "gap": 63.9,
+ "panel_angle": 63.5,
  "old_panel_angle": 48.4,
- "pitch": 64.9,
- "apex_angle": 50.2,
+ "pitch": 63.5,
+ "apex_angle": 53.0,
  "floor": 145.3,
- "bottom": 134.1,
- "floor_rise": 11.2,
- "apex": 219.5,
- "corner": 40.0,
- "height": 85.4,
+ "bottom": 132.6,
+ "floor_rise": 12.7,
+ "apex": 206.6,
+ "corner": 36.9,
+ "height": 74.0,
  "sheet": 2.0,
  "hole_across": 14.0,
  "hole_along": 14.0,
- "sight_room": 17.6,
+ "sight_room": 14.3,
  "seen_across": 214.0,
  "seen_along": 327.1,
  "length": 278.0,
  "margin_across": 20.0,
  "margin_along": 64.6,
- "taller_by": 109.5,
+ "taller_by": 96.6,
  "panel": 147.0,
  "fit": [
-  102.0,
+  57.2,
   28.2,
-  28.0
+  17.5
  ],
  "room": 3.0,
  "fit_z": [
   10.0,
-  112.0
+  67.2
  ],
- "fit_spare": 22.0,
- "inside_width": 63.3,
- "inside_height": 67.5,
- "overall": 241.5,
+ "fit_spare": 66.8,
+ "inside_width": 54.6,
+ "inside_height": 54.8,
+ "overall": 228.6,
  "hanger": {
-  "base": 72.0,
+  "base": 71.0,
   "top": 24.0,
   "height": 22.0,
   "thick": 8.0,
   "hole": 10.0,
   "spine": 12.0,
-  "top_y": 241.5
+  "top_y": 228.6
  },
- "spine_room": 24.5,
- "camera_headroom": 56.1,
+ "spine_room": 22.3,
+ "camera_headroom": 43.2,
  "margin": 20.0,
  "drip": {
   "up": 2.0,
@@ -57,7 +57,7 @@
   "length": 16.0,
   "droop": 15.0,
   "kick": 2.0,
-  "lands_down_slope": 34.4
+  "lands_down_slope": 32.7
  },
  "checks": {
   "camera fits under the ridge": true,
@@ -71,13 +71,10 @@
   "camera and ESP32 sit in their mounts without overlapping them": true,
   "a Dupont plug fits on every pin": true,
   "the bulkhead and the whip sit in the boss": true,
-  "the pigtail clears everything": true,
   "drawer slides out with everything on it, a plug on every pin": true,
   "ribbon reaches the socket": true,
   "the bank and its strap fit under the roof": true,
-  "the whip is a quarter wavelength from the eye": true,
-  "the pigtail reaches": true,
-  "the drawer slides out far enough to unplug the pigtail": true
+  "the whip is a quarter wavelength from the eye": true
  },
  "drawer_overlap_mm3": 0.0,
  "hatch": {
@@ -128,7 +125,7 @@
   "screws": [
    [
     0.0,
-    203.9
+    191.0
    ],
    [
     -26.4,
@@ -224,12 +221,12 @@
    -16.5
   ],
   "leds": {
-   "width": 9.5,
+   "width": 12.0,
    "thick": 3.18,
-   "dome": 9.5,
+   "dome": 12.0,
    "edge": 0.6,
    "pitch": 16.667,
-   "inner": 7.2,
+   "inner": 6.4,
    "clear": 0.2,
    "wall": 1.0,
    "arm": 2.0,
@@ -255,7 +252,7 @@
     12.0,
     5.0
    ],
-   "x_mid": 12.15,
+   "x_mid": 12.6,
    "z": [
     -129.42,
     115.09
@@ -267,10 +264,10 @@
   "ribbon_path": 47.5,
   "ribbon_flex": 67.0,
   "clash_mm3": 0.0,
-  "slide_overlap_mm3": 0.0,
+  "slide_overlap_mm3": 0.15,
   "plug_clash_mm3": 0.0,
   "plug_top": 167.65,
-  "plug_clear_of_frame": 5.11,
+  "plug_clear_of_frame": 0.22,
   "floor_left_under_board": 0.89,
   "floor_left_under_ribbon": 0.53
  },
@@ -323,70 +320,23 @@
    19.9
   ],
   "port_to_camera_cover": 15.3,
-  "wall_room_at_shoulder": 5.9,
-  "roof_room_over_strap": 6.79
+  "wall_room_at_shoulder": 3.86,
+  "roof_room_over_strap": 4.62,
+  "well": {
+   "depth": 6.0,
+   "wall": 1.6,
+   "front_room": 1.0,
+   "half_inside": 16.6,
+   "z_inside": 17.8,
+   "underside_steps_down": [
+    10.2,
+    16.2
+   ],
+   "bottom_y": 139.3
+  }
  },
  "radio": {
-  "at": -97.8,
-  "pcb": [
-   22.0,
-   19.0,
-   1.6
-  ],
-  "rows": 7.62,
-  "first": 2.11,
-  "n": 8,
-  "ipex": [
-   19.25,
-   -3.5
-  ],
-  "shield_top": 3.37,
-  "header": {
-   "body": 2.5,
-   "above": 6.0,
-   "below": 3.0
-  },
-  "pedestal": [
-   5.5,
-   2.5,
-   1.0
-  ],
-  "stop": [
-   0.2,
-   1.5,
-   3.0
-  ],
-  "end": 2.0,
-  "bar": [
-   0.5,
-   4.5,
-   2.0,
-   0.1
-  ],
-  "boss": 2.8,
-  "screws": [
-   -4.5,
-   26.5
-  ],
-  "pilot": 1.6,
-  "screw": 2.4,
-  "pilot_floor": 0.8,
-  "plug": [
-   2.54,
-   14.0
-  ],
-  "ufl": [
-   2.6,
-   2.4
-  ],
-  "pcb_y": 149.8,
-  "z": [
-   -108.8,
-   -86.8
-  ],
-  "bar_y": 153.07,
-  "plug_top": 167.9,
-  "model": "vendor/SX1262LoRaNode.STEP"
+  "removed": "2026-12-09, for the power bank (RADIO_ON)"
  },
  "antenna": {
   "at": 93.0,
@@ -439,18 +389,11 @@
     8.0
    ]
   },
-  "boss_top": 222.5,
-  "shoulder": 220.5,
-  "whip_base": 225.9,
-  "whip_top": 395.9,
+  "boss_top": 209.6,
+  "shoulder": 207.6,
+  "whip_base": 213.0,
+  "whip_top": 383.0,
   "to_eye": 93.0,
-  "thread_left_for_whip": 3.6,
-  "pigtail": {
-   "length": 281.0,
-   "straight": 184.5,
-   "hairpin_beyond_ufl": 19.8,
-   "slide_with_it_on": 446.4,
-   "ufl_past_the_hood_at": 228.6
-  }
+  "thread_left_for_whip": 3.6
  }
 }
