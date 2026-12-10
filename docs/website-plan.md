@@ -110,7 +110,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | 14 | What only a camera can tell | MSU, UC, Utah State, Semios | |
 | 15 | Phone app: install, offline, push | all of them have an app | Done: installs from the browser, pages kept for no signal, sampling counts saved on the phone, push alerts (15a-c); 15d, phone photos of ordinary cards, dropped |
 | 16 | Set-up walkthrough | Trapview, FarmSense | Done: /setup, hub then camera, one step per screen, each waiting until the device reports in |
-| 17 | Own address, backups, error reports | | 17a: applepie.tech through a Cloudflare Tunnel, view-only like Funnel (tunnel traffic recognised by Cloudflare's headers). Not yet: logins over the internet, backups, Sentry, an uptime check |
+| 17 | Own address, backups, error reports | | 17a: applepie.tech through a Cloudflare Tunnel, view-only like Funnel (tunnel traffic recognised by Cloudflare's headers). 17b: nightly backups on the server Pi, pulled to the Mac and tried by starting the server on them; an uptime check every 15 minutes from GitHub; Sentry error reports once a DSN is set. Not yet: logins over the internet, a Sentry project |
 
 ### 1. Shell and every existing page on the design system
 
@@ -521,6 +521,14 @@ hardware. Removing a trap already asks in words, and says it can be put back (it
 
 A domain, a Cloudflare Tunnel in place of Funnel, nightly database copies off the Pi with a restore that
 has been tried, Sentry, and an outside check that the site is up.
+
+17b done (Dec 10 2026): the server Pi makes a backup every night at 03:30 (`sentinel-backup.timer`, installed
+and run once); `server/tools/pull-backup.sh` copies it to the Mac and runs `sentinel-server try-restore`, which
+starts the server on the newest snapshot in a scratch folder and reads back what it holds (first run: 1,513
+photos, 477 insects, all recent photo files there). `/healthz` now checks the database too, and
+`.github/workflows/uptime.yml` checks it and the Orchard page on applepie.tech every 15 minutes. `errors.py` sends
+failed requests and logged errors to Sentry when `SENTINEL_SENTRY_DSN` is set, with no personal data. The Mac's
+pull runs every morning at 7 from launchd (installed Dec 10 2026). Left for a person: making the Sentry project.
 
 ## Competitor apps checklist
 
