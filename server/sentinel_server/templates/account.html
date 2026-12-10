@@ -55,6 +55,16 @@
     </form>
     <p class="ap-caption">Each alert is emailed once, and not at all if you've already marked it seen on the <a href="/alerts">Alerts</a> page.</p>
   </section>
+  <section class="span-6 ap-card ap-stack" id="push" data-key="{{ push_key }}">
+    <h2 class="ap-subheading">Alerts on your phone</h2>
+    <p class="ap-body">The same alerts as by email, each as it comes, as a notification on this phone.</p>
+    {% if phones %}<ul class="ap-list">{% for ph in phones %}<li data-endpoint="{{ ph.endpoint }}"><span>{{ ph.label or 'A browser' }}<span class="sub">on since {{ ph.created_at|local('%b %-d') }}{% if ph.last_sent_at %}, last alert {{ ph.last_sent_at|local('%b %-d') }}{% endif %}</span></span>
+      <span class="ap-btns"><form method="post" action="/account/push/{{ ph.id }}/test">{{ csrf_field }}<button class="ap-btn sm" type="submit">Send a test</button></form><form method="post" action="/account/push/{{ ph.id }}/remove">{{ csrf_field }}<button class="ap-btn sm ghost" type="submit">Turn off</button></form></span></li>{% endfor %}</ul>{% endif %}
+    <div><button class="ap-btn primary" type="button" id="push-on" hidden>{{ icon('bell') }}Turn on for this phone</button></div>
+    <p class="ap-caption" id="push-note" role="status"></p>
+    <p class="ap-caption">Takes the kinds you picked for email. On an iPhone, add Apple Pi to the home screen first (Share, then Add to Home Screen) and turn it on from there.</p>
+    <script src="/static/push.js?v={{ CSS_V }}" defer></script>
+  </section>
   <section class="span-6 ap-card ap-stack">
     <h2 class="ap-subheading">Change your password</h2>
     <form class="ap-stack" method="post" action="/account/password">

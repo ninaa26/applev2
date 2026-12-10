@@ -486,6 +486,12 @@ phone (15b), push alerts (15c), counting an ordinary card from a phone photo (15
 the phone with the date entered, and sent by themselves on the next page or when the signal comes back
 (`static/outbox.js`); a bar says what is waiting, and asks to log in again if the login ran out.
 
+15c done: push alerts on the Account page ("Alerts on your phone"): each phone turned on gets the same alerts as
+email, each as it comes, through Web Push (`push.py`, pywebpush; the server's VAPID key is made once in
+`data_dir/vapid.pem`). New alerts only, the kinds picked for email, none already marked seen, more than 3 at once as
+one message; a phone its push service says is gone is dropped. Tapping one opens the trap. iPhones need the site on
+the home screen first (iOS 16.4+).
+
 - **Count an ordinary card with the phone**: photograph a sticky liner from a trap with no camera and get
   the same count, so every trap on the farm can be in one record (Trapview).
 

@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import alert_mail, alerts, daily_weather, dusk, newa, report, services, sprayweather, weather
+from .. import alert_mail, alerts, daily_weather, dusk, newa, push, report, services, sprayweather, weather
 from ..db import session_scope
 from ..models import Capture, Card, Detection, Event, Track, Trap, utcnow
 from ..settings import get_settings
@@ -384,6 +384,12 @@ def check_alerts() -> int:
                 log.info("%d alert emails sent", sent)
     except Exception:
         log.exception("alert email failed")
+    try:  # and push each phone its new alerts
+        with session_scope() as db:
+            if sent := push.send_due(db):
+                log.info("%d push alerts sent", sent)
+    except Exception:
+        log.exception("push alerts failed")
     try:  # and on Monday morning, each farm's weekly report
         with session_scope() as db:
             if sent := report.send_due(db):

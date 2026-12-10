@@ -49,6 +49,7 @@ from . import (
     mapview,
     oblr,
     photos,
+    push,
     records,
     report,
     scouting,
@@ -632,7 +633,39 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "user": user, "min_password": auth.MIN_PASSWORD, "done": done, "error": error,
             "pref": p, "confirmed": alert_mail.confirmed(user, p), "how_choices": alert_mail.HOW,
             "hours": alert_mail.HOURS, "kinds": alerts.KINDS, "mail": mail.configured(), "link": link,
+            "phones": push.for_user(db, user.id), "push_key": push.public_key(),
         }, status_code=status_code)
+
+    @app.post("/account/push")
+    def push_on(request: Request, endpoint: str = Form(""), p256dh: str = Form(""), auth_key: str = Form("", alias="auth"),
+                db: Session = Depends(get_session)):
+        """This phone's push address, from the browser (push.js)."""
+        user = account_user(request, db)
+        try:
+            sub = push.subscribe(db, user.id, endpoint, p256dh, auth_key, request.headers.get("user-agent", ""))
+        except ValueError as e:
+            return JSONResponse({"error": str(e)}, status_code=422)
+        return JSONResponse({"id": sub.id, "label": sub.label})
+
+    @app.post("/account/push/{sub_id}/remove")
+    def push_off(sub_id: str, request: Request, db: Session = Depends(get_session)):
+        user = account_user(request, db)
+        sub = next((s for s in push.for_user(db, user.id) if str(s.id) == sub_id), None)
+        if sub is None:
+            raise HTTPException(404)
+        push.unsubscribe(db, user.id, sub_id=sub.id)
+        return RedirectResponse("/account#push", status_code=303)
+
+    @app.post("/account/push/{sub_id}/test", response_class=HTMLResponse)
+    def push_test(sub_id: str, request: Request, db: Session = Depends(get_session)):
+        user = account_user(request, db)
+        sub = next((s for s in push.for_user(db, user.id) if str(s.id) == sub_id), None)
+        if sub is None:
+            raise HTTPException(404)
+        if push.test(sub):
+            return account_page(request, db, done=f"Sent a test to {sub.label}. It should show in a few seconds.")
+        push.unsubscribe(db, user.id, sub_id=sub.id)
+        return account_page(request, db, error=f"{sub.label} no longer takes push alerts, so it was taken off the list.")
 
     def account_user(request: Request, db: Session) -> User:
         v = viewer(request)
