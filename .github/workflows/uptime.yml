@@ -1,0 +1,30 @@
+name: uptime
+
+# An outside check that applepie.tech is up (stage 17): every 15 minutes, from GitHub's machines, the health
+# check (the server answers and its database does) and the Orchard page through the tunnel. When it fails,
+# GitHub emails whoever last changed this schedule; the run's log says what failed. GitHub may start a
+# scheduled run a few minutes late, and pauses schedules in a repository with no commits for 60 days.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Health check
+        run: |
+          for i in 1 2 3; do  # three tries a minute apart, so one dropped request isn't an alarm
+            body=$(curl -fsS --max-time 20 https://applepie.tech/healthz) && echo "$body" | grep -q '"ok":true' && { echo "$body"; exit 0; }
+            echo "try $i: ${body:-no answer}"; sleep 60
+          done
+          echo "::error::applepie.tech/healthz didn't answer ok three times in a row"; exit 1
+      - name: Orchard page
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 https://applepie.tech/)
+          echo "status $code"
+          [ "$code" = 200 ] || { echo "::error::applepie.tech/ answered $code"; exit 1; }

@@ -39,6 +39,8 @@ class Settings:
     detector: str = field(default_factory=lambda: os.environ.get("SENTINEL_DETECTOR", "baseline"))
     detector_model: str = field(default_factory=lambda: os.environ.get("SENTINEL_DETECTOR_MODEL", ""))  # yolo weights
     classifier: str = field(default_factory=lambda: os.environ.get("SENTINEL_CLASSIFIER", "none"))
+    # Error reports (stage 17): set to a Sentry project's DSN to send errors there; empty sends nothing.
+    sentry_dsn: str = field(default_factory=lambda: os.environ.get("SENTINEL_SENTRY_DSN", ""))
     # Spacing of the liner's printed grid; the baseline detector uses it to work out the image scale.
     grid_mm: float = field(default_factory=lambda: float(os.environ.get("SENTINEL_GRID_MM", "25")))
     # Lens distortion: "auto" (estimated from the liner grid) or a fixed k (0 = none, negative = barrel).

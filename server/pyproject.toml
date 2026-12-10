@@ -21,6 +21,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.27", "mypy>=1.13"]
 postgres = ["psycopg[binary]>=3.3.6"]
+sentry = ["sentry-sdk>=2.20"]  # error reports (errors.py); only used when SENTINEL_SENTRY_DSN is set
 # Heavy ML extras: install only on the machine that runs the worker.
 bioclip = ["open_clip_torch>=2.24", "torch>=2.2"]
 flatbug = ["flat-bug @ git+https://github.com/darsa-group/flat-bug.git"]

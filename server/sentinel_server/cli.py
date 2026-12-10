@@ -8,6 +8,7 @@
     sentinel-server serve --no-worker      # API only; run `sentinel-server worker` separately
     sentinel-server worker
     sentinel-server backup ~/sentinel-backup --push nina@team-mac:sentinel-backup   # database + photos
+    sentinel-server try-restore ~/sentinel-backup   # start the server on the newest snapshot, check it
     sentinel-server reprocess --card 3     # re-run a liner's photos with the current models
     sentinel-server import-weather newa.csv --source newa:Ithaca
     sentinel-server set-location T1 42.4534 -76.4735   # a hub's location: its ESP32s' photos get the weather there
@@ -144,6 +145,20 @@ def cmd_backup(args) -> int:
         return 1
     print(f"backed up {done['database'].name} and {done['photos']} new photos to {args.dest}"
           + (f", pushed to {args.push}" if args.push else ""))
+    return 0
+
+
+def cmd_try_restore(args) -> int:
+    from . import backup
+
+    try:
+        got = backup.try_restore(args.folder)
+    except RuntimeError as e:
+        print(f"restore failed: {e}", file=sys.stderr)
+        return 1
+    print(f"restored {got['snapshot']}: the server started and holds {got['traps']} traps, {got['users']} people, "
+          f"{got['photos']} photos (newest {got['newest_photo']}) and {got['insects']} insects; "
+          f"the newest {got['recent_photo_files'][1]} photo files are all there")
     return 0
 
 
@@ -388,6 +403,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keep", type=int, default=14, help="database snapshots to keep (default 14)")
     p.add_argument("--push", metavar="TARGET", help="then rsync the folder here: a path or user@host:path")
     p.set_defaults(fn=cmd_backup)
+
+    p = sub.add_parser("try-restore", help="start the server on a backup's newest snapshot in a scratch folder, and check it")
+    p.add_argument("folder", type=Path, help="a backup folder (made by `backup`)")
+    p.set_defaults(fn=cmd_try_restore)
 
     p = sub.add_parser("reprocess", help="re-run detection/tracking for one liner")
     p.add_argument("--card", type=int, required=True)

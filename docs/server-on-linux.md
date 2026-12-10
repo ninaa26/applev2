@@ -148,25 +148,47 @@ Postgres database.
 
 Everything the season produces is in `server/data/`: the database and the photos. One dead SD card loses
 it all, so a copy goes to another machine every night. `sentinel-server backup` takes a snapshot of the
-database with SQLite's backup API (safe while the server is writing), copies new photos next to it,
-keeps the last 14 snapshots, and with `--push` rsyncs the folder somewhere else. Nothing is deleted on
-the far side.
+database with SQLite's backup API (safe while the server is writing), copies new photos next to it, and
+keeps the last 14 snapshots.
 
-On the far machine (the team Mac): turn on **Remote Login** in System Settings and add the Pi's SSH key
-(`ssh-keygen` on the Pi if it has none, then `ssh-copy-id USER@TEAM-MAC` over Tailscale). Then on the Pi:
+On the Pi (installed on apple-pi-server Dec 10 2026):
 
 ```bash
-.venv/bin/sentinel-server backup ~/sentinel-backup --push USER@TEAM-MAC:sentinel-backup   # try it once
-# edit USER@TEAM-MAC in the ExecStart line, then:
 sudo cp ~/applev2/server/systemd/sentinel-backup.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now sentinel-backup.timer
-systemctl list-timers sentinel-backup      # next run, 03:30
-journalctl -u sentinel-backup              # "backed up sentinel-….db and N new photos"
+sudo systemctl start sentinel-backup     # one now
+systemctl list-timers sentinel-backup    # next run, 03:30
+journalctl -u sentinel-backup            # "backed up sentinel-….db and N new photos"
 ```
 
-To restore, stop the server, copy the newest `sentinel-*.db` to `server/data/sentinel.db` and the
-`media/` folder to `server/data/media/`, and start it again. Restore once on a spare machine to check the
-backup works before relying on it.
+The far copy is pulled by the team Mac, which can already reach the Pi over Tailscale, so the Pi needs no
+way into the Mac. From the repo on the Mac:
+
+```bash
+server/tools/pull-backup.sh   # rsync pi@apple-pi-server:sentinel-backup/ to ~/sentinel-backup-pi, then try restoring it
+```
+
+It deletes nothing on the Mac apart from snapshots past the newest 30, warns when the newest one is over
+36 hours old, and ends with `sentinel-server try-restore`: the newest snapshot is checked for damage,
+copied into a scratch folder with the photos, the server is started on it (running any migrations, as a
+real restore would), and it prints what the restored server holds. First tried Dec 10 2026: 1,513
+photos and 477 insects, the newest 50 photo files all there. To run it every morning,
+`server/tools/tech.applepie.pull-backup.plist` is a launchd job (the steps are in the file); a run missed
+while the Mac was asleep happens when it wakes.
+
+To restore for real, stop the server, copy the newest `sentinel-*.db` to `server/data/sentinel.db` and the
+`media/` folder to `server/data/media/`, and start it again. (`--push USER@HOST:folder` on the `backup`
+command pushes instead of being pulled, if the far machine takes SSH logins from the Pi.)
+
+## Error reports and the uptime check
+
+- **Uptime**: `.github/workflows/uptime.yml` checks `https://applepie.tech/healthz` (the server and its
+  database answer) and the Orchard page every 15 minutes from GitHub. A failing run emails whoever last
+  changed the schedule.
+- **Error reports**: with `SENTINEL_SENTRY_DSN` set (a free Sentry project's DSN) and the `sentry` extra
+  installed (`uv sync --locked --extra sentry`), failed requests and errors the worker logs go to Sentry,
+  which emails about new ones. No user details, cookies, form fields, query strings or stack-frame
+  variables are sent. Unset, nothing is sent.
 
 ## Reaching it
 

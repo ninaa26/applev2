@@ -7,6 +7,7 @@ import binascii
 import hashlib
 import io
 import json
+import logging
 import re
 import secrets
 import threading
@@ -25,7 +26,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from PIL import Image
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from . import (
@@ -40,6 +41,7 @@ from . import (
     compare,
     corrections,
     degree_days,
+    errors,
     exports,
     fleet,
     fleetchart,
@@ -165,6 +167,8 @@ async def check_form(request: Request) -> None:
             raise HTTPException(403, "This form is out of date. Go back, reload the page and try again.")
 
 
+log = logging.getLogger(__name__)
+
 templates = Jinja2Templates(directory=str(HERE / "templates"), context_processors=[_page_context])
 
 
@@ -285,6 +289,8 @@ def trap_finder(rows: list[dict], q: str, sort: str, only: str) -> list[dict]:
 
 def create_app(start_worker: bool = False) -> FastAPI:
     stop = threading.Event()
+
+    errors.start()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -909,7 +915,13 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return [{"date": r["date"].isoformat(), "counts": r["counts"]} for r in services.daily_counts(db, trap_id, days)]
 
     @app.get("/healthz")
-    def healthz():
+    def healthz(db: Session = Depends(get_session)):
+        """For the deploy check and the outside uptime check: up, and the database answers."""
+        try:
+            db.execute(text("SELECT 1"))
+        except Exception:
+            log.exception("health check: the database didn't answer")
+            return JSONResponse({"ok": False, "version": __version__, "error": "database"}, status_code=503)
         return {"ok": True, "version": __version__}
 
     # ---------------------------------------------------------------- dashboard actions
