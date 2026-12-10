@@ -98,3 +98,21 @@ def test_the_block_page_adds_and_takes_off_sprays():
         csrf = re.search(r'name="csrf" value="([^"]+)"', viewer.get("/account").text).group(1)
         assert viewer.post("/blocks/1/sprays", data={"csrf": csrf, "product": "X", "pest": "CM",
                                                       "on": str(day)}).status_code == 403
+
+
+def test_the_trap_page_lays_sprays_and_a_what_if_over_the_stages():
+    day = _farm()
+    with session_scope() as db:
+        trap = db.get_one(Trap, "T1")
+        trap.biofix_date = day - timedelta(days=10)
+        sprays.add(db, db.scalar(select(Block)), {"product": "Altacor", "pest": "CM", "lasts": "7"}, day, None)
+    with TestClient(create_app()) as client:
+        client.post("/login", data={"email": "owner@farm.test", "password": PASSWORD})
+        page = client.get("/traps/T1").text
+        assert "Sprays against the stages" in page and "<b>Altacor</b>" in page
+        page = client.get(f"/traps/T1?try_on={day - timedelta(days=12)}&try_days=5").text
+        assert 'role="status">Covers' in page or "outside the stages" in page
+        assert "Give a date and a number of days." in client.get("/traps/T1?try_on=soon").text
+    with TestClient(create_app()) as visitor:  # sprays are the farm's own; the public view has no forms
+        page = visitor.get("/traps/T1", headers={"Tailscale-Funnel-Request": "1"}).text
+        assert "Sprays against the stages" not in page and "try_on" not in page
