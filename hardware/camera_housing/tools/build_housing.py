@@ -109,7 +109,10 @@ ROOM = 3.0                     # wiggle room around what goes inside
 # into two bosses on the floor. So the camera can't slide or turn; the crush ribs alone keep it from lifting.
 CAM_MOUNT = dict(module=8.7, height=4.1, lens_d=4.5, lens_out=0.6, fit=0.15, wall=1.6, back_gap=0.2, rib=0.15, rib_w=1.0,
                  key=0.6, key_gap=0.2, key_room=0.1, glass=1.8, aperture=0.5, land=0.4, cone=62.0,
-                 screw_x=9.6, lobe=3.0, ear=2.0, boss=2.8, pilot=1.6, screw=2.4, skin=0.6)
+                 screw_x=9.6, lobe=3.0, ear=2.0, boss=2.8, pilot=1.6, screw=2.4, skin=0.6, window=12.0)
+# (window: in the 18650 drawer, a 12 mm square window straight through the floor under the lens instead of the round
+# countersunk hole, as Nina asked. It's wider than the 8.7 mm module, so the module has no floor under it: the cover's
+# crush ribs hold it. The cover, its screws and bosses are the same; the groove its sleeve keys into is cut away.)
 # The ESP32 (Freenove ESP32-S3 WROOM CAM) lies upside down: components down, its header pins pointing up into the cap,
 # so every pin is free for a Dupont plug (the LED strips' wires) and nothing goes through the drawer's floor. It rests
 # on two ledges under its long edges (notched for the pins' stubs), with its components in a shallow pocket in the
@@ -791,6 +794,9 @@ def camera_hole(p):
     """The hole under the lens: a straight land `land` deep at the floor's top (so its rim isn't a knife edge to print),
     wide enough that the 120 deg view from the glass's edge clears it, then a countersink widening downward."""
     c, top = CAM_MOUNT, p["floor"] + WALL
+    if POWER == "holder":
+        h = c["window"] / 2
+        return zbox(-h, h, p["floor"] - 1, top + 0.01, p["cam_z"] - h, p["cam_z"] + h)
     r0 = max(c["glass"] + c["aperture"], c["glass"] + c["land"] * math.tan(math.radians(60)) + 0.1)
     r1 = r0 + (WALL + 1 - c["land"]) * math.tan(math.radians(c["cone"]))
     land = cq.Solid.makeCylinder(r0, c["land"] + 0.01, cq.Vector(0, top - c["land"], p["cam_z"]), cq.Vector(0, 1, 0))
