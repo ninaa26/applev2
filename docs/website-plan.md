@@ -108,7 +108,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | 12 | Season history and year-on-year analysis | Trapview, iSCOUT, CCE studies | 12a done: /seasons, a year against the one before (each block's moths a trap with the change, disrupted blocks against the rest, OFM fruit checks and harvest damage beside the catch, each trap's first, sustained and peak catch and the flight's spread in words). 12b done: each trap's liners (/traps/{id}/liners: dates, its pest and all moths against the lure that was in with it, last photo) and a time-lapse of one filling (the last good photo of each day, with the count as of it, play or scrub). 12c done: the model check on /seasons (biofix dates across the traps and how far apart, flights read off the weekly catch, the second flight's week and degree days, the model's next flight against it where the model has one, a third flight called out). Stage 12 done |
 | 13 | Records for audits, and spray notes | Eco Apple, Elements of IPM, GLOBALG.A.P. | 13a done: spray notes on the block page (date, product, target pest, days it lasts, a note), each keeping every trap's catch that week, threshold reading, biofix and DD as the reason; a mark and a bar for the days it lasts on the timing chart of the block's traps for that pest; taking one off is kept in History. 13b done: /records, printable: the weekly scouting report (each trap's catch, threshold used, biofix, DD, last photo, and who checked: the camera and anyone who confirmed or fixed its counts that week) with a CSV, a block's season record (every week's counts, biofix, sampling, sprays, harvest damage) and NEWA's biofix record sheet; removed traps stay for the weeks they took photos. 13c done: on the trap page, this season's sprays for its pest laid over its stages (which stages each covered, and how many of their days), and a what if: a spray day and how long it lasts, in words against the stages. 13d done: on each block page, the next 48 hours rated hour by hour for spraying (fine, possible or not advised, with the reasons) against Oregon State Extension's drift limits (EM 8934: wind 2 to 9 mph, under 70 °F, humidity over 40%), plus rain, from Open-Meteo's hourly forecast |
 | 14 | What only a camera can tell | MSU, UC, Utah State, Semios | |
-| 15 | Phone app: install, offline, push | all of them have an app | |
+| 15 | Phone app: install, offline, push | all of them have an app | Done: installs from the browser, pages kept for no signal, sampling counts saved on the phone, push alerts (15a-c); 15d, phone photos of ordinary cards, dropped |
 | 16 | Set-up walkthrough | Trapview, FarmSense | |
 | 17 | Own address, backups, error reports | | 17a: applepie.tech through a Cloudflare Tunnel, view-only like Funnel (tunnel traffic recognised by Cloudflare's headers). Not yet: logins over the internet, backups, Sentry, an uptime check |
 
@@ -492,8 +492,12 @@ email, each as it comes, through Web Push (`push.py`, pywebpush; the server's VA
 one message; a phone its push service says is gone is dropped. Tapping one opens the trap. iPhones need the site on
 the home screen first (iOS 16.4+).
 
-- **Count an ordinary card with the phone**: photograph a sticky liner from a trap with no camera and get
-  the same count, so every trap on the farm can be in one record (Trapview).
+15d dropped (Dec 10 2026): counting an ordinary card from a phone photo isn't needed, since Apple Pi counts from
+its own cameras. Tried first: a hand-held photo flattened to the card (8 of 8 Cornell field-card photos came out
+flat with an even grid) and counted. On a camera trap it can't share the liner's count, because the tracker
+matches each photo against the camera's earlier ones, which are framed differently (a card with 13 moths came
+out as 19). The work is kept, unmerged, on the `claude/phone-photo` branch; the flattening may help the ML side
+with the field-card photos.
 
 ### 16. Set-up walkthrough
 
