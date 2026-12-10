@@ -351,6 +351,11 @@ def liner_fullness(db: Session, card: Card | None) -> dict | None:
 
 BATTERY_LOW_V = 3.6  # one Li-ion cell at roughly a fifth left; not yet measured on our cameras
 
+# Where each pest's trap goes, and how far apart (Cornell's advice for apple blocks).
+PLACEMENT = {"CM": "on the upwind edge, in the top third of the canopy", "OFM": "5 to 6 ft up",
+             "OBLR": "about 60 ft into the block"}
+SPACING = "About 160 ft between traps for one pest, 60 ft between traps for different pests."
+
 # When each pest's traps go up (Cornell): CM by bloom, OFM by pink, OBLR by June 1 (about 700 DD43 from Jan 1).
 HANG_BY = {"CM": "by bloom", "OFM": "by pink", "OBLR": "by June 1, or about 700 degree days (base 43 °F) from Jan 1"}
 

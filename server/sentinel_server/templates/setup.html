@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% from "_location.html" import location_fields, location_script %}
+{% set nav = 'manage' %}
+{% block title %}Set up step by step · Apple Pi{% endblock %}
+{% block main %}
+{# The set-up walkthrough (stage 16): a hub, then a camera, one step per screen. A step that waits on a device
+   finishes only when it has reported in. #}
+{% set is_hub = trap is not none and trap.kind == 'hub' %}
+{% set steps = ['Hub', 'Camera', 'Place it', 'First photo'] %}
+{% set at = {'hub': 0, 'camera': 1, 'place': 2, 'wait': 0 if is_hub else 3}[step] %}
+<header class="ap-pagehead">
+  <div>
+    <h1 class="ap-title">Set up step by step</h1>
+    <ol class="ap-wizard" aria-label="Steps">{% for s in steps %}<li{% if loop.index0 == at %} aria-current="step"{% elif loop.index0 < at %} class="done"{% endif %}>{{ s }}</li>{% endfor %}</ol>
+  </div>
+  <div class="ap-actions"><a class="ap-btn ghost" href="/manage">Back to Set up traps</a></div>
+</header>
+
+{% if error %}<div class="ap-callout crit">{{ icon('info') }}<p>{{ error }}</p></div>{% endif %}
+
+<div class="ap-grid">
+{% if step == 'hub' %}
+  <section class="span-7 ap-card ap-stack" style="gap:var(--space-4)">
+    <h2 class="ap-subheading">Add the hub</h2>
+    <p class="ap-body">The hub is the Raspberry Pi with no camera that the cameras send their photos through. Plug it in where it has mains power and internet, within Wi-Fi reach of the traps.</p>
+    <form class="ap-stack" method="post" action="/setup/hub" data-needs="code">{{ csrf_field }}
+      <label class="ap-field"><span>Pairing code, from the sticker on the hub</span>
+        <input name="code" id="code" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16"
+               placeholder="K7QM-3XTP9R" pattern="[{{ code_alphabet }}{{ code_alphabet|lower }}]{4}-?[{{ code_alphabet }}{{ code_alphabet|lower }}]{6}"
+               inputmode="text" aria-describedby="code-help">
+        <small id="code-help">10 letters and digits. There is no 0, O, 1, I or L in a code.</small></label>
+      <label class="ap-field"><span>Name</span><input name="name" placeholder="Packing shed" maxlength="120"></label>
+      <div><button class="ap-btn primary" type="submit" disabled>{{ icon('plus') }}Add the hub</button></div>
+    </form>
+  </section>
+  <aside class="span-5 ap-card ap-stack" style="gap:var(--space-3)">
+    <h2 class="ap-subheading">Where the code is</h2>
+    <svg class="ap-illo" viewBox="0 0 240 150" role="img" aria-label="The hub, a small box, with a sticker on its lid showing a code such as K7QM-3XTP9R">
+      <rect x="30" y="30" width="180" height="100" rx="12" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="190" cy="48" r="4" fill="currentColor"/>
+      <rect x="52" y="60" width="124" height="44" rx="5" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+      <text x="114" y="88" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" fill="currentColor">K7QM-3XTP9R</text>
+      <path d="M30 118 h-14 M210 118 h14" stroke="currentColor" stroke-width="2"/>
+    </svg>
+    <p class="ap-caption">On the lid of the hub. If the sticker is missing, the hub prints its code when it starts (see the hub's set-up notes).</p>
+  </aside>
+
+{% elif step == 'camera' %}
+  {% if not hubs %}
+  <section class="span-12 ap-card ap-stack"><p class="ap-body">Add a hub first: cameras send their photos through it.</p><div><a class="ap-btn primary" href="/setup?step=hub">Add a hub</a></div></section>
+  {% else %}
+  <section class="span-7 ap-card ap-stack" style="gap:var(--space-4)">
+    <h2 class="ap-subheading">Add a camera</h2>
+    <p class="ap-body">Switch the camera on within Wi-Fi reach of {% if hubs|length == 1 %}hub {{ hubs[0].name or hubs[0].id }}{% else %}a hub{% endif %}. Within a minute it shows up below, asking to be added.</p>
+    {% for h in hubs %}{% if hub_health[h.id].state != 'online' %}<p class="ap-caption">Hub {{ h.name or h.id }} isn't online ({{ 'not heard from yet' if hub_health[h.id].state == 'never' else 'last heard ' ~ (hub_health[h.id].seen_at|ago) }}), so cameras near it can't show up.</p>{% endif %}{% endfor %}
+    <div class="ap-waiting" id="waiting" aria-live="polite"><p class="ap-caption">Looking for cameras…</p></div>
+    <form class="ap-stack" method="post" action="/setup/camera" data-needs="code" id="cam-form">{{ csrf_field }}
+      <label class="ap-field"><span>Code, from the sticker on the camera</span>
+        <input name="code" id="code" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8"
+               placeholder="7F3A2C" pattern="[0-9A-Fa-f]{6}" aria-describedby="code-help">
+        <small id="code-help">6 letters and digits. It has to match a camera shown above.</small></label>
+      <label class="ap-field"><span>Name</span><input name="name" placeholder="Row 4, east end" maxlength="120"></label>
+      <label class="ap-field"><span>Block</span><input name="block" list="block-names" placeholder="Block A" maxlength="120" autocomplete="off"></label>
+      <label class="ap-field"><span>Lure</span>
+        <select name="lure">{% for sp in PESTS %}<option value="{{ sp }}">{{ SPECIES_LABELS[sp] }} ({{ sp }})</option>{% endfor %}</select></label>
+      <div><button class="ap-btn primary" type="submit" disabled>{{ icon('plus') }}Add this camera</button></div>
+    </form>
+    <datalist id="block-names">{% for b in blocks %}<option value="{{ b.name }}">{% endfor %}</datalist>
+  </section>
+  <aside class="span-5 ap-card ap-stack" style="gap:var(--space-3)">
+    <h2 class="ap-subheading">Where the code is</h2>
+    <svg class="ap-illo" viewBox="0 0 240 150" role="img" aria-label="The camera drawer, with a sticker on its side showing a code such as 7F3A2C">
+      <path d="M40 40 h160 v80 h-160 z" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="120" cy="40" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+      <rect x="78" y="66" width="84" height="36" rx="5" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+      <text x="120" y="90" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" fill="currentColor">7F3A2C</text>
+    </svg>
+    <p class="ap-caption">On the side of the camera's drawer: the last 6 characters of the board's network address.</p>
+  </aside>
+  {% endif %}
+
+{% elif step == 'place' %}
+  <section class="span-7 ap-card ap-stack" style="gap:var(--space-4)">
+    <h2 class="ap-subheading">Hang {{ trap.name or trap.id }} and mark where it is</h2>
+    <form class="ap-stack" method="post" action="/traps/{{ trap.id }}/location">{{ csrf_field }}
+      <input type="hidden" name="next" value="/setup/wait/{{ trap.id }}">
+      <p class="ap-caption">Standing at the trap, "Use my location" is quickest. It puts the trap on the map; it can be moved later.</p>
+      {{ location_fields(trap.lat, trap.lon) }}
+      <div class="ap-btns"><button class="ap-btn primary" type="submit">Save and go on</button>
+        <a class="ap-btn ghost" href="/setup/wait/{{ trap.id }}">Skip for now</a></div>
+    </form>
+  </section>
+  <aside class="span-5 ap-card ap-stack" style="gap:var(--space-3)">
+    <h2 class="ap-subheading">Where it goes</h2>
+    <p class="ap-body">{{ SPECIES_LABELS[trap.lure] }} traps go {{ PLACEMENT.get(trap.lure, '') }}.</p>
+    <p class="ap-caption">{{ SPACING }} From Cornell's advice for apple blocks. Hang it {{ HANG_BY.get(trap.lure, '') }}.</p>
+  </aside>
+
+{% elif step == 'wait' %}
+  <section class="span-12 ap-card ap-stack" style="gap:var(--space-4)" id="wait" data-status="/setup/status/{{ trap.id }}">
+    {% if is_hub %}
+    <h2 class="ap-subheading" id="wait-title" data-done="Hub {{ trap.name or trap.id }} is online">Waiting for hub {{ trap.name or trap.id }}</h2>
+    <p class="ap-body">Plug the hub in and connect it to the internet. It fetches its key with the code on its sticker, usually within a minute.</p>
+    {% else %}
+    <h2 class="ap-subheading" id="wait-title" data-done="{{ trap.name or trap.id }} is set up">Waiting for the first photo from {{ trap.name or trap.id }}</h2>
+    <p class="ap-body">The hub gives the camera its key at its next check, within a minute. The camera then shows a live preview for 2 minutes for aiming it (from the hub's page, <code class="ap-code">http://10.42.0.1:8080/</code> on the hub's Wi-Fi) and sends its first photo.</p>
+    {% endif %}
+    <p class="ap-wait-line" aria-live="polite"><span class="ap-dot"></span><span id="wait-text">Checking…</span></p>
+    <div class="ap-btns" id="wait-done" hidden>
+      {% if is_hub %}<a class="ap-btn primary" href="/setup?step=camera">Next: add a camera</a>
+      {% else %}<a class="ap-btn primary" id="wait-photo" href="/traps/{{ trap.id }}">See the photo</a><a class="ap-btn" href="/setup?step=camera">Add another camera</a>{% endif %}
+      <a class="ap-btn ghost" href="/">Done</a>
+    </div>
+    <p class="ap-caption" id="wait-slow" hidden>Nothing yet after 5 minutes. {% if is_hub %}Check that the hub is plugged in and online, and that the code was typed as on the sticker.{% else %}Check that the camera is powered and within reach of its hub, and that the hub is online on <a href="/fleet">Fleet health</a>.{% endif %} This page keeps checking.</p>
+  </section>
+{% endif %}
+</div>
+{% if step == 'place' %}{{ location_script() }}{% endif %}
+<script>
+(() => {
+  // The Add button stays off until the form is complete (for a camera: its code matches one shown as waiting).
+  const form = document.querySelector("form[data-needs]");
+  const waitingCodes = new Set();
+  const norm = (s) => s.replace(/[^0-9a-z]/gi, "").toUpperCase();
+  function check() {
+    if (!form) return;
+    const code = form.querySelector("#code");
+    let ok = code.checkValidity() && code.value.trim() !== "";
+    if (form.id === "cam-form") ok = ok && waitingCodes.has(norm(code.value));
+    form.querySelector("button[type=submit]").disabled = !ok;
+  }
+  if (form) { form.addEventListener("input", check); check(); }
+
+  const box = document.getElementById("waiting");
+  async function poll() {
+    try {
+      const list = await (await fetch("/setup/waiting", { headers: { Accept: "application/json" } })).json();
+      waitingCodes.clear();
+      list.forEach((w) => waitingCodes.add(w.code));
+      box.innerHTML = "";
+      if (!list.length) { box.innerHTML = '<p class="ap-caption">No camera asking yet. This checks every few seconds.</p>'; }
+      list.forEach((w) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "ap-btn sm";
+        b.textContent = `${w.code}, near hub ${w.hub}${w.rssi != null ? `, signal ${w.rssi} dBm` : ""}, ${w.seen}`;
+        b.addEventListener("click", () => { form.querySelector("#code").value = w.code; check(); });
+        box.appendChild(b);
+      });
+      check();
+    } catch (e) { /* try again next time */ }
+  }
+  if (box) { poll(); setInterval(poll, 5000); }
+
+  const wait = document.getElementById("wait");
+  if (wait) {
+    const started = Date.now();
+    const tick = async () => {
+      try {
+        const s = await (await fetch(wait.dataset.status, { headers: { Accept: "application/json" } })).json();
+        document.getElementById("wait-text").textContent = s.text;
+        if (s.done) {
+          wait.classList.add("is-done");
+          const title = document.getElementById("wait-title");
+          title.textContent = title.dataset.done;
+          document.getElementById("wait-done").hidden = false;
+          document.getElementById("wait-slow").hidden = true;
+          const photo = document.getElementById("wait-photo");
+          if (photo && s.url) photo.href = s.url;
+          return;
+        }
+      } catch (e) { /* no signal: keep trying */ }
+      if (Date.now() - started > 5 * 60 * 1000) document.getElementById("wait-slow").hidden = false;
+      setTimeout(tick, 5000);
+    };
+    tick();
+  }
+})();
+</script>
+{% endblock %}

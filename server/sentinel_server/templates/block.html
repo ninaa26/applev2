@@ -51,10 +51,8 @@
     <h2 class="ap-subheading" id="where">Where traps go</h2>
     <p class="ap-caption">Cornell's advice for apple blocks:</p>
     <ul class="ap-body ap-bullets">
-      <li>Codling moth: on the upwind edge, in the top third of the canopy.</li>
-      <li>Oriental fruit moth: 5 to 6 ft up.</li>
-      <li>Obliquebanded leafroller: about 60 ft into the block.</li>
-      <li>About 160 ft between traps for one pest, 60 ft between traps for different pests.</li>
+      {% for sp, where in PLACEMENT.items() %}<li>{{ SPECIES_LABELS[sp] }}: {{ where }}.</li>{% endfor %}
+      <li>{{ SPACING }}</li>
       <li>Under mating disruption, at least one trap per 5 acres.</li>
     </ul>
   </aside>
