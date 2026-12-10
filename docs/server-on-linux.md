@@ -187,6 +187,19 @@ pages, with the buttons and the hub's coordinates left out. They get 403 for eve
 counts and trap names are visible to everyone. Devices on the tailnet that open the https address skip
 Funnel, so they get the password prompt instead of the public page.
 
+**applepie.tech.** The same view-only site at the team's own domain, through a Cloudflare Tunnel: the
+`cloudflared` service on the server Pi keeps an outgoing connection to Cloudflare, and Cloudflare sends
+`https://applepie.tech` and `https://www.applepie.tech` down it to `http://127.0.0.1:8000`. Nothing on the
+Pi listens to the internet and no router port is opened; Cloudflare holds the certificate. The domain is
+registered at Namify (renews Dec 4 each year) with its nameservers pointed at Cloudflare, where the DNS
+records and the tunnel live (free plan). Cloudflare adds `CF-Connecting-IP` and `CF-Ray` to every
+request it brings, and `is_public` in `app.py` treats those, like Funnel's header, as the internet: the
+same view-only pages, 403 for everything else. As a second guard, a request for the host in
+`SENTINEL_PUBLIC_URL` counts as the internet too; leave that unset while the domain is view-only, or the
+invite and password-reset links it puts in emails would open on the view-only site. The tunnel's
+settings are in `/etc/cloudflared/config.yml` (`sudo systemctl status cloudflared`; `cloudflared tunnel
+info apple-pi-server`). The Funnel address keeps working alongside it.
+
 **On Cornell's network** a Pi has to be registered before it gets real internet: until then every
 website it looks up resolves to Cornell's registration page. Register its Wi-Fi MAC at
 mycomputers.cit.cornell.edu (Add Device with No Browser), then reconnect its Wi-Fi. Registration

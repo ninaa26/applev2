@@ -104,10 +104,21 @@ class HubClaim(BaseModel):
     code: str = Field(default="", max_length=40, description="the pairing code on the hub's sticker")
 
 
+# Headers that only a request from the internet carries: Tailscale Funnel marks each request it brings in, and
+# Cloudflare adds the visitor's address and a ray id to each one its tunnel brings to the site's own domain.
+INTERNET_HEADERS = ("tailscale-funnel-request", "cf-connecting-ip", "cf-ray")
+
+
 def is_public(request: Request) -> bool:
-    """A visitor from the internet: Tailscale Funnel marks each request it brings in, and a tailnet device's
-    don't have the mark. Adding the mark by hand only makes a request see less, so it can't be used to get in."""
-    return "tailscale-funnel-request" in request.headers
+    """A visitor from the internet: a request with one of those marks, or one asking for the site's public
+    address (SENTINEL_PUBLIC_URL, e.g. applepie.tech). A tailnet device's requests have neither. Adding a mark
+    by hand only makes a request see less, so it can't be used to get in; checking both ways means a tunnel
+    that ever drops Cloudflare's headers still can't reach the forms."""
+    if any(h in request.headers for h in INTERNET_HEADERS):
+        return True
+    public = urlsplit(get_settings().public_url).hostname
+    host = (request.headers.get("host") or "").rsplit(":", 1)[0].lower()
+    return bool(public) and host in (public, f"www.{public}")
 
 
 def viewer(request: Request) -> auth.Viewer:

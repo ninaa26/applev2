@@ -110,7 +110,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | 14 | What only a camera can tell | MSU, UC, Utah State, Semios | |
 | 15 | Phone app: install, offline, push | all of them have an app | |
 | 16 | Set-up walkthrough | Trapview, FarmSense | |
-| 17 | Own address, backups, error reports | | |
+| 17 | Own address, backups, error reports | | 17a: applepie.tech through a Cloudflare Tunnel, view-only like Funnel (tunnel traffic recognised by Cloudflare's headers). Not yet: logins over the internet, backups, Sentry, an uptime check |
 
 ### 1. Shell and every existing page on the design system
 
