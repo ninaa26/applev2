@@ -39,13 +39,34 @@ pins stay in `node_config.h`. `release.sh` builds the file for updating cameras 
 dashboard. How both work: [docs/esp32-traps.md](../../docs/esp32-traps.md#adding-and-removing-esp32-traps).
 
 The board this was written for: a Freenove-style ESP32-S3 CAM (N8R8: 8 MB flash, 8 MB octal PSRAM,
-CH343 USB serial, ESP32-S3-EYE camera pins) with an OV3660. On a Mac the CH343 garbles uploads above
+CH343 USB serial, ESP32-S3-EYE camera pins) with an OV3660 (T2's board has an OV5640, Dec 9 2026). On a Mac the CH343 garbles uploads above
 115200 baud, which is why `upload_speed` is 115200 (about 20 s per flash). Other boards need their
 camera pins in `node_config.h` and maybe `board_build.arduino.memory_type` in `platformio.ini`.
 
 `partitions.csv` has two 2 MB app slots, for over-the-air updates (firmware 0.3.0), and gives the rest
 of the flash (3.9 MB) to the photo queue. Before 0.3.0 it had one slot and a 5.9 MB queue: a board on 0.2.x
 needs one flash over USB to change it.
+
+## Liner light
+
+The light is on for each photo (from `LED_SETTLE_MS` before it until it is taken) and for the whole setup
+preview. Two kinds, set in `node_config.h`:
+
+- **A plain LED or strip switched by a MOSFET:** its gate on `LED_PIN`.
+- **WS2812 strips** (pads 5V, GND, DIN; firmware 0.3.1): 5V to the 5 V supply, GND to ground, and each
+  strip's DIN through its own 330 Ω resistor: the left strip to `LED_STRIP_PIN` (GPIO14), the right to
+  `LED_STRIP2_PIN` (GPIO21); both are free on the Freenove board. Two strips can also share
+  `LED_STRIP_PIN` and show the same light. They light white at `LED_STRIP_BRIGHTNESS` (0–255; 128 by
+  default). Full white is about 60 mA per LED, so two 15-LED strips at 128 draw about 0.9 A. Between
+  photos the firmware holds DIN low through deep sleep.
+  Dark WS2812s still draw about 1 mA per LED. Wired straight to GND, two 15-LED strips cost about 30 mA all
+  the time, which empties a pair of 18650s in about a week. For a trap on batteries, put a logic-level
+  N-channel MOSFET (AO3400, IRLZ44N) in the strips' GND, its gate on `LED_POWER_PIN` (e.g. GPIO21) through
+  100 Ω, with 10 kΩ from gate to ground. The ESP32's 3.3 V data is just below what 5 V WS2812s are
+  specified for; it usually works, and a 74AHCT125 on DIN fixes it when colours flicker.
+
+Each strip on its own pin was checked on T2's board with the bench test in
+[field-tests/led-camera-bench](../../field-tests/led-camera-bench/) (Dec 9 2026).
 
 ## Serial output
 
