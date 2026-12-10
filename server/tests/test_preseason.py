@@ -86,6 +86,7 @@ def test_the_pre_season_list():
         assert "Check the camera: no recent photo" in page  # T2 has never sent one
         assert "Codling moth: by bloom" in page and "Oriental fruit moth: by pink" in page
         assert page.index("North gate") < page.index("Pond row")
-        assert client.get("/preseason", headers={"Tailscale-Funnel-Request": "1"}).status_code == 403
+    with TestClient(create_app()) as visitor:  # not logged in: a logged-in person sees their farm from anywhere
+        assert visitor.get("/preseason", headers={"Tailscale-Funnel-Request": "1"}).status_code == 403
     with session_scope() as db:
         assert db.scalar(select(Event).where(Event.kind == "camera_swapped")) is None

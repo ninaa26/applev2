@@ -88,15 +88,16 @@ def test_a_view_only_link_from_the_internet_needs_no_login():
 
 
 def test_the_cloudflare_tunnel_and_the_sites_own_address_are_the_internet(monkeypatch):
-    """applepie.tech comes through a Cloudflare Tunnel: view-only like Funnel, by its headers or by its name."""
+    """applepie.tech comes through a Cloudflare Tunnel: view-only like Funnel, by its headers or by its name,
+    until someone logs in there."""
     _people(("owner@farm.test", "owner"))
     with TestClient(create_app()) as client:
         tunnel = {"CF-Connecting-IP": "203.0.113.9", "CF-Ray": "8f00000000000000-BOS"}
         assert client.get("/", headers=tunnel).status_code == 200
-        for path in ("/manage", "/account", "/login", "/review"):
+        assert 'href="/login"' in client.get("/", headers=tunnel).text
+        for path in ("/manage", "/account", "/review"):
             assert client.get(path, headers=tunnel).status_code == 403, path
-        assert client.post("/login", headers=tunnel, data={"email": "owner@farm.test",
-                                                           "password": PASSWORD}).status_code == 403
+        assert client.post("/traps/T1/request-photo", headers=tunnel).status_code == 403
         assert client.post("/api/v1/captures", headers=tunnel).status_code == 403  # traps use the tailnet
         monkeypatch.setattr(get_settings(), "public_url", "https://applepie.tech")
         for host in ("applepie.tech", "www.applepie.tech", "APPLEPIE.TECH:443"):
@@ -237,6 +238,47 @@ def test_passwords_are_kept_only_as_argon2id_hashes():
             auth.add_user(db, "OWNER@farm.test", PASSWORD)
         with pytest.raises(ValueError, match="at least"):
             auth.add_user(db, "new@farm.test", "short")
+
+
+def test_logging_in_on_the_public_site():
+    """A farm's people log in on applepie.tech and get their farm; us (admins) only on the tailnet. The device
+    API and /docs never answer the internet, logged in or not."""
+    _people(("owner@farm.test", "owner"))
+    with session_scope() as db:
+        auth.add_user(db, "us@team.test", PASSWORD, role=None, is_admin=True)
+    tunnel = {"CF-Connecting-IP": "203.0.113.9", "CF-Ray": "8f00000000000000-BOS"}
+    with TestClient(create_app(), headers=tunnel) as client:
+        assert "Log in to your orchard" in client.get("/login").text
+        assert _login(client, "owner@farm.test").status_code == 303
+        assert client.get("/manage").status_code == 200
+        assert client.post("/traps/T1/request-photo", data={"csrf": _csrf(client)},
+                           follow_redirects=False).status_code in (303, 422)  # past the login, to the route
+        assert client.get("/api/v1/traps").status_code == 403
+        assert client.get("/docs").status_code == 403
+        with session_scope() as db:
+            assert db.scalar(select(LoginSession.ip)) == "203.0.113.9"  # the visitor, not the tunnel
+    with TestClient(create_app(), headers=tunnel) as admin:
+        assert _login(admin, "us@team.test").status_code == 303
+        assert admin.get("/manage").status_code == 403
+
+
+def test_a_demo_account_with_a_username_and_a_short_password(monkeypatch, capsys):
+    """For a shared demo login: a username instead of an email, and a short password, from the command line
+    only. The website's own forms still ask for 10 characters."""
+    monkeypatch.setattr("sys.stdin", io.StringIO("apple pie\n"))
+    assert cli.main(["add-user", "demo", "--farm", "Demo farm"]) == 1  # too short without the flag
+    monkeypatch.setattr("sys.stdin", io.StringIO("apple pie\n"))
+    assert cli.main(["add-user", "Demo", "--farm", "Demo farm", "--short-password"]) == 0
+    monkeypatch.setattr("sys.stdin", io.StringIO("short\n"))
+    assert cli.main(["add-user", "farmer2", "--short-password"]) == 1  # still 6 at least
+    with pytest.raises(ValueError):
+        auth.check_password("apple pie")
+    for bad in ("x", "has space", "1farmer"):
+        assert not auth.is_username(bad), bad
+    with TestClient(create_app()) as client:
+        assert client.post("/forgot", data={"email": "demo"}).status_code == 200  # no email to send to: nothing
+        assert _login(client, "DEMO", "apple pie").status_code == 303
+        assert client.get("/").status_code == 200
 
 
 def test_add_user_and_set_password_from_the_command_line(monkeypatch, capsys):

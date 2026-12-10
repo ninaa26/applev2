@@ -216,9 +216,17 @@ Pi listens to the internet and no router port is opened; Cloudflare holds the ce
 registered at Namify (renews Dec 4 each year) with its nameservers pointed at Cloudflare, where the DNS
 records and the tunnel live (free plan). Cloudflare adds `CF-Connecting-IP` and `CF-Ray` to every
 request it brings, and `is_public` in `app.py` treats those, like Funnel's header, as the internet: the
-same view-only pages, 403 for everything else. As a second guard, a request for the host in
-`SENTINEL_PUBLIC_URL` counts as the internet too; leave that unset while the domain is view-only, or the
-invite and password-reset links it puts in emails would open on the view-only site. The tunnel's
+same view-only pages until someone logs in (Log in, at the foot of the sidebar). A farm's people who log in
+there get their farm as on the tailnet; admin accounts don't (they are a visitor there), and the JSON API and
+`/docs` answer 403 to the internet whoever asks. As a second guard, a request for the host in
+`SENTINEL_PUBLIC_URL` counts as the internet too, which also makes invite and password-reset emails link to
+applepie.tech.
+
+Two shared demo logins live there (Dec 2026): `demo`, an owner on the first farm, which holds the real hub
+and cameras and is the one the public sees; and `farmer1`, an owner on "Cornell orchard, 2026 season
+(sample)", made by `server/tools/sample_season.py` from the Geneva 2026 weekly cards. Both have short
+passwords, which only the command line allows (`add-user NAME --short-password`); anyone who knows one can
+change that farm, so keep real growers' farms off those logins. The tunnel's
 settings are in `/etc/cloudflared/config.yml` (`sudo systemctl status cloudflared`; `cloudflared tunnel
 info apple-pi-server`). The Funnel address keeps working alongside it.
 

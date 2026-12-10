@@ -59,7 +59,8 @@
     <div class="ap-side-foot">
       {% if viewer.user_id %}<p class="ap-ui">{{ viewer.name }}</p><p class="ap-caption">{{ viewer.role|capitalize if viewer.role else 'On no farm yet' }}{% if viewer.farm %} · {{ viewer.farm }}{% endif %}</p>
       {% if viewer.choices %}{{ farm_switcher() }}{% endif %}
-      {% else %}<p class="ap-caption">{{ 'View only' if public else 'Version ' ~ version }}</p>{% endif %}
+      {% elif public %}<p class="ap-caption">View only · <a href="/login">Log in</a></p>
+      {% else %}<p class="ap-caption">Version {{ version }}</p>{% endif %}
     </div>
   </aside>
   <main class="ap-main" id="main">
