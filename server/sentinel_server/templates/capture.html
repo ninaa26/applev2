@@ -87,7 +87,7 @@
     <section class="ap-card ap-stack" style="gap:var(--space-4)">
       <h2 class="ap-subheading">Readings</h2>
       <dl class="ap-kv">
-        <dt>Woke for</dt><dd>{{ {'scheduled': 'A scheduled photo', 'requested': 'A photo asked for on the dashboard', 'manual': 'A button press', 'setup': 'Setting up'}.get(cap.wake_reason, cap.wake_reason or '—') }}</dd>
+        <dt>Woke for</dt><dd>{{ {'scheduled': 'A scheduled photo', 'requested': 'A photo asked for on the dashboard', 'manual': 'A button press', 'phone': 'A phone photo of the liner', 'setup': 'Setting up'}.get(cap.wake_reason, cap.wake_reason or '—') }}</dd>
         {% set wx = cap.meta.weather if cap.temp_c is none and cap.rh is none and cap.meta.weather is defined else none %}
         {% set temp_c, rh = (wx.temp_c, wx.rh) if wx else (cap.temp_c, cap.rh) %}
         <dt>Temperature</dt><dd>{{ '%.1f °C (%.0f °F)'|format(temp_c, temp_c * 9 / 5 + 32) if temp_c is not none else '—' }}</dd>

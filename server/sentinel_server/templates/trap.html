@@ -39,6 +39,15 @@
       {% endif %}
     {% endif %}
     <details class="ap-pop">
+      <summary class="ap-btn">{{ icon('camera') }}Count from a phone photo</summary>
+      <form method="post" action="/traps/{{ trap.id }}/phone-photo" enctype="multipart/form-data">{{ csrf_field }}
+        <h3 class="ap-subheading">Count from a phone photo</h3>
+        <p class="ap-caption">Take the liner out and photograph it flat, straight down, in daylight, with the whole grid in the picture. It goes on the liner in the trap now and is counted like the camera's photos.</p>
+        <label class="ap-field"><span>Photo of the liner</span><input type="file" name="image" accept="image/jpeg,image/png" capture="environment" required></label>
+        <button class="ap-btn primary" type="submit">Count it</button>
+      </form>
+    </details>
+    <details class="ap-pop">
       <summary class="ap-btn primary">New liner</summary>
       <form method="post" action="/traps/{{ trap.id }}/new-card">{{ csrf_field }}
         <h3 class="ap-subheading">Record a new liner</h3>

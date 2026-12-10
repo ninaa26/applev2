@@ -18,12 +18,14 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
+import cv2
+import numpy as np
 from fastapi import Cookie, Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
-from PIL import Image
+from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -35,6 +37,7 @@ from . import (
     arrivals,
     auth,
     biofix,
+    cardphoto,
     catches,
     chart,
     compare,
@@ -1448,6 +1451,39 @@ def create_app(start_worker: bool = False) -> FastAPI:
         db.add(Event(farm_id=block.farm_id, kind="block_drawn",
                      payload={"note": f"{block.name}: {mapview.acres(ring):.1f} acres" if ring else f"{block.name}: cleared"}))
         return JSONResponse({"id": block.id, "acres": round(mapview.acres(ring), 1) if ring else None})
+
+    @app.post("/traps/{trap_id}/phone-photo")
+    def phone_photo(trap_id: str, request: Request, image: UploadFile = File(...), db: Session = Depends(get_session),
+                    v: auth.Viewer = need("act")):
+        """A phone photo of the liner (stage 15d): counted like the trap's own photos, on the liner in the trap now."""
+        trap = own_trap(db, request, trap_id)
+        limit = int(settings.max_upload_mb * 1_000_000)
+        data = image.file.read(limit + 1)
+        if len(data) > limit:
+            raise HTTPException(413, f"That photo is larger than {settings.max_upload_mb:g} MB.")
+        try:
+            with Image.open(io.BytesIO(data)) as im:
+                rgb = np.asarray(ImageOps.exif_transpose(im).convert("RGB"))  # phones store photos sideways with a rotate tag
+        except Exception:
+            raise HTTPException(422, "That file isn't a photo this site can read. Take it as a JPEG.") from None
+        bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        flat = cardphoto.flatten(bgr)  # the card, straight on, as the trap cameras see it
+        ok, jpg = cv2.imencode(".jpg", bgr if flat is None else flat, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        if not ok:
+            raise HTTPException(422, "That photo couldn't be saved. Try another.")
+        now = utcnow()
+        card = services.open_card(db, trap.id) or services.start_new_card(db, trap.id, at=now, note="first photo")
+        uid = f"phone-{now:%Y%m%d-%H%M%S}-{secrets.token_hex(2)}"
+        rel = Path(trap.id) / now.strftime("%Y/%m/%d") / f"{uid}.jpg"
+        dest = settings.media_dir / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(jpg.tobytes())
+        cap = Capture(trap_id=trap.id, card_id=card.id, uid=uid, captured_at=now, image_path=str(rel),
+                      wake_reason="phone", meta={"source": "phone", "by": v.name, "flattened": flat is not None},
+                      status="new")
+        db.add(cap)
+        db.flush()
+        return RedirectResponse(f"/captures/{cap.id}", status_code=303)
 
     @app.post("/traps/{trap_id}/request-photo")
     def request_photo(trap_id: str, request: Request, db: Session = Depends(get_session),
