@@ -25,7 +25,7 @@
     {% for n in range(11) %}<button type="button" class="ap-btn" data-n="{{ n }}">{{ n }}</button>{% endfor %}
   </div>
   <p class="ap-caption" id="s-trees"></p>
-  <form class="ap-btns" method="post" action="/blocks/{{ block.id }}/scout">{{ csrf_field }}
+  <form class="ap-btns" data-outbox="Leafroller sample" method="post" action="/blocks/{{ block.id }}/scout">{{ csrf_field }}
     <input type="hidden" name="kind" value="oblr"><input type="hidden" name="plan" value="{{ plan.key }}">
     <input type="hidden" name="trees" id="s-input"><input type="hidden" name="on" value="{{ today }}">
     <button type="button" class="ap-btn ghost" id="s-undo" disabled>Undo last tree</button>

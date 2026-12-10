@@ -70,6 +70,7 @@
 </div>
 {% endif %}
 <div class="ap-offline" id="offline" role="status" hidden>No signal: this is the page as it was on <b></b>.</div>
+<script src="/static/outbox.js?v={{ CSS_V }}" defer></script>
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 (function () {

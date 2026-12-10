@@ -29,3 +29,23 @@ def test_pages_link_the_manifest_and_logging_out_clears_what_was_kept():
         csrf = client.cookies.get("ap_csrf") or ""
         out = client.post("/logout", data={"csrf": csrf}, follow_redirects=False)
         assert out.status_code == 303 and out.headers["clear-site-data"] == '"cache", "storage"'
+
+
+def test_sampling_forms_can_wait_on_the_phone():
+    from sqlalchemy import select
+
+    from sentinel_server import services
+    from sentinel_server.models import Block
+
+    with session_scope() as db:
+        auth.add_user(db, "owner@farm.test", PASSWORD, name="Olive", farm_name="Apple Hill")
+        services.create_trap(db, "T1", "North gate", "Block A")
+        block_id = db.scalar(select(Block.id))
+    with TestClient(create_app()) as client:
+        client.post("/login", data={"email": "owner@farm.test", "password": PASSWORD})
+        page = client.get(f"/blocks/{block_id}").text
+        for what in ("Bloom stage", "Fruit check", "Harvest count"):
+            assert f'data-outbox="{what}"' in page
+        assert "/static/outbox.js" in page
+        assert 'data-outbox="Leafroller sample"' in client.get(f"/blocks/{block_id}/oblr").text
+        assert client.get("/static/outbox.js").status_code == 200
