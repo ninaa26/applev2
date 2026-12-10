@@ -208,7 +208,7 @@ RADIO_ON = False
 # fast it widens downward, measured from the cap, less `margin`: nothing under the floor goes past it.
 POWER = "bank"
 RAMPS = True                   # print ramps under the mounts (off for the holder's drawer: its pegs go straight down)
-HOLDER = dict(size=(75.0, 20.0, 40.0), chamfer=1.0, depth=14.0, gap=1.0, end_gap=1.0, lead=1.5, terminal=(20.5, 20.0), eyelets=(10.0, 30.0), wires=(6.0, 6.0, 3.0),
+HOLDER = dict(size=(75.0, 20.0, 40.0), chamfer=1.0, depth=14.0, gap=1.0, end_gap=1.5, lead=1.5, terminal=(20.5, 20.0), eyelets=(10.0, 30.0), wires=(6.0, 6.0, 3.0),
               stop=(7.0, 2.0, 4.0), walls=22.0, half_min=16.6, hatch_slope=(19.2, 0.645), margin=0.6)
 # The perfboard (the LED and sensor wiring; 31 x 41, cut down to `board`): flat at the far end, where the radio
 # was, between the LED clamp's thumbscrew and the ESP32's clamps, long side along the trap, in a seat: a rectangular

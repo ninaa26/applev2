@@ -171,12 +171,12 @@ and `drawer.step`, which at 7.7 MB isn't committed: rebuild it; the cap, camera 
 same as above, so they aren't repeated there). In Workbench Studio it's the Apple Pi assembly "Camera trap (18650 + buck)".
 
 - The holder: a 2 × 18650 holder, 75 × 40 × 20 mm as measured (its STEP says 76 × 41 × 19), both leads from two
-  eyelets on one end. It stands on its side (open face toward −x), leads toward the camera, from 48 to 123 mm along
+  eyelets on one end. It stands on its side (open face toward −x), leads toward the camera, from 47.5 to 122.5 mm along
   the trap, which keeps the well small: on its side it passes the hatch standing up to 29 mm over the floor, so its
   well is only 14 mm deep (its bottom 1.3 mm below the cap's edges; the holder's top clears the hatch by 2.7 mm) and
   as wide as the LED strips that run under it (16.6 mm from the middle inside), with closed side walls. Its slot has
   1 mm all round: two walls 22 mm over the floor, 22 mm apart, their inner top edges chamfered 1.5 mm so it drops in,
-  hold it and keep the cells in (no strap); two 4 mm corner stops in front and the end plate behind, 77 mm apart.
+  hold it and keep the cells in (no strap); two 4 mm corner stops in front and the end plate behind, 78 mm apart (1.5 mm each end).
   The floor's underside steps down to the well at 45°, the LED strips step down with it, and the triangle between
   the floor and that slope is closed at each side. To change the cells: pull the drawer and lift the holder out on
   its leads. (Before this it lay flat, open face up, in a 24.4 mm well whose walls had to leave a slot for the

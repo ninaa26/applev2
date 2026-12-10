@@ -292,7 +292,7 @@
    2.0,
    4.0
   ],
-  "end_gap": 1.0,
+  "end_gap": 1.5,
   "strap": [
    12.0,
    1.5
@@ -314,15 +314,15 @@
    3.0
   ],
   "z": [
-   48.0,
-   123.0
+   47.5,
+   122.5
   ],
-  "strap_z": 85.5,
+  "strap_z": 85.0,
   "staple_x": [
    17.4,
    19.9
   ],
-  "port_to_camera_cover": 41.9,
+  "port_to_camera_cover": 41.4,
   "wall_room_at_shoulder": 4.87,
   "roof_room_over_strap": 4.63,
   "well": {
@@ -331,10 +331,10 @@
    "front_room": 1.0,
    "half_min": 16.6,
    "half_inside": 16.6,
-   "z_inside": 44.0,
+   "z_inside": 43.0,
    "underside_steps_down": [
-    28.4,
-    42.4
+    27.4,
+    41.4
    ],
    "bottom_y": 131.3
   }
@@ -350,7 +350,7 @@
    "chamfer": 1.0,
    "depth": 14.0,
    "gap": 1.0,
-   "end_gap": 1.0,
+   "end_gap": 1.5,
    "lead": 1.5,
    "terminal": [
     20.5,
@@ -431,7 +431,7 @@
     ]
    ],
    "board_underside_y": 154.23,
-   "middle_z": 18.2,
+   "middle_z": 17.2,
    "standoff_height": 6.93,
    "top_y": 166.6
   }
