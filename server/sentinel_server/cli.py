@@ -18,6 +18,7 @@
     sentinel-server set-scale T2 10.3      # the camera's measured px/mm: photos far from it are left out
     sentinel-server add-user nina@example.com --name Nina --role owner --farm "Cornell orchards"
     sentinel-server set-password nina@example.com   # asks for the new one; logs out every browser
+    sentinel-server add-user demo --short-password --farm "Demo farm"   # a username, for a shared demo login
     sentinel-server users                  # who has an account, and their role on which farm
 
 Once anyone has an account, every dashboard page asks for a login (and the shared
@@ -326,7 +327,7 @@ def cmd_add_user(args) -> int:
         password = _ask_password(args)
         with session_scope() as db:
             user = auth.add_user(db, args.email, password, args.name, None if args.no_farm else args.role,
-                                 args.farm, is_admin=args.admin)
+                                 args.farm, is_admin=args.admin, short_ok=args.short_password)
             where = db.scalar(select(Membership).where(Membership.user_id == user.id))
             print(f"Added {user.email}" + (f" as {where.role} on {where.farm.name}" if where else "")
                   + (" (admin)" if user.is_admin else "") + ".")
@@ -341,7 +342,7 @@ def cmd_set_password(args) -> int:
     try:
         password = _ask_password(args)
         with session_scope() as db:
-            auth.set_password(db, args.email, password)
+            auth.set_password(db, args.email, password, short_ok=args.short_password)
     except ValueError as e:
         print(e, file=sys.stderr)
         return 1
@@ -457,18 +458,21 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(fn=cmd_evaluate)
 
     p = sub.add_parser("add-user", help="give a person an account (asks for their password)")
-    p.add_argument("email")
+    p.add_argument("email", help="their email, or a username for a shared demo account (no emails reach it)")
     p.add_argument("--name", default="")
     p.add_argument("--role", choices=list(ROLES), default="owner", help="; ".join(f"{r}: {d}" for r, d in ROLES.items()))
     p.add_argument("--farm", default="", help="the farm's name (made if new; may be left out while there is one farm)")
     p.add_argument("--admin", action="store_true", help="may do everything on every farm (us)")
     p.add_argument("--no-farm", action="store_true", help="on no farm (an admin)")
     p.add_argument("--password-stdin", action="store_true", help="read the password from the first line of stdin")
+    p.add_argument("--short-password", action="store_true",
+                   help=f"allow a password of {auth.MIN_DEMO_PASSWORD}+ characters, for a shared demo account")
     p.set_defaults(fn=cmd_add_user)
 
     p = sub.add_parser("set-password", help="set a person's password (logs them out everywhere)")
     p.add_argument("email")
     p.add_argument("--password-stdin", action="store_true", help="read the password from the first line of stdin")
+    p.add_argument("--short-password", action="store_true", help="as add-user's")
     p.set_defaults(fn=cmd_set_password)
 
     sub.add_parser("users", help="list accounts and their roles").set_defaults(fn=cmd_users)

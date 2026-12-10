@@ -127,6 +127,15 @@ def is_public(request: Request) -> bool:
     return bool(public) and host in (public, f"www.{public}")
 
 
+def client_ip(request: Request) -> str:
+    """The visitor's address: Cloudflare's tunnel brings every visitor from the same local address, and says
+    whose request it is in CF-Connecting-IP. Used only to slow down password guessing, so a forged header can at
+    worst spread one guesser's tries over more addresses; the per-account limit still holds."""
+    if "cf-connecting-ip" in request.headers:
+        return request.headers["cf-connecting-ip"][:64]
+    return request.client.host if request.client else ""
+
+
 def viewer(request: Request) -> auth.Viewer:
     """Who is asking (set by the login middleware; a request that skipped it sees nothing)."""
     return getattr(request.state, "viewer", auth.PUBLIC)
@@ -339,10 +348,13 @@ def create_app(start_worker: bool = False) -> FastAPI:
     # Wrong passwords per address (the old shared password) and per address and account (logging in).
     throttle = auth.Throttle()
 
-    # The internet sees these pages, read-only, with no password. Everything else stays on the tailnet: the
-    # forms, /manage, /review, the device API (traps and hubs reach the server over the tailnet) and /docs.
+    # The internet sees these pages, read-only, with no password. A person who logs in from the internet gets
+    # their farm as on the tailnet, except an admin (us), who is treated as any visitor there. The device API
+    # (traps and hubs reach the server over the tailnet) and /docs never answer the internet.
     public_exact = {"/", "/healthz", "/weeks", "/compare", "/manifest.webmanifest", "/sw.js"}
     public_prefixes = ("/traps/", "/captures/", "/crops/", "/media/", "/static/")
+    tailnet_only = ("/api/", "/docs", "/redoc", "/openapi.json")
+    login_pages = {"/login", "/logout"}
 
     def shared_password(request: Request) -> Response | None:
         """Before anyone has an account: the old shared password (Basic auth), if one is set."""
@@ -369,16 +381,25 @@ def create_app(start_worker: bool = False) -> FastAPI:
     @app.middleware("http")
     async def who_is_asking(request: Request, call_next):
         path = request.url.path
-        if is_public(request):
-            if not (request.method in ("GET", "HEAD") and (path in public_exact or path.startswith(public_prefixes))):
+        internet = is_public(request)
+        if internet:
+            if path.startswith(tailnet_only):
                 return Response("This public page is view-only.", status_code=403)
             if path.startswith("/static/") or path in ("/healthz", "/manifest.webmanifest", "/sw.js"):
                 return await call_next(request)
         elif path in no_login or path.startswith(no_login_prefixes):
             return await call_next(request)
         with session_scope() as db:
-            if is_public(request):
-                request.state.viewer = auth.public_viewer(db)
+            if internet:
+                s = auth.session_for(db, request.cookies.get(auth.COOKIE, ""))
+                if s is not None and not s.user.is_admin:
+                    request.state.viewer = auth.viewer_for(db, s)
+                elif path in login_pages or path.startswith(login_optional):
+                    request.state.viewer = auth.ANON
+                elif request.method in ("GET", "HEAD") and (path in public_exact or path.startswith(public_prefixes)):
+                    request.state.viewer = auth.public_viewer(db)
+                else:
+                    return Response("This public page is view-only.", status_code=403)
             elif not auth.has_users(db):
                 request.state.viewer = auth.TEAM
                 refused = shared_password(request)
@@ -448,7 +469,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
     @app.post("/login", response_class=HTMLResponse)
     def login(request: Request, email: str = Form(default=""), password: str = Form(default=""),
               next: str = Form(default="/"), db: Session = Depends(get_session)):
-        who = request.client.host if request.client else ""
+        who = client_ip(request)
         keys = (f"ip:{who}", f"email:{auth.normal_email(email)}")
 
         def again(error: str, status: int, headers: dict | None = None):
@@ -461,13 +482,12 @@ def create_app(start_worker: bool = False) -> FastAPI:
         user = auth.authenticate(db, email, password[:auth.MAX_PASSWORD])
         if user is None:
             throttle.fail(*keys)
-            return again("That email and password don't match an account.", 401)
+            return again("That login and password don't match an account.", 401)
         return log_in(request, db, user, safe_next(next))
 
     def log_in(request: Request, db: Session, user: User, to: str) -> Response:
         """Start a session for this browser and send it on."""
-        who = request.client.host if request.client else ""
-        token = auth.start_session(db, user, who, request.headers.get("user-agent", ""))
+        token = auth.start_session(db, user, client_ip(request), request.headers.get("user-agent", ""))
         response = RedirectResponse(to, status_code=303)
         response.set_cookie(auth.COOKIE, token, max_age=int(auth.SESSION_IDLE.total_seconds()), httponly=True,
                             samesite="lax", secure=is_https(request))
@@ -599,10 +619,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
     @app.post("/forgot", response_class=HTMLResponse)
     def forgot(request: Request, email: str = Form(default=""), db: Session = Depends(get_session)):
         """Always the same answer, so it doesn't tell anyone which emails have an account."""
-        who = request.client.host if request.client else ""
+        who = client_ip(request)
         keys = (f"ip:{who}", f"email:{auth.normal_email(email)}")
         user = auth.user_by_email(db, email)
-        if not sends.wait(*keys) and user is not None and user.disabled_at is None and mail.configured():
+        if (not sends.wait(*keys) and user is not None and user.disabled_at is None and "@" in user.email
+                and mail.configured()):
             sends.fail(*keys)
             token = auth.start_reset(db, user)
             mail.send(user.email, "Set a new password for Apple Pi",

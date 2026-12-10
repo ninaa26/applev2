@@ -7,6 +7,7 @@ SENTINEL_DASHBOARD_PASSWORD. From then on every page asks for a login.
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -22,6 +23,11 @@ COOKIE = "ap_session"
 SESSION_IDLE = timedelta(days=30)  # a browser not used for this long is logged out
 TOUCH_EVERY = timedelta(hours=1)  # how often last_used_at is written, so reading a page isn't always a write
 MIN_PASSWORD, MAX_PASSWORD = 10, 200
+# A shared demo account may get a shorter, easy one, but only from the command line (add-user --short-password):
+# never through the website's own forms.
+MIN_DEMO_PASSWORD = 6
+# A username instead of an email, for a shared demo account: no password reset or invite emails reach it.
+USERNAME = re.compile(r"[a-z][a-z0-9._-]{2,39}")
 WRONG_LIMIT, WRONG_WINDOW_S = 10, 600  # 10 wrong passwords in 10 minutes locks that address and that account
 INVITE_DAYS = 7
 RESET_SENT = timedelta(hours=1)  # a reset link emailed to the account
@@ -44,14 +50,15 @@ def normal_email(email: str) -> str:
     return email.strip().lower()
 
 
-def hash_password(password: str) -> str:
-    check_password(password)
+def hash_password(password: str, short_ok: bool = False) -> str:
+    check_password(password, short_ok)
     return _hasher.hash(password)
 
 
-def check_password(password: str) -> None:
-    if len(password) < MIN_PASSWORD:
-        raise ValueError(f"Use at least {MIN_PASSWORD} characters.")
+def check_password(password: str, short_ok: bool = False) -> None:
+    least = MIN_DEMO_PASSWORD if short_ok else MIN_PASSWORD
+    if len(password) < least:
+        raise ValueError(f"Use at least {least} characters.")
     if len(password) > MAX_PASSWORD:
         raise ValueError(f"Use at most {MAX_PASSWORD} characters.")
 
@@ -60,18 +67,22 @@ def has_users(db: Session) -> bool:
     return db.scalar(select(User.id).limit(1)) is not None
 
 
+def is_username(login: str) -> bool:
+    return "@" not in login and USERNAME.fullmatch(login) is not None
+
+
 def add_user(db: Session, email: str, password: str, name: str = "", role: str | None = "owner",
-             farm_name: str = "", is_admin: bool = False) -> User:
+             farm_name: str = "", is_admin: bool = False, short_ok: bool = False) -> User:
     """Add a person, on the farm named (made if there is none by that name; the only farm if no name is
-    given and there is just one)."""
+    given and there is just one). `email` may be a username instead (see USERNAME)."""
     email = normal_email(email)
-    if "@" not in email or len(email) > 254:
-        raise ValueError(f"{email!r} isn't an email address.")
+    if not is_username(email) and ("@" not in email or len(email) > 254):
+        raise ValueError(f"{email!r} isn't an email address or a username (letters, digits, . _ -).")
     if db.scalar(select(User).where(User.email == email)):
         raise ValueError(f"{email} already has an account.")
     if role is not None and role not in ROLES:
         raise ValueError(f"Unknown role {role!r}: use one of {', '.join(ROLES)}.")
-    user = User(email=email, name=name.strip()[:80], password_hash=hash_password(password), is_admin=is_admin)
+    user = User(email=email, name=name.strip()[:80], password_hash=hash_password(password, short_ok), is_admin=is_admin)
     db.add(user)
     db.flush()
     if role is not None:
@@ -107,12 +118,12 @@ def new_farm(db: Session, name: str) -> Farm:
     return farm
 
 
-def set_password(db: Session, email: str, password: str, keep: str = "") -> User:
+def set_password(db: Session, email: str, password: str, keep: str = "", short_ok: bool = False) -> User:
     """A new password logs out every browser but the one with session id `keep`."""
     user = db.scalar(select(User).where(User.email == normal_email(email)))
     if user is None:
         raise ValueError(f"No account for {email}.")
-    user.password_hash = hash_password(password)
+    user.password_hash = hash_password(password, short_ok)
     for s in db.scalars(select(LoginSession).where(LoginSession.user_id == user.id, LoginSession.id != keep)):
         db.delete(s)
     return user
