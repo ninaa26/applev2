@@ -195,9 +195,10 @@ same as above, so they aren't repeated there). In Workbench Studio it's the Appl
   (5.4 mm above the board) across its whole width, and up to 21 mm (16 mm above the board) within the middle 27 mm.
 - The camera's mount: the four-walled one from the branch `claude/bold-wu-8b3405` (fit 0.20 mm a side, the best of
   the printed fit test; walls 1.2 mm). The module pops in from above and sits on the mount's lip, and two wings take
-  M2 screws into the two bosses on the floor; the mount's bottom hangs in a 12.1 × 13.1 mm hole in the floor. Its
-  print file is [`holder/camera_cover.stl`](holder/camera_cover.stl) (the same as that branch's `camera_cover.stl`);
-  the other loose parts are the ones above.
+  M2 screws into the two bosses on the floor; the mount's bottom hangs in a 12.1 × 13.1 mm hole in the floor. Here
+  the bosses are only 1.6 mm tall, as short as still gives an M2 screw 3 mm of thread (the boss and the floor under the
+  pilot), so the mount's wings sit 0.3 mm lower than on that branch: print [`holder/camera_cover.stl`](holder/camera_cover.stl),
+  not that branch's. The other loose parts are the ones above.
 - No print ramps: every peg (the camera cover's bosses, the ESP32's four posts) is a plain
   round post straight up from the floor. So the drawer can't print standing on its end plate as the bank's drawer
   does. Lying down it needs supports either way (the well hangs under the floor, the pegs and the riser stand on

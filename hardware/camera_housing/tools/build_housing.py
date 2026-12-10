@@ -241,6 +241,7 @@ def use_holder():
     POWER = "holder"
     global RAMPS
     RAMPS = False
+    CAM_MOUNT["boss_h"] = 1.6                                 # 1.6 + the floor's 1.4 under the pilot: 3 mm of M2 thread
     h = HOLDER
     BANK.update(size=h["size"], chamfer=h["chamfer"], port_y=(h["terminal"][0],) * 2, plug=h["wires"], stop=h["stop"],
                 rail=(0.0, 0.0, h["gap"]), end_gap=h["end_gap"])
@@ -742,11 +743,18 @@ def hole_down(x, y, z, d, depth):
     return cq.Workplane("XY").add(cq.Solid.makeCylinder(d / 2, depth, cq.Vector(x, y - depth, z), cq.Vector(0, 1, 0)))
 
 
+def cam_ear_y(p):
+    """The camera mount's wings' underside, the bosses' top: flush with the mount's top, or (`boss_h`, the 18650
+    drawer) as low as an M2 screw still gets 3 mm of thread, in the boss and the floor under it."""
+    c, top = CAM_MOUNT, p["floor"] + WALL
+    return top + c["boss_h"] if c.get("boss_h") else top + c["height"] - c["back_gap"] - c["ear"]
+
+
 def camera_mount(p):
     """The drawer's side of the camera's mount: the hole the mount's bottom hangs in (cut) and the two screw bosses
     its wings sit on (added), and their M2 pilots, to cut after the print ramps. Returns (hole, bosses, pilots)."""
     c, top, z = CAM_MOUNT, p["floor"] + WALL, p["cam_z"]
-    y_ear = top + c["height"] - c["back_gap"] - c["ear"]      # the wings' underside: the bosses' top
+    y_ear = cam_ear_y(p)                                      # the wings' underside: the bosses' top
     bosses, pilots = None, None
     for sx in (-1, 1):
         b = hole_down(sx * c["screw_x"], y_ear, z, 2 * c["boss"], y_ear - top + 0.01)
@@ -773,11 +781,11 @@ def camera_cover(p, ribs=True):
     d = ESP_MOUNT["dir"]                                      # the ribbon leaves toward the ESP32, over a lower wall
     drop = c["ribbon_drop"]
     cover = cover.cut(box(2 * inner, drop + 0.01, c["wall"] + 1, 0, y1 - drop / 2 + 0.005, z + d * (inner + (c["wall"] + 1) / 2 - 0.01)))
-    y_ear = y1 - c["ear"]
+    y_ear = cam_ear_y(p)
     for sx in (-1, 1):
         lobe = (box(c["screw_x"] - outer + 0.5, c["ear"], 2 * c["lobe"], sx * (outer - 0.5 + c["screw_x"]) / 2, y_ear + c["ear"] / 2, z)
-                .union(hole_down(sx * c["screw_x"], y1, z, 2 * c["lobe"], c["ear"])))
-        cover = cover.union(lobe).cut(hole_down(sx * c["screw_x"], y1 + 1, z, c["screw"], c["ear"] + 2))
+                .union(hole_down(sx * c["screw_x"], y_ear + c["ear"], z, 2 * c["lobe"], c["ear"])))
+        cover = cover.union(lobe).cut(hole_down(sx * c["screw_x"], y1 + 1, z, c["screw"], y1 + 2 - y_ear))
     if ribs:                                                  # crush ribs on all four walls
         h = y1 - top - 0.5
         hr = y1 - drop - top - 0.5
