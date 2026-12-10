@@ -715,3 +715,6 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-sw-h.possible,.ap-sw-key.possible{background:repeating-linear-gradient(135deg,#d9a441 0 4px,#c08a2c 4px 8px)}
 .ap-sw-h.no,.ap-sw-key.no{background:var(--rose)}
 .ap-sw-key{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin-left:var(--space-2)}
+.ap-nights td,.ap-nights th{padding:4px 6px;text-align:center;white-space:nowrap}
+.ap-nights th{text-align:left}
+.ap-nights td.cold{color:var(--warn);font-weight:600}

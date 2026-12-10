@@ -28,8 +28,8 @@ def _setup():
             card.installed_at = now - timedelta(days=30)
             for age in ages:
                 d = today - timedelta(days=age)
-                at = min(now - timedelta(minutes=5), datetime.combine(d, time(16, 0))) if age == 0 else \
-                    datetime.combine(d, time(16, 0))
+                # today's photo is always recent (a fixed hour in UTC is half a day old on an evening run)
+                at = now - timedelta(minutes=5) if age == 0 else datetime.combine(d, time(16, 0))
                 cap = Capture(trap_id=tid, card_id=card.id, uid=f"{tid}-{age}", captured_at=at, received_at=at,
                               image_path="x.jpg", status="processed", width=100, height=100)
                 db.add(cap)

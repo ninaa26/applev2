@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import alert_mail, alerts, daily_weather, newa, report, services, sprayweather, weather
+from .. import alert_mail, alerts, daily_weather, dusk, newa, report, services, sprayweather, weather
 from ..db import session_scope
 from ..models import Capture, Card, Detection, Event, Track, Trap, utcnow
 from ..settings import get_settings
@@ -358,7 +358,7 @@ def refresh_daily_weather() -> int:
     nearest NEWA station's days, for the second line on the chart."""
     n = 0
     for name, job in (("daily weather", daily_weather.refresh), ("NEWA station", newa.refresh),
-                      ("spray weather", sprayweather.refresh)):
+                      ("spray weather", sprayweather.refresh), ("dusk temperatures", dusk.refresh)):
         try:
             with session_scope() as db:
                 n += job(db)

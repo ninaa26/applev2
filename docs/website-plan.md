@@ -458,7 +458,7 @@ Done when: a camera that has missed two photos stands out before it goes fully s
 
 Things a weekly hand check cannot give. Each is shown as extra context and never changes a count by itself.
 
-- **The night of the first catch**, so the biofix is a date, not "sometime that week".
+- **The night of the first catch** (14a done: trap page, "When they arrived", with arrival hours, daytime flags and the temperature at each sunset), so the biofix is a date, not "sometime that week".
 - **When moths arrive**, by hour: CM and OFM fly around dusk, so daytime arrivals are flagged as likely
   other insects. The temperature at dusk on each night (CM barely flies below about 55 to 60°F).
 - **Size**: forewing length in millimetres from the photo, to help tell OFM (5.0–6.5 mm) from lesser

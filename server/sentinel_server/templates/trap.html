@@ -201,6 +201,25 @@
       <a class="ap-ui" href="/traps/{{ trap.id }}/liners">Every liner, and watch one fill</a>
     </section>
 
+    {% if arrived and (arrived.total or arrived.nights|selectattr('dusk_f', 'ne', none)|list) %}{% set ar = arrived %}
+    <section class="ap-card ap-stack" aria-labelledby="arrived-h" id="arrived" style="gap:var(--space-3)">
+      <h2 class="ap-subheading" id="arrived-h">When they arrived</h2>
+      {% if ar.first %}<p class="ap-body">First {{ SPECIES_LABELS[trap.lure]|lower }} of {{ ar.first.seen.year }}: {{ ar.first.when }}.</p>{% endif %}
+      {% if ar.slots %}<table class="ap-table ap-small"><thead><tr><th>Between photos</th><th class="num">Moths</th></tr></thead><tbody>
+        {% for slot, n, day in ar.slots %}<tr><td>{{ slot }}{% if day %} <span class="ap-badge warn">by day</span>{% endif %}</td><td class="num">{{ n }}</td></tr>{% endfor %}
+      </tbody></table>{% endif %}
+      {% if ar.nights|selectattr('dusk_f', 'ne', none)|list %}
+      <div class="ap-tablewrap"><table class="ap-table ap-small ap-nights" aria-label="The last {{ ar.nights|length }} evenings">
+        <tr><th scope="row">Evening of</th>{% for n in ar.nights %}<td>{{ n.day.strftime('%-m/%-d') }}</td>{% endfor %}</tr>
+        <tr><th scope="row">At sunset</th>{% for n in ar.nights %}<td{% if n.dusk_f is not none and n.dusk_f < 60 and trap.lure == 'CM' %} class="cold"{% endif %}>{{ '%.0f°'|format(n.dusk_f) if n.dusk_f is not none else '–' }}</td>{% endfor %}</tr>
+        <tr><th scope="row">Moths</th>{% for n in ar.nights %}<td>{{ n.moths or '' }}</td>{% endfor %}</tr>
+      </table></div>
+      {% if trap.lure == 'CM' %}<p class="ap-body ap-small">{{ 'All' if ar.cold == ar.nights|length else ar.cold }} of the last {{ ar.nights|length }} evenings were under 60 °F at sunset, when codling moth males barely fly{% if ar.cold >= 4 %}: a low catch then may be the weather, not fewer moths{% endif %}.</p>{% endif %}
+      {% endif %}
+      <p class="ap-caption">{% if ar.daytime %}{{ ar.daytime }} of {{ ar.total }} came in broad daylight, when {{ SPECIES_LABELS[trap.lure]|lower }} hardly flies: worth a look in <a href="/review">Review</a>, as they may be other insects. {% endif %}{% if trap.lure == 'CM' %}Codling moth mates and lays eggs in the four hours from about dusk (Michigan State University Extension). {% elif trap.lure == 'OFM' %}Oriental fruit moth flies in the two to three hours before sunset (Baker and Cardé 1979). {% endif %}Each moth came some time between the photo before and the one it first shows in. Counts don't change. Sunset temperatures are Open-Meteo's model, not a station.</p>
+    </section>
+    {% endif %}
+
     <section class="ap-card ap-stack" aria-labelledby="lure" id="lure" style="gap:var(--space-3)">
       <div class="ap-card-head" style="margin:0"><h2 class="ap-subheading">Lure</h2>{{ lure_badge(lure, short=true) }}</div>
       {% if lure.lure %}
