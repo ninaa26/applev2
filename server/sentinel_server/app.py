@@ -54,6 +54,7 @@ from . import (
     scouting,
     seasons,
     services,
+    size,
     sprays,
     sprayweather,
     thresholds,
@@ -2023,8 +2024,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
         items = []
         for t in services.pending_reviews(db, farms=viewer(request).farms)[:60]:
             det = db.scalar(select(Detection).where(Detection.track_id == t.id).order_by(Detection.det_conf.desc()))
-            items.append({"track": t, "det": det, "trap": db.get(Trap, det.capture.trap_id) if det else None})
-        return templates.TemplateResponse(request, "review.html", {"items": items})
+            trap = db.get(Trap, det.capture.trap_id) if det else None
+            items.append({"track": t, "det": det, "trap": trap,
+                          "mm": size.length_mm(settings.media_dir, det, trap) if det else None})
+        return templates.TemplateResponse(request, "review.html", {"items": items, "fits": size.fits,
+                                                                   "on_liner": size.ON_LINER, "size_source": size.SOURCE})
 
     return app
 

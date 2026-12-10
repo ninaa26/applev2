@@ -18,6 +18,7 @@
       {% else %}<span class="ap-subheading">Not classified yet</span>{% endif %}
     </div>
     <p class="ap-caption">{% if it.trap %}{{ it.trap.name or it.trap.id }}, {% endif %}first seen {{ t.first_seen_at|local('%b %-d, %H:%M') }}, in {{ t.n_seen }} photo{{ 's' if t.n_seen != 1 }}{% if t.review_status == 'auto' %}. Spot check of a label the model was sure of.{% endif %}</p>
+    {% if it.mm and t.n_insects == 1 %}{% set f = fits(it.mm) %}<p class="ap-small ap-size"><b>{{ '%.1f'|format(it.mm) }} mm</b> long on the liner{% if f %}: the size of {{ f|join(' or ') }}{% elif it.mm < on_liner[0][1] %}: smaller than oriental fruit moth usually is, so possibly lesser appleworm or another small moth{% else %}: bigger than these pests usually are{% endif %}.</p>{% endif %}
     {% if t.n_insects > 1 %}<div class="ap-callout warn ap-small">{{ icon('info') }}<p>Looks like {{ t.n_insects }} insects touching. Counted as {{ t.n_insects }}; change the number if that's wrong.</p></div>{% endif %}
     {% if can.act %}
     <form method="post" action="/tracks/{{ t.id }}/review" class="ap-stack" style="gap:var(--space-3);margin-top:auto">{{ csrf_field }}
@@ -42,4 +43,5 @@
 {% else %}
 <div class="ap-card ap-empty"><h2 class="ap-subheading">You're all caught up</h2><p class="ap-body">New insects the model is unsure of will show up here.</p><a class="ap-btn" href="/">Back to the orchard</a></div>
 {% endif %}
+<p class="ap-caption">Sizes are measured on the photo against the liner's 1 inch grid, tip to tip as the moth lies (wings and legs splay on the glue, so longer than its forewing). Compared with moths measured the same way on New York field liners: {% for n, lo, hi, med, k in on_liner %}{{ n }} {{ lo }}–{{ hi }} mm ({{ k }} moths){{ ', ' if not loop.last }}{% endfor %}. Few moths, and the ranges overlap, so size is a hint, not a label. Lesser appleworm, which comes to OFM lures, is smaller than OFM (forewing 4.0–5.5 mm against 5.0–6.5, <a href="{{ size_source }}" rel="noopener">Tortricids of Agricultural Importance</a>).</p>
 {% endblock %}
