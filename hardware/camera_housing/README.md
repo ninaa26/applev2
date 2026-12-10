@@ -52,6 +52,10 @@ The camera, the ESP32 and the power bank are mounted on the drawer:
   0.8 mm lower, and the ribbon leaves over it. Under the mount the floor has a rectangular hole, 12.8 × 13.8 mm (0.3 mm
   clear of the walls, 1 mm more on the ribbon's side); only the lip and the walls' bottom hang down in it. Print the
   mount with its flat top (the wings) on the bed.
+  To find the best fit on your printer, `tools/camera_fit_test.py` makes the same mount at fits of 0 to 0.40 mm a side
+  (inside 8.70 to 9.50 mm; the CAD uses 0.15), each with its fit engraved on the wall opposite the ribbon's
+  (`camera_mount_fit_test_P1P_PLA.3mf`: all eight on one P1P plate, about 25 min). Set `CAM_MOUNT["fit"]` to the one
+  that holds the camera firmly without forcing it, and rebuild.
 - ESP32 (the Freenove ESP32-S3 WROOM CAM, its dimensions from Freenove's STEP on the trap-camera branch): it lies on
   the camera's far side, its middle 48 mm from the camera (from 16.5 to 73.7 mm), toward the drawer's far end (until 2026-12-08 it was 64 mm out). It lies upside down, components down and header pins up into the cap, so
   every pin is free for the LED strips' Dupont jumper plugs and nothing goes through the drawer's floor (the space
