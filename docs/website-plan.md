@@ -461,8 +461,10 @@ Things a weekly hand check cannot give. Each is shown as extra context and never
 - **The night of the first catch** (14a done: trap page, "When they arrived", with arrival hours, daytime flags and the temperature at each sunset), so the biofix is a date, not "sometime that week".
 - **When moths arrive**, by hour: CM and OFM fly around dusk, so daytime arrivals are flagged as likely
   other insects. The temperature at dusk on each night (CM barely flies below about 55 to 60°F).
-- **Size**: forewing length in millimetres from the photo, to help tell OFM (5.0–6.5 mm) from lesser
-  appleworm (4.0–5.5 mm) and CM (6.5–11 mm). Shown to the reviewer.
+- **Size** (14b done): length in millimetres from the photo, shown to the reviewer. Moths on a liner measure
+  far longer than their forewing (OFM 5.0–6.5 mm, lesser appleworm 4.0–5.5, CM 6.5–11, TortAI), so the page
+  compares with moths measured the same way on the Cornell field liners (OFM 8.1–11.8 mm, CM 12.5–17.8,
+  OBLR 13.4–22.6, Dec 10 2026).
 - **Share of the flight so far**, against degree days, per trap, which separates overlapping second and
   third flights.
 - **Male or female** on CM-DA liners: noted as possible later; needs sharper photos than we have.
