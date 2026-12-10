@@ -177,7 +177,9 @@ same as above, so they aren't repeated there). In Workbench Studio it's the Appl
   top 3.4 mm under the floor's underside and its bottom 7.7 mm below the cap's edges, inside the trap's roof. The
   well holds it (0.6 mm each side), with two 4 mm corner stops in front (outside the eyelets) and the end plate
   behind; no rails and no strap. Its side walls lean in near the top to follow the opening, with 0.6 mm to spare.
-  The floor's underside steps down to it at 45° from 17.8 to 42.2 mm along, and the LED strips step down with it.
+  The floor's underside steps down to it at 45° from 17.8 to 42.2 mm along, and the LED strips step down with it;
+  the triangle between the floor and that slope is closed at each side by a wall set in to 18.6 mm from the middle,
+  where the gussets leave room right up to the floor.
 - The buck: the HW-155 (LM2596 CC/CV, 48.5 × 23 mm, from its STEP), flat over the camera's cover from −4.9 to
   43.7 mm along the trap, its IN end toward the holder and OUT toward the ESP32, the board 6.9 mm above the floor
   (2 mm over the cover's screw heads). Its four corner holes are the IN+/IN−/OUT+/OUT− pads, so nothing screws

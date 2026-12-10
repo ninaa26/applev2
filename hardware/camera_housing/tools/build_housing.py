@@ -1431,6 +1431,12 @@ def bank_well(p, z1):
         for sx in (-1, 1):
             well = well.union(zbox(*sorted((sx * half, sx * xo)), p["floor"] - w["depth"] + 0.01, top, z_in - 0.01, z1 + 0.01))
         well = well.intersect(hatch_room(p))
+        # the triangles under the floor in front of the well (between the floor and the sloping underside) closed at
+        # each side by a wall set in to where the hatch's gussets leave room all the way up to the floor
+        x1 = HOLDER["hatch_slope"][0] - HOLDER["margin"]
+        for sx in (-1, 1):
+            tri = yz_solid(under_band(p, zr - 0.01, z_in + 0.01, -0.01, w["depth"] + WALL), *sorted((sx * x1, sx * (x1 - w["wall"]))))
+            well = well.union(tri.intersect(zbox(-60, 60, 0, p["floor"] + 0.01, -300, 300)))
     return well, cut_floor
 
 
