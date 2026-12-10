@@ -226,6 +226,16 @@ class Correction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class WeatherHours(Base):
+    """The hourly forecast for one trap place (sprayweather.py), replaced on each refresh."""
+
+    __tablename__ = "weather_hours"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    place: Mapped[str] = mapped_column(String(40), unique=True)  # daily_weather.place: "lat,lon" to 2 decimals
+    fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    hours: Mapped[list] = mapped_column(JSON, default=list)  # [{t, temp_f, rh, wind, gust, rain_mm, rain_pct}]
+
+
 class WeatherDay(Base):
     """Daily max/min air temperature, from the trap's own sensor or an imported NEWA station file."""
 

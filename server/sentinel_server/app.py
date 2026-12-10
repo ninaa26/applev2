@@ -54,6 +54,7 @@ from . import (
     seasons,
     services,
     sprays,
+    sprayweather,
     thresholds,
     weather,
 )
@@ -1279,7 +1280,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "scout": scouting.for_block(db, block, services.local_date(utcnow()).year),
             "scout_reading": scouting.reading, "scout_share": scouting.share, "scout_summary": scouting.summary,
             "sprays": sprays.for_block(db, block), "targets": sprays.TARGETS, "spray_why": sprays.why,
-            "spray_until": sprays.until,
+            "spray_until": sprays.until, "sw": sprayweather.for_block(db, block),
         }, status_code=status_code)
 
     @app.post("/blocks/{block_id}/sprays", response_class=HTMLResponse)

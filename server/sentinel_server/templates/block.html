@@ -102,6 +102,23 @@
     </div>
   </section>
 
+  <section class="span-12 ap-card ap-stack" id="spray-weather" aria-labelledby="sw-h">
+    <h2 class="ap-subheading" id="sw-h">Spray weather, next 48 hours</h2>
+    {% if sw.days %}
+    <p class="ap-body">{% if sw.fine %}Fine to spray: {% for a, b in sw.fine %}{{ a.strftime('%a %-I %p') }} to {{ b.strftime('%-I %p' if b.date() == a.date() else '%a %-I %p') }}{{ ', ' if not loop.last }}{% endfor %}.{% else %}No run of two fine hours in a row in the next two days.{% endif %}</p>
+    <div class="ap-sw" role="list">
+      {% for day, hs in sw.days %}
+      <div class="ap-sw-day" role="listitem"><span class="ap-label">{{ day.strftime('%a %b %-d') }}</span>
+        <div class="ap-sw-hours">{% for h in hs %}<span class="ap-sw-h {{ h.state }}" style="grid-column:{{ h.at.hour + 1 }}" title="{{ h.at.strftime('%-I %p') }}: {{ {'fine': 'fine', 'possible': 'possible', 'no': 'not advised'}[h.state] }}{% if h.why %} ({{ h.why|join('; ') }}){% endif %}{% if h.wind is not none %}. Wind {{ '%.0f'|format(h.wind) }} mph{% if h.gust is not none %}, gusts {{ '%.0f'|format(h.gust) }}{% endif %}{% endif %}{% if h.temp_f is not none %}, {{ '%.0f'|format(h.temp_f) }}°F{% endif %}"><i>{{ h.at.strftime('%-I%p')|lower if h.at.hour % 3 == 0 else '' }}</i></span>{% endfor %}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% if sw.other %}<ul class="ap-list ap-small">{% for state, a, b, why in sw.other %}<li><span>{{ a.strftime('%a %-I %p') }}{% if b - a > timedelta(hours=1) %} to {{ b.strftime('%-I %p' if b.date() == a.date() else '%a %-I %p') }}{% endif %}</span><span>{{ 'Not advised' if state == 'no' else 'Possible' }}: {{ why|join(', ') }}</span></li>{% endfor %}</ul>{% endif %}
+    <p class="ap-caption"><span class="ap-sw-key fine"></span> fine <span class="ap-sw-key possible"></span> possible <span class="ap-sw-key no"></span> not advised. Limits from Oregon State Extension's <a href="https://extension.oregonstate.edu/sites/default/files/documents/em8934.pdf" rel="noopener">Reduce pesticide drift</a> (EM 8934): wind 2 to 9 mph, under 70 °F, humidity over 40%; under 2 mph the air may be still enough for an inversion. Rain, or a 50% chance of it, is not advised. Wind is Open-Meteo's forecast at 10 m, fetched {{ sw.fetched.strftime('%b %-d') }}: check it at the sprayer, and the label comes first.</p>
+    {% elif sw.have_place %}<p class="ap-body ap-muted">No hourly forecast fetched yet; it comes with the next weather refresh.</p>
+    {% else %}<p class="ap-body ap-muted">Place a trap of this block on the map to get spray weather for it.</p>{% endif %}
+  </section>
+
   <section class="span-12 ap-card ap-stack" id="sprays" aria-labelledby="sprays-h">
     <div class="ap-card-head" style="margin:0"><h2 class="ap-subheading" id="sprays-h">Sprays</h2>
     {% if can.act %}<details class="ap-pop">
