@@ -1649,7 +1649,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     @app.get("/traps/{trap_id}", response_class=HTMLResponse)
     def trap_page(trap_id: str, request: Request, period: str = "30", mode: str = "daily", start: str = "",
-                  end: str = "", db: Session = Depends(get_session)):
+                  end: str = "", try_on: str = "", try_days: str = "", db: Session = Depends(get_session)):
         trap = own_trap(db, request, trap_id)
         if trap.kind == "hub":  # no photos or liner: its status and its cameras
             cameras = [{"trap": t, "health": services.trap_health(db, t)}
@@ -1685,7 +1685,32 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "events": events, "names": {} if v.public else who_names(db, events), "note_kinds": services.NOTE_KINDS,
             "farm_traps": [t for t in services.camera_traps(db, frozenset({trap.farm_id}) if trap.farm_id else None)
                            if t.id != trap_id],
+            **({"covers": [], "trial": {}} if v.public else spray_cover(db, trap, try_on, try_days)),
         })
+
+    def spray_cover(db: Session, trap: Trap, try_on: str, try_days: str) -> dict:
+        """This season's sprays for the trap's pest laid over its stages, and a spray only being thought about."""
+        today = services.local_date(utcnow())
+        mine = [sp for sp in sprays.for_trap(db, trap) if sp.on.year == today.year]
+        trial: dict[str, Any] = {"on": today, "days": 14, "text": ""}
+        try:
+            if try_on:
+                trial["on"] = date.fromisoformat(try_on)
+            if try_days:
+                trial["days"] = min(max(int(try_days), 1), sprays.MAX_LASTS)
+        except ValueError:
+            trial["text"] = "Give a date and a number of days."
+        if not (mine or try_on):
+            return {"covers": [], "trial": trial}
+        stages = chart.season_stages(db, trap, today)
+        covers = []
+        for sp in mine:
+            last = sprays.until(sp) or sp.on
+            covers.append((sp, chart.coverage_text(chart.coverage(stages, sp.on, last), sp.on, last, stages)))
+        if try_on and not trial["text"]:
+            last = trial["on"] + timedelta(days=trial["days"] - 1)
+            trial["text"] = chart.coverage_text(chart.coverage(stages, trial["on"], last), trial["on"], last, stages)
+        return {"covers": covers, "trial": trial}
 
     @app.get("/traps/{trap_id}/liners", response_class=HTMLResponse)
     def trap_liners(trap_id: str, request: Request, db: Session = Depends(get_session)):

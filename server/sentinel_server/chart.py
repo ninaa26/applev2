@@ -463,3 +463,54 @@ def _temp_band(chart: Chart, x, day_w: float, y0: float, h: float) -> dict:
         shapes.append({"forecast": fc, "d": "M" + " L".join(top + foot) + " Z"})
     return {"y": y0, "h": h, "shapes": shapes, "hi": hi_t, "lo": lo_t, "hi_y": ty(hi_t), "lo_y": ty(lo_t),
             "range": (min(lows), max(highs))}
+
+
+# What a spray covered (stage 13c): the days a product lasts laid over the stage strip, for each spray on a block
+# and for a spray only being thought about ("what if").
+
+@dataclass
+class Covered:
+    name: str
+    start: date  # the stage's first and last day (the last may be projected or still running)
+    end: date
+    days: int  # how many of its days the spray covers
+    whole: bool
+
+
+def season_stages(db: Session, trap: Trap, today: date | None = None) -> list[tuple[date, date, str]]:
+    """The trap's stages from its biofix to the end of the degree-day projection."""
+    today = today or local_date(utcnow())
+    status = phenology_status(db, trap) or {}
+    biofix = status.get("biofix")
+    if not biofix:
+        return []
+    return build(db, trap, biofix, today).stages
+
+
+def coverage(stages: list[tuple[date, date, str]], first: date, last: date) -> list[Covered]:
+    """The stages the days first..last overlap, and by how many days."""
+    out = []
+    for a, b, name in stages:
+        lo, hi = max(a, first), min(b, last)
+        if lo <= hi:
+            out.append(Covered(name, a, b, (hi - lo).days + 1, first <= a and b <= last))
+    return out
+
+
+def coverage_text(cov: list[Covered], first: date, last: date, stages: list[tuple[date, date, str]]) -> str:
+    if not stages:
+        return "No biofix yet, so no stages to lay it over."
+    if not cov:
+        return (f"{first:%b %-d} to {last:%b %-d} falls outside the stages worked out so far "
+                f"({stages[0][0]:%b %-d} to {stages[-1][1]:%b %-d}).")
+    def part(c: Covered) -> str:
+        name = c.name if c.name[0].isdigit() else c.name.lower()
+        if c.end == stages[-1][1]:  # the stage still running: its end is only where the projection stops
+            return f"{name} ({c.days} day{'s' if c.days != 1 else ''} of it so far, from {c.start:%b %-d})"
+        return (f"{name} ({'all' if c.whole else f'{c.days} of'} {(c.end - c.start).days + 1} days, "
+                f"{c.start:%b %-d} to {c.end:%b %-d})")
+    parts = [part(c) for c in cov]
+    text = "Covers " + (", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]) + "."
+    if last > stages[-1][1]:
+        text += f" Past {stages[-1][1]:%b %-d} the degree days aren't known yet."
+    return text

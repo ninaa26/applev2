@@ -115,6 +115,23 @@
       </ul>
       {% endif %}
 
+      {% if pheno.biofix and not public %}
+      <div class="ap-stack" id="spray-cover" style="gap:var(--space-2)">
+        <span class="ap-label">Sprays against the stages</span>
+        {% for sp, text in covers %}<p class="ap-body ap-small"><b>{{ sp.product }}</b>, {{ sp.on.strftime('%b %-d') }}{% if sp.lasts_days %}, {{ sp.lasts_days }} days{% endif %}: {{ text }}</p>{% endfor %}
+        {% if not covers %}<p class="ap-caption">No sprays for {{ SPECIES_LABELS[trap.lure]|lower }} in this block this season.{% if trap.block %} Add them on <a href="/blocks/{{ trap.block.id }}#sprays">{{ trap.block.name }}</a>.{% endif %}</p>{% endif %}
+        <form class="ap-whatif" method="get" action="/traps/{{ trap.id }}#spray-cover">
+          <span class="ap-caption">What if a spray went on</span>
+          <input type="date" name="try_on" value="{{ trial.on }}" aria-label="Spray day">
+          <span class="ap-caption">lasting</span>
+          <input name="try_days" inputmode="numeric" pattern="[0-9]*" value="{{ trial.days }}" size="3" aria-label="Days it lasts">
+          <span class="ap-caption">days?</span>
+          <button class="ap-btn sm" type="submit">Show</button>
+        </form>
+        {% if trial.text %}<p class="ap-body ap-small" role="status">{{ trial.text }}</p>{% endif %}
+      </div>
+      {% endif %}
+
       <div>
         <span class="ap-label">Biofix</span>
         <p class="ap-body">{% if pheno.biofix %}{{ pheno.biofix.strftime('%B %-d, %Y') }}{% else %}Not set yet{% endif %}</p>
