@@ -224,7 +224,10 @@ applepie.tech.
 
 Two shared demo logins live there (Dec 2026): `demo`, an owner on the first farm, which holds the real hub
 and cameras and is the one the public sees; and `farmer1`, an owner on "Cornell orchard, 2026 season
-(sample)", made by `server/tools/sample_season.py` from the Geneva 2026 weekly cards. Both have short
+(sample)", made by `server/tools/sample_season.py` from the Geneva 2026 weekly cards and the team Drive
+cards: six traps on three blocks drawn over real orchard rows, a scout and a consultant, sprays, scouting and
+the season's alerts (rebuild it with `--replace`). To show a day in the middle of a season, build a copy
+with `--until` and serve it under `server/tools/as_of.py` at that day. Both have short
 passwords, which only the command line allows (`add-user NAME --short-password`); anyone who knows one can
 change that farm, so keep real growers' farms off those logins. The tunnel's
 settings are in `/etc/cloudflared/config.yml` (`sudo systemctl status cloudflared`; `cloudflared tunnel
