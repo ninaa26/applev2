@@ -8,13 +8,15 @@
 <meta name="theme-color" content="#332923" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="/static/apple-pi-favicon.svg" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/svg+xml" href="/static/apple-pi-favicon-dark.svg" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono&display=swap">
 <link rel="stylesheet" href="/static/app.css?v={{ CSS_V }}">
 {% block head %}{% endblock %}
 </head>
-<body class="ap">
+<body class="ap" data-at="{{ now_local().strftime('%a %b %-d, %-I:%M %p') }}">
 {% macro farm_switcher(cls='ap-farm') -%}
 <form class="{{ cls }}" method="post" action="/farm">{{ csrf_field }}<input type="hidden" name="next" value="{{ request.url.path }}">
   <label class="ap-field"><span>Farm</span><select name="farm_id" onchange="this.form.submit()">{% for id, name in viewer.choices %}<option value="{{ id if id is not none else '' }}"{{ ' selected' if id == viewer.farm_id }}>{{ name }}</option>{% endfor %}</select></label>
@@ -67,5 +69,14 @@
   </main>
 </div>
 {% endif %}
+<div class="ap-offline" id="offline" role="status" hidden>No signal: this is the page as it was on <b></b>.</div>
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+(function () {
+  const bar = document.getElementById("offline");
+  function show() { bar.querySelector("b").textContent = document.body.dataset.at; bar.hidden = navigator.onLine && !document.body.dataset.kept; }
+  addEventListener("online", show); addEventListener("offline", show); show();
+})();
+</script>
 </body>
 </html>

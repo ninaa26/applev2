@@ -476,6 +476,12 @@ Things a weekly hand check cannot give. Each is shown as extra context and never
 A manifest and icons so it installs from the browser, the last-seen Orchard page when there is no signal
 in the orchard, sampling counts saved on the phone until there is signal, and push alerts.
 
+15a done: the manifest and home-screen icons (`server/tools/make_icons.sh`), and a service worker that keeps
+every page opened and shows it when the server can't be reached, with a banner giving when it was from
+(a page never opened lists the ones kept). Logging out clears them. Service workers need HTTPS, so this works
+on applepie.tech and localhost, not on the tailnet's plain http address. Next: sampling counts saved on the
+phone (15b), push alerts (15c), counting an ordinary card from a phone photo (15d).
+
 - **Count an ordinary card with the phone**: photograph a sticky liner from a trap with no camera and get
   the same count, so every trap on the farm can be in one record (Trapview).
 
