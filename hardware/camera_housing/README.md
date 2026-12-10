@@ -199,6 +199,11 @@ same as above, so they aren't repeated there). In Workbench Studio it's the Appl
   the bosses are only 1.6 mm tall, as short as still gives an M2 screw 3 mm of thread (the boss and the floor under the
   pilot), so the mount's wings sit 0.3 mm lower than on that branch: print [`holder/camera_cover.stl`](holder/camera_cover.stl),
   not that branch's. The other loose parts are the ones above.
+  Its wings run up to the walls' top, so it prints flat, upside down. To try the camera deeper or shallower in it,
+  `tools/camera_depth_test.py` makes the same mount with its walls 3.1, 3.5, 4.3, 4.7 and 5.1 mm over the lip (the
+  standard one is 3.9), each engraved with its depth.
+- The LED strips' rails are 1 mm wider than the strip here (`LED["slot_extra"]`): the pedestals and noses at the far
+  end, and the cutouts they go up through. The inner walls under the floor stay where the camera's view needs them.
 - No print ramps: every peg (the camera cover's bosses, the ESP32's four posts) is a plain
   round post straight up from the floor. So the drawer can't print standing on its end plate as the bank's drawer
   does. Lying down it needs supports either way (the well hangs under the floor, the pegs and the riser stand on

@@ -241,6 +241,7 @@ def use_holder():
     POWER = "holder"
     global RAMPS
     RAMPS = False
+    LED["slot_extra"] = 1.0                                   # the LED rails 1 mm wider than the strips (2026-12-09)
     CAM_MOUNT["boss_h"] = 1.6                                 # 1.6 + the floor's 1.4 under the pilot: 3 mm of M2 thread
     h = HOLDER
     BANK.update(size=h["size"], chamfer=h["chamfer"], port_y=(h["terminal"][0],) * 2, plug=h["wires"], stop=h["stop"],
@@ -783,8 +784,9 @@ def camera_cover(p, ribs=True):
     cover = cover.cut(box(2 * inner, drop + 0.01, c["wall"] + 1, 0, y1 - drop / 2 + 0.005, z + d * (inner + (c["wall"] + 1) / 2 - 0.01)))
     y_ear = cam_ear_y(p)
     for sx in (-1, 1):
-        lobe = (box(c["screw_x"] - outer + 0.5, c["ear"], 2 * c["lobe"], sx * (outer - 0.5 + c["screw_x"]) / 2, y_ear + c["ear"] / 2, z)
-                .union(hole_down(sx * c["screw_x"], y_ear + c["ear"], z, 2 * c["lobe"], c["ear"])))
+        et = y1 - y_ear                                      # up to the walls' top, so the mount prints flat upside down
+        lobe = (box(c["screw_x"] - outer + 0.5, et, 2 * c["lobe"], sx * (outer - 0.5 + c["screw_x"]) / 2, y_ear + et / 2, z)
+                .union(hole_down(sx * c["screw_x"], y_ear + et, z, 2 * c["lobe"], et)))
         cover = cover.union(lobe).cut(hole_down(sx * c["screw_x"], y1 + 1, z, c["screw"], y1 + 2 - y_ear))
     if ribs:                                                  # crush ribs on all four walls
         h = y1 - top - 0.5
@@ -930,7 +932,7 @@ def led_geometry(p):
     x_leg = lambda y: leg_in - (y - p["bottom"]) / math.tan(t)   # noqa: E731  the clip's inner leg, inside face
     e = LED
     slot_in = e["inner"]
-    slot_out = slot_in + e["width"] + 2 * e["clear"]
+    slot_out = slot_in + e["width"] + 2 * e["clear"] + e.get("slot_extra", 0.0)   # (`slot_extra`: room past the strip)
     x_wall = slot_out + e["wall"]                             # the outer wall's outer face
     assert x_wall <= x_leg(p["floor"]) - e["leg_room"], "the strip doesn't fit inside the clips' inner legs"
     tray_end = -p["length"] / 2 + WALL + HATCH["slide"]
@@ -938,7 +940,7 @@ def led_geometry(p):
     bend = math.pi * (e["nose"] + 0.2)                          # along the PCB's middle
     s_under = e["flat"] + bend                                  # where the strip reaches the floor's underside
     z_end = z_nose + e["count"] * e["pitch"] - s_under
-    return dict(x_wall=x_wall, slot=(slot_in, slot_out), mid=(slot_in + slot_out) / 2, z=(z_nose, z_end),
+    return dict(x_wall=x_wall, slot=(slot_in, slot_out), mid=slot_in + e["clear"] + e["width"] / 2, z=(z_nose, z_end),
                 depth=e["arm"], notch=e["thick"] + 0.5,
                 z_nose=z_nose, s_under=s_under, tray_end=tray_end,
                 y_back_top=p["floor"] + 2 * e["nose"])
