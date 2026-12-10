@@ -43,17 +43,15 @@ front end ramps up over 4 mm so the drawer finds its way in. Checked by sliding 
 
 The camera, the ESP32 and the power bank are mounted on the drawer:
 
-- Camera: the OV5640 module, measured: a base 8.7 × 8.7 × 4.1 mm with a Ø4.5 mm lens centred on it, 4.7 mm overall. It sits
-  lens down at 147.3 mm. Under it the floor is cut out as an 8.8 mm square (the inside edge of the cover's groove), and
-  the module's corners rest on a triangular ledge in each corner of the square, 2.2 mm along each edge (since
-  2026-12-09; before that it sat on a solid floor). The ledges' undersides follow the old countersink (Ø5.2 at the top,
-  widening at 62° off vertical), so they stay outside the 120° view. Round it goes a cover (`camera_cover.stl`) on
-  three sides only: it's open on the ribbon's side and open at the back, so a heatsink can go on the module. There's room
-  for one with plenty of height, 43 mm to the ridge. The walls stop 0.2 mm short of the module's back, so a heatsink wider
-  than the module can sit on it. They hug the module, with crush ribs on all three that bite 0.15 mm, and key 0.6 mm into
-  a groove in the floor. Two lobes take M2 × 5 self-tapping screws into bosses on the floor. So the camera can't slide or
-  turn. Only the crush ribs keep it from lifting, so a heatsink's thermal tape doesn't need to hold it, but add a dab of
-  silicone where the base meets the walls if it's loose. Print the cover with its lobes flat on the bed.
+- Camera: the OV5640 module, measured: a base 8.7 × 8.7 × 4.1 mm with a Ø4.5 mm lens centred on it, 4.7 mm overall. Since
+  2026-12-09 its mount (`camera_cover.stl`) does all the holding and placing: a sleeve with four walls that the module
+  pops into from above, with crush ribs on all four that bite 0.15 mm. A 0.8 mm lip round the sleeve's bottom holds the
+  base at the floor's top (147.3 mm), with a 6 mm square opening for the lens, wide enough for the 120° view. A wing each
+  side takes an M2 × 5 self-tapping screw into a boss on the floor, 9.6 mm from the lens. The walls and wings stop
+  0.2 mm short of the module's back, so a heatsink of any size sits flat on the back. The wall on the ribbon's side is
+  0.8 mm lower, and the ribbon leaves over it. Under the mount the floor has a rectangular hole, 12.8 × 13.8 mm (0.3 mm
+  clear of the walls, 1 mm more on the ribbon's side); only the lip and the walls' bottom hang down in it. Print the
+  mount with its flat top (the wings) on the bed.
 - ESP32 (the Freenove ESP32-S3 WROOM CAM, its dimensions from Freenove's STEP on the trap-camera branch): it lies on
   the camera's far side, its middle 48 mm from the camera (from 16.5 to 73.7 mm), toward the drawer's far end (until 2026-12-08 it was 64 mm out). It lies upside down, components down and header pins up into the cap, so
   every pin is free for the LED strips' Dupont jumper plugs and nothing goes through the drawer's floor (the space

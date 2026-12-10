@@ -102,13 +102,13 @@ RAIL = dict(clear=0.3, lip=1.5, lip_t=2.0, lead=4.0)
 ROOM = 3.0                     # wiggle room around what goes inside
 # The mounts on the drawer. The camera (OV5640 module, measured: base 8.7 x 8.7 x 4.1, a Ø4.5 lens centred on it standing
 # `lens_out` proud, 4.7 overall, its ribbon leaving one side in the plane of its back) sits lens down with its base on the
-# floor's top and its lens in a countersunk hole whose sides (62 deg off vertical) stay outside the 120 deg view. Round
-# it goes a cover on three sides only: open on the ribbon's side, and open at the back for a heatsink. Its walls stop
-# `back_gap` short of the module's back, so a heatsink wider than the module can sit on it. They hug the module (crush
-# ribs on all three bite `rib` into it) and key into a groove in the floor, and lobes on the side walls take M2 screws
-# into two bosses on the floor. So the camera can't slide or turn; the crush ribs alone keep it from lifting.
+# floor's top. Since 2026-12-09 the mount alone holds and places it: a sleeve with four walls that the module pops
+# into from above (crush ribs on all four bite `rib` into it), a `lip` round its bottom that the base sits on, with a
+# `lip_open` square opening for the lens, and a wing each side that takes an M2 screw into a boss on the floor. The
+# walls and wings stop `back_gap` short of the module's back, so a heatsink of any size sits flat on it; the wall on
+# the ribbon's side is `ribbon_drop` lower, for the ribbon. The floor has a rectangular hole the mount's bottom hangs in.
 CAM_MOUNT = dict(module=8.7, height=4.1, lens_d=4.5, lens_out=0.6, fit=0.15, wall=1.6, back_gap=0.2, rib=0.15, rib_w=1.0,
-                 key=0.6, key_gap=0.2, key_room=0.1, ledge=2.2, glass=1.8, aperture=0.5, land=0.4, cone=62.0,
+                 lip=0.8, lip_open=6.0, ribbon_drop=0.8, hole_room=0.3, hole_ribbon=1.0, glass=1.8, cone=62.0,
                  screw_x=9.6, lobe=3.0, ear=2.0, boss=2.8, pilot=1.6, screw=2.4, skin=0.6)
 # The ESP32 (Freenove ESP32-S3 WROOM CAM) lies upside down: components down, its header pins pointing up into the cap,
 # so every pin is free for a Dupont plug (the LED strips' wires) and nothing goes through the drawer's floor. It rests
@@ -660,71 +660,60 @@ def hole_down(x, y, z, d, depth):
 
 
 def camera_mount(p):
-    """The drawer's side of the camera's mount: the groove the cover's sleeve keys into (cut) and the two screw bosses
-    (added), and their M2 pilots, to cut after the print ramps. Returns (groove, bosses, pilots)."""
+    """The drawer's side of the camera's mount: the hole the mount's bottom hangs in (cut) and the two screw bosses
+    its wings sit on (added), and their M2 pilots, to cut after the print ramps. Returns (hole, bosses, pilots)."""
     c, top, z = CAM_MOUNT, p["floor"] + WALL, p["cam_z"]
-    inner = c["module"] / 2 + c["fit"]                        # the sleeve's inside, half
-    outer = inner + c["wall"]
-    lo, hi = inner - c["key_room"], outer + c["key_room"]
-    groove = (cq.Workplane("XY").box(2 * hi, c["key"] + 0.01, 2 * hi).cut(cq.Workplane("XY").box(2 * lo, 1, 2 * lo))
-              .translate((0, top - c["key"] / 2 + 0.005, z)))
-    d = ESP_MOUNT["dir"]                                      # no groove on the ribbon's side, where there's no wall
-    groove = groove.cut(cq.Workplane("XY").box(2 * hi + 2, 2, hi).translate((0, top, z + d * (lo + hi / 2))))
-    y_ear = top + c["height"] - c["back_gap"] - c["ear"]      # the lobes' underside: the bosses' top
+    y_ear = top + c["height"] - c["back_gap"] - c["ear"]      # the wings' underside: the bosses' top
     bosses, pilots = None, None
     for sx in (-1, 1):
         b = hole_down(sx * c["screw_x"], y_ear, z, 2 * c["boss"], y_ear - top + 0.01)
         h = hole_down(sx * c["screw_x"], y_ear + 0.01, z, c["pilot"], y_ear - top + WALL - c["skin"])
         bosses = b if bosses is None else bosses.union(b)
         pilots = h if pilots is None else pilots.union(h)
-    return groove, bosses, pilots
+    return camera_hole(p), bosses, pilots
 
 
 def camera_cover(p, ribs=True):
-    """The cover round the camera: three walls with crush ribs and two screw lobes, open at the back and on the ribbon's side."""
+    """The camera's mount (since 2026-12-09): a sleeve with four walls that the module pops into from above, a lip
+    round its bottom that the module's base sits on (the lens through it), and a wing each side with an M2 screw hole
+    onto a boss on the floor. The wings and walls stop `back_gap` short of the module's back, so a heatsink of any size
+    sits flat on the back. The wall on the ribbon's side is `ribbon_drop` lower, so the ribbon leaves over it."""
     c, top, z = CAM_MOUNT, p["floor"] + WALL, p["cam_z"]
     inner = c["module"] / 2 + c["fit"]
     outer = inner + c["wall"]
-    y0 = top - c["key"] + c["key_gap"]                       # the walls' bottom, in the floor's groove
-    y1 = top + c["height"] - c["back_gap"]                   # their top, just short of the module's back
+    y0 = top - c["lip"]                                       # the lip's bottom, down in the floor's hole
+    y1 = top + c["height"] - c["back_gap"]                   # the top, just short of the module's back
     box = lambda dx, dy, dz, x, y, zz: cq.Workplane("XY").box(dx, dy, dz).translate((x, y, zz))   # noqa: E731
-    cover = box(2 * outer, y1 - y0, 2 * outer, 0, (y0 + y1) / 2, z).cut(box(2 * inner, y1 - y0 + 1, 2 * inner, 0, (y0 + y1) / 2, z))
-    d = ESP_MOUNT["dir"]                                      # the ribbon leaves toward the ESP32: nothing on that side
-    cover = cover.cut(box(2 * outer + 1, y1 - y0 + 1, c["wall"] + 1, 0, (y0 + y1) / 2, z + d * (inner + (c["wall"] + 1) / 2)))
+    cover = box(2 * outer, y1 - y0, 2 * outer, 0, (y0 + y1) / 2, z).cut(box(2 * inner, y1 - top + 0.01, 2 * inner, 0, (top + y1) / 2 + 0.005, z))
+    li = c["lip_open"] / 2
+    cover = cover.cut(box(2 * li, c["lip"] + 1, 2 * li, 0, y0 + c["lip"] / 2, z))
+    d = ESP_MOUNT["dir"]                                      # the ribbon leaves toward the ESP32, over a lower wall
+    drop = c["ribbon_drop"]
+    cover = cover.cut(box(2 * inner, drop + 0.01, c["wall"] + 1, 0, y1 - drop / 2 + 0.005, z + d * (inner + (c["wall"] + 1) / 2 - 0.01)))
     y_ear = y1 - c["ear"]
     for sx in (-1, 1):
         lobe = (box(c["screw_x"] - outer + 0.5, c["ear"], 2 * c["lobe"], sx * (outer - 0.5 + c["screw_x"]) / 2, y_ear + c["ear"] / 2, z)
                 .union(hole_down(sx * c["screw_x"], y1, z, 2 * c["lobe"], c["ear"])))
         cover = cover.union(lobe).cut(hole_down(sx * c["screw_x"], y1 + 1, z, c["screw"], c["ear"] + 2))
-    if ribs:                                                  # crush ribs on all three walls
+    if ribs:                                                  # crush ribs on all four walls
         h = y1 - top - 0.5
-        for x, zz, wx, wz in ((-inner + c["rib"], 0, 2 * c["rib"], c["rib_w"]), (inner - c["rib"], 0, 2 * c["rib"], c["rib_w"]),
-                              (0, -d * (inner - c["rib"]), c["rib_w"], 2 * c["rib"])):
-            cover = cover.union(box(wx, h, wz, x, top + 0.5 + h / 2, z + zz))
+        hr = y1 - drop - top - 0.5
+        for x, zz, wx, wz, hh in ((-inner + c["rib"], 0, 2 * c["rib"], c["rib_w"], h), (inner - c["rib"], 0, 2 * c["rib"], c["rib_w"], h),
+                                  (0, -d * (inner - c["rib"]), c["rib_w"], 2 * c["rib"], h),
+                                  (0, d * (inner - c["rib"]), c["rib_w"], 2 * c["rib"], hr)):
+            cover = cover.union(box(wx, hh, wz, x, top + 0.5 + hh / 2, z + zz))
     return cover
 
 
 def camera_hole(p):
-    """The hole under the lens: a straight land `land` deep at the floor's top (so its rim isn't a knife edge to print),
-    wide enough that the 120 deg view from the glass's edge clears it, then a countersink widening downward."""
-    c, top = CAM_MOUNT, p["floor"] + WALL
-    r0 = max(c["glass"] + c["aperture"], c["glass"] + c["land"] * math.tan(math.radians(60)) + 0.1)
-    r1 = r0 + (WALL + 1 - c["land"]) * math.tan(math.radians(c["cone"]))
-    land = cq.Solid.makeCylinder(r0, c["land"] + 0.01, cq.Vector(0, top - c["land"], p["cam_z"]), cq.Vector(0, 1, 0))
-    cone = cq.Solid.makeCone(r1, r0, WALL + 1 - c["land"] + 0.01, cq.Vector(0, top - WALL - 1, p["cam_z"]), cq.Vector(0, 1, 0))
-    hole = cq.Workplane("XY").add(land).union(cq.Workplane("XY").add(cone))
-    # Since 2026-12-09 the floor under the module is cut out as a square, as wide as the groove's inside edge, and the
-    # module rests on a triangular ledge in each corner (`ledge` along each edge). The countersink above still trims
-    # their undersides, so the view is what it was.
-    half = c["module"] / 2 + c["fit"] - c["key_room"]
-    s = c["ledge"]
-    square = cq.Workplane("XY").box(2 * half, WALL + 2, 2 * half).translate((0, top - WALL / 2, p["cam_z"]))
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            tri = (cq.Workplane("XZ").polyline([(sx * half, sz * half), (sx * (half - s), sz * half), (sx * half, sz * (half - s))])
-                   .close().extrude(-(WALL + 0.02)).translate((0, top - WALL - 0.01, p["cam_z"])))
-            square = square.cut(tri)
-    return hole.union(square)
+    """The hole in the floor under the camera (since 2026-12-09): a rectangle `hole_room` clear of the mount's walls
+    all round and `hole_ribbon` longer on the ribbon's side, so the mount alone places the camera. Only the mount's lip
+    and the walls' bottom hang down in it; the lip's opening keeps the lens's 120 deg view clear."""
+    c, top, z = CAM_MOUNT, p["floor"] + WALL, p["cam_z"]
+    half = c["module"] / 2 + c["fit"] + c["wall"] + c["hole_room"]
+    d = ESP_MOUNT["dir"]
+    za, zb = sorted((z - d * half, z + d * (half + c["hole_ribbon"])))
+    return cq.Workplane("XY").box(2 * half, WALL + 2, zb - za).translate((0, top - WALL / 2, (za + zb) / 2))
 
 
 def esp32_frame(p):
