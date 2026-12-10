@@ -12,6 +12,7 @@ from sentinel_server import auth, cli, services
 from sentinel_server.app import create_app
 from sentinel_server.db import session_scope
 from sentinel_server.models import LoginSession, Review, Track, User
+from sentinel_server.settings import get_settings
 
 PASSWORD = "correct horse battery"
 
@@ -84,6 +85,24 @@ def test_a_view_only_link_from_the_internet_needs_no_login():
         assert client.get("/", headers=funnel).status_code == 200
         assert client.get("/manage", headers=funnel).status_code == 403
         assert client.get("/account", headers=funnel).status_code == 403
+
+
+def test_the_cloudflare_tunnel_and_the_sites_own_address_are_the_internet(monkeypatch):
+    """applepie.tech comes through a Cloudflare Tunnel: view-only like Funnel, by its headers or by its name."""
+    _people(("owner@farm.test", "owner"))
+    with TestClient(create_app()) as client:
+        tunnel = {"CF-Connecting-IP": "203.0.113.9", "CF-Ray": "8f00000000000000-BOS"}
+        assert client.get("/", headers=tunnel).status_code == 200
+        for path in ("/manage", "/account", "/login", "/review"):
+            assert client.get(path, headers=tunnel).status_code == 403, path
+        assert client.post("/login", headers=tunnel, data={"email": "owner@farm.test",
+                                                           "password": PASSWORD}).status_code == 403
+        assert client.post("/api/v1/captures", headers=tunnel).status_code == 403  # traps use the tailnet
+        monkeypatch.setattr(get_settings(), "public_url", "https://applepie.tech")
+        for host in ("applepie.tech", "www.applepie.tech", "APPLEPIE.TECH:443"):
+            assert client.get("/manage", headers={"Host": host}).status_code == 403, host
+        assert client.get("/", headers={"Host": "applepie.tech"}).status_code == 200
+        assert client.get("/manage", headers={"Host": "apple-pi-server:8000"}).status_code != 403  # the tailnet
 
 
 def test_forms_need_the_session_secret():
