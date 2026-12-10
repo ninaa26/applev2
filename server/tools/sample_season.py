@@ -36,6 +36,10 @@ farm of this name that this script made (every trap's id starts with CU), keepin
 
 The real photos and weather make it look like a season; arrival days, lures, sprays, scouting and people are
 invented. Nothing is ever sent to the traps it makes: their keys are random and thrown away.
+
+It is safe to run beside a live server: it commits a liner at a time and never holds the database while it
+works on photos or downloads, so the cameras' uploads get in between. A run that stops partway leaves part of
+a farm; run it again with --replace.
 """
 
 from __future__ import annotations
@@ -240,9 +244,13 @@ def fetch_weather(db: Session, until: date | None) -> None:
     --until, the week after that day from the archive stands in for the forecast."""
     for attempt in range(3):  # a long history download sometimes times out; what was stored is kept
         try:
-            print(f"weather: {daily_weather.refresh(db)} days from Open-Meteo, {newa.refresh(db)} from NEWA")
+            n = daily_weather.refresh(db)
+            db.commit()
+            print(f"weather: {n} days from Open-Meteo, {newa.refresh(db)} from NEWA")
+            db.commit()
             break
         except Exception as e:  # noqa: BLE001
+            db.commit()  # keep what came in
             print(f"weather not fetched ({e}){', trying again' if attempt < 2 else ''}")
     else:
         print("no weather now, so no season alerts: the worker fetches it later, but run this again for the alerts")
@@ -286,6 +294,7 @@ def replay_alerts(db: Session, traps: list[Trap], first: date, last: date, tz: Z
                              quiet=f.on < day - timedelta(days=alerts.RECENT_DAYS), at=now))
                 made += 1
             db.flush()
+        db.commit()
     return made
 
 
@@ -318,6 +327,7 @@ def main(argv=None) -> int:
     init_db()
     with session_scope() as db:
         people = replace_farm(db, args.farm, settings.media_dir) if args.replace else []
+        db.commit()
         if db.scalar(select(Farm).where(Farm.name == args.farm)):
             raise SystemExit(f"{args.farm!r} is already there (--replace deletes it first)")
         farm = Farm(name=args.farm, public=False)
@@ -366,12 +376,8 @@ def main(argv=None) -> int:
             unsure, caps = {"n": 0}, []
             for put_in, out_on, c in plan:
                 still_in = out_on > cutoff
-                card = Card(trap_id=tid, installed_at=utc(put_in, 10, tz), lure=pest,
-                            removed_at=None if still_in else utc(out_on, 10, tz))
-                db.add(card)
-                db.flush()
-                db.add(Event(trap_id=tid, farm_id=farm.id, kind="new_card", payload={"note": ""}, at=card.installed_at,
-                             user_id=who()))
+                # The photos first, then the liner's rows, committed together: SQLite holds its write lock from
+                # the first row to the commit, and on a live server the cameras' uploads wait on it.
                 img = load(args.photos / c["photo"])
                 fx = img.shape[1] / c["size"][0]  # boxes were measured on the full-size photo
                 ox, oy = 0, 0
@@ -392,7 +398,7 @@ def main(argv=None) -> int:
                     if arrives <= cutoff:
                         insects.append({"box": box, "species": pest if label in MOTHS else label, "conf": conf,
                                         "arrives": arrives})
-                liner_caps = []
+                shots = []
                 for day in (d for d in days if d <= cutoff):
                     at = utc(day, PHOTO_HOUR, tz) + timedelta(seconds=rnd.randint(20, 200))
                     rel = Path(tid) / f"{at:%Y/%m/%d}" / f"{at:%Y%m%dT%H%M%SZ}_{tid}.jpg"
@@ -408,16 +414,22 @@ def main(argv=None) -> int:
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     cv2.imwrite(str(dest), frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
                     age = (day - start).days
-                    cap = Capture(trap_id=tid, card_id=card.id, uid=rel.stem, captured_at=at, received_at=at + timedelta(minutes=1),
+                    shots.append((day, dict(trap_id=tid, uid=rel.stem, captured_at=at, received_at=at + timedelta(minutes=1),
                                   image_path=str(rel), width=w, height=h, wake_reason="scheduled",
                                   temp_c=round(rnd.uniform(12, 22), 1), rh=round(rnd.uniform(60, 92)),
                                   battery_v=round(4.12 - 0.0012 * age + rnd.uniform(-0.01, 0.01), 2), status="processed",
                                   processed_at=at + timedelta(minutes=2), model_version=MODEL,
                                   meta={"device": {"last_error": None, "rssi": RSSI[tid] + rnd.randint(-4, 4),
-                                                   "sw_version": "0.3.4"}})
-                    db.add(cap)
-                    liner_caps.append((day, cap))
-                    photos += 1
+                                                   "sw_version": "0.3.4"}})))
+                card = Card(trap_id=tid, installed_at=utc(put_in, 10, tz), lure=pest,
+                            removed_at=None if still_in else utc(out_on, 10, tz))
+                db.add(card)
+                db.flush()
+                db.add(Event(trap_id=tid, farm_id=farm.id, kind="new_card", payload={"note": ""}, at=card.installed_at,
+                             user_id=who()))
+                liner_caps = [(day, Capture(card_id=card.id, **kw)) for day, kw in shots]
+                db.add_all(cap for _, cap in liner_caps)
+                photos += len(liner_caps)
                 db.flush()
                 caps += liner_caps
                 for i in insects:
@@ -444,6 +456,7 @@ def main(argv=None) -> int:
                                       reviewer=next((u.name for u in hands if u.id == checker), ""),
                                       created_at=min(seen[0].captured_at + timedelta(hours=rnd.randint(10, 36)),
                                                      end_at or datetime.max)))
+                db.commit()
             last_at = end_at or caps[-1][1].received_at
             trap.last_seen_at = last_at
             t = last_at - timedelta(days=5)
@@ -469,8 +482,9 @@ def main(argv=None) -> int:
                                .order_by(Event.id.desc()))
                 if ev is not None:
                     ev.at = c.at
-        db.flush()
+        db.commit()  # no lock held while downloading
         fetch_weather(db, args.until)
+        db.commit()
         n_alerts = replay_alerts(db, made, min(p[0][0] for p in plans.values()), cutoff, tz)
         if owner:  # what's older than the last few days has been looked at
             for a in db.scalars(select(Alert).where(Alert.farm_id == farm.id, Alert.at < utc(cutoff, 0, tz) - timedelta(days=3))):
