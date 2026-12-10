@@ -164,35 +164,44 @@ are in git history: the small cap of its own 83° slope, commit a77e579; a gambr
 
 ### The 18650 drawer (`--power holder`, 2026-12-09)
 
-A second drawer for the same printed cap, powered by two 18650 cells in series instead of the power bank:
-`build_housing.py --power holder` writes it to [`holder/`](holder) (`drawer.stl`, `housing.glb`, `housing.json`, and
-`drawer.step`, which at 7.7 MB isn't committed: rebuild it; the cap, camera cover, clamps and pull tab are the same as
-above, so they aren't repeated there). In Workbench Studio it's the Apple Pi assembly "Camera trap (18650 + buck)".
+A second drawer for the same printed cap, powered by two 18650 cells in series instead of the power bank, laid out
+as on the bench (perfboard, ESP32, buck, holder from the far end to the hatch): `build_housing.py --power holder`
+writes it to [`holder/`](holder) (`drawer.stl`, `housing.glb`, `housing.json`, [`sections.png`](holder/sections.png),
+and `drawer.step`, which at 7.7 MB isn't committed: rebuild it; the cap, camera cover, clamps and pull tab are the
+same as above, so they aren't repeated there). In Workbench Studio it's the Apple Pi assembly "Camera trap (18650 + buck)".
 
-- The holder: a 2 × 18650 holder, 76 × 41 × 19 mm (from its STEP), both leads at one end. At 41 mm wide it can't lie
-  flat (its top corners would hit the hatch's frame), so it stands on its side, open face toward −x, its leads'
-  end toward the camera, in the bank's cradle (the same rails, corner stops and strap round two bridges; the strap
-  also keeps the cells in) from 47.4 to 123.4 mm along the trap. For the strap over its top to pass the frame the
-  well is 21.5 mm deep (the holder's bottom at 125.8 mm, 6.8 mm below the cap's edges, inside the trap's roof),
-  as wide as the bank's (16.6 mm from the middle inside), and closed under the end plate. The floor's underside
-  steps down to it at 45° from 20.7 to 42.2 mm along, and the LED strips step down with it; nothing under the floor
-  is in the camera's view (checked against its view: nothing past 0.81 along or 0.73 across, as a slope of depth).
-  To swap the cells: pull the drawer, open the strap, lift the holder out on its leads.
+- The holder: a 2 × 18650 holder, 76 × 41 × 19 mm (from its STEP), both leads from two eyelets on one end. It lies
+  flat, open face up (the cells change in place), leads toward the camera, from 47.4 to 123.4 mm along the trap.
+  At 41 mm wide it only passes the hatch low down: under the floor the opening is 19.2 mm from the middle at the
+  floor's underside and widens 0.65 mm per mm down (the frame's gussets), so it sits in a well 24.4 mm deep, its
+  top 3.4 mm under the floor's underside and its bottom 7.7 mm below the cap's edges, inside the trap's roof. The
+  well holds it (0.6 mm each side), with two 4 mm corner stops in front (outside the eyelets) and the end plate
+  behind; no rails and no strap. Its side walls lean in near the top to follow the opening, with 0.6 mm to spare.
+  The floor's underside steps down to it at 45° from 17.8 to 42.2 mm along, and the LED strips step down with it.
 - The buck: the HW-155 (LM2596 CC/CV, 48.5 × 23 mm, from its STEP), flat over the camera's cover from −4.9 to
   43.7 mm along the trap, its IN end toward the holder and OUT toward the ESP32, the board 6.9 mm above the floor
-  (2 mm over the cover's screw heads; its top at 166.6 mm, 1.9 mm inside the hatch's opening). Its four corner holes
-  are the IN+/IN−/OUT+/OUT− pads, so nothing screws through them: it sits on four posts under its corners, inside
-  the pads (the two at the camera end moved 4 mm in to clear the cover's screw lobes, the one beside the trimpots'
-  pins a 1.1 mm fin), stuck down with 0.8 mm foam tape. Solder its wires onto the pads from above. To get at the
-  camera, peel the buck off.
+  (2 mm over the cover's screw heads). Its four corner holes are the IN+/IN−/OUT+/OUT− pads, so nothing screws
+  through them: it sits on a solid rectangular riser (from the camera cover's far side to the board's far end, with a
+  pocket for the trimpots' pins; the board's camera end overhangs the cover) in a seat, a 1.2 mm rim standing 1 mm
+  up round its far end and sides, stuck down with 0.8 mm foam tape. Solder its wires onto the pads from above. To
+  get at the camera, peel the buck off.
+- The perfboard: cut to 36.5 × 31 mm (from 41 × 31), flat at the far end where the radio was, from −116.3 to
+  −79.8 mm along (between the LED clamp's pedestal and the ESP32's clamps), on four round 3 mm posts 2.5 mm high
+  and foam tape. What's on it has to pass the hatch with the drawer: parts up to 10.3 mm above the floor (5.4 mm
+  above the board) across its whole width, and up to 21 mm (16 mm above the board) within the middle 27 mm.
+- No print ramps: every peg (the camera cover's bosses, the ESP32's four posts, the perfboard's posts) is a plain
+  round post straight up from the floor. So the drawer can't print standing on its end plate as the bank's drawer
+  does. Lying down it needs supports either way (the well hangs under the floor, the pegs and the riser stand on
+  it); the orientation isn't worked out yet.
 - Wiring: the holder's + and − to the buck's IN+ and IN− (up the 3.6 mm gap in front of the holder), the buck's
-  OUT+ and OUT− to the ESP32's 5V and GND and to the LED strips' 5 V and GND pads, as the bank's lead did. Set the
-  buck to 5.0 V with nothing connected before wiring the ESP32, and turn its current limit up (or the ESP32 resets
-  when Wi-Fi transmits). The cells have no cut-off here: use protected cells or add a 2S protection board.
-- Checked by the build: all 17 checks (the drawer clear of the cap and sliding out 300 mm with everything on it, the
-  buck clear of the camera, its cover, the ribbon and the ESP32, and its posts clear of the cover). Not checked:
-  printing it (the posts and the deep well are new), and the real holder and buck (measure them: some HW-155 boards'
-  trimpots overhang the board's edge, allowed for up to 26 mm across).
+  OUT+ and OUT− to the ESP32's 5V and GND and to the LED strips' 5 V and GND pads. Set the buck to 5.0 V with nothing
+  connected before wiring the ESP32, and turn its current limit up (or the ESP32 resets when Wi-Fi transmits). The
+  cells have no cut-off here: use protected cells or add a 2S protection board.
+- Checked by the build: all 18 checks (the drawer clear of the cap and sliding out 300 mm with everything on it, the
+  buck clear of the camera, its cover, the ribbon and the ESP32, the perfboard clear of the ESP32 and the clamps).
+  Checked separately: 3,953 rays from the lens to a grid over the whole card (174 × 198 mm) all reach it, past the
+  drawer, the well, the LED strips and the cap. Not checked: printing it, and the real holder, buck and perfboard
+  (measure them: some HW-155 boards' trimpots overhang the board's edge, allowed for up to 26 mm across).
 
 ## Why it's this shape
 

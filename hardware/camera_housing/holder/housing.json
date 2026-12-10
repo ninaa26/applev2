@@ -71,7 +71,8 @@
   "camera and ESP32 sit in their mounts without overlapping them": true,
   "a Dupont plug fits on every pin": true,
   "the buck clears the camera, its cover, the ribbon and the ESP32": true,
-  "the buck's posts clear the camera's cover and its bosses": true,
+  "the buck's riser clears the camera's cover and its bosses": true,
+  "the perfboard clears the ESP32, its clamps and the LED clamp": true,
   "the bulkhead and the whip sit in the boss": true,
   "drawer slides out with everything on it, a plug on every pin": true,
   "ribbon reaches the socket": true,
@@ -276,20 +277,20 @@
  "bank": {
   "size": [
    76.0,
-   19.0,
-   41.0
+   41.0,
+   19.0
   ],
   "chamfer": 1.0,
   "rail": [
-   8.0,
-   2.0,
+   0.0,
+   0.0,
    0.6
   ],
   "lead": 1.5,
   "stop": [
-   8.5,
+   14.0,
    2.0,
-   2.5
+   4.0
   ],
   "end_gap": 0.6,
   "strap": [
@@ -304,13 +305,13 @@
    0.4
   ],
   "port_y": [
-   10.5,
-   30.5
+   10.45,
+   10.45
   ],
   "plug": [
-   8.0,
+   26.0,
    6.0,
-   2.5
+   3.0
   ],
   "z": [
    47.4,
@@ -318,24 +319,23 @@
   ],
   "strap_z": 85.4,
   "staple_x": [
-   17.4,
-   19.9
+   23.9,
+   26.4
   ],
   "port_to_camera_cover": 41.3,
-  "wall_room_at_shoulder": 8.61,
-  "roof_room_over_strap": 8.37,
+  "wall_room_at_shoulder": 10.03,
+  "roof_room_over_strap": 9.78,
   "well": {
-   "depth": 21.5,
+   "depth": 24.4,
    "wall": 1.6,
    "front_room": 1.0,
-   "half_min": 16.6,
-   "half_inside": 16.6,
+   "half_inside": 21.1,
    "z_inside": 43.8,
    "underside_steps_down": [
-    20.7,
+    17.8,
     42.2
    ],
-   "bottom_y": 123.8
+   "bottom_y": 120.9
   }
  },
  "power": {
@@ -343,20 +343,31 @@
   "holder": {
    "size": [
     76.0,
-    19.0,
-    41.0
+    41.0,
+    19.0
    ],
    "chamfer": 1.0,
-   "depth": 21.5,
-   "terminal_y": [
-    10.5,
-    30.5
+   "depth": 24.4,
+   "gap": 0.6,
+   "terminal": [
+    10.45,
+    10.0
    ],
    "wires": [
-    8.0,
+    26.0,
     6.0,
-    2.5
-   ]
+    3.0
+   ],
+   "stop": [
+    14.0,
+    2.0,
+    4.0
+   ],
+   "hatch_slope": [
+    19.2,
+    0.645
+   ],
+   "margin": 0.6
   },
   "buck": {
    "pcb": [
@@ -370,6 +381,10 @@
    "tape": 0.8,
    "screw_room": 2.0,
    "room": 0.2,
+   "seat": [
+    1.2,
+    1.0
+   ],
    "posts": [
     [
      6.5,

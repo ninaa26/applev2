@@ -197,17 +197,31 @@ RADIO_ON = False
 # buck has no room at the far end (33 mm between the LED strips' ends and the ESP32), so it rides on four standoffs
 # between the camera and the well, over the camera's cover, its input end toward the holder and its output toward
 # the ESP32.
+# Since 2026-12-09 (the layout Nina laid out on the bench) the holder lies flat, open face up, so the cells change in
+# place: at 41 wide it only passes the hatch low down, where the opening widens under the floor (the frame's
+# gussets), so it sits in a well `depth` deep with its top 3 mm under the floor's underside. The well's side walls
+# lean in near the top to follow the opening (`hatch_slope`: its half-width at the floor's underside and how fast it
+# widens downward, measured from the cap, less `margin`). No rails and no strap: the well holds it (`gap` each side),
+# two low corner stops in front, the end plate behind. Its wires leave the two eyelets on the camera end (`terminal`:
+# their height up the holder and how far out from its middle), into the gap in front of it.
 POWER = "bank"
-HOLDER = dict(size=(76.0, 19.0, 41.0), chamfer=1.0, depth=21.5, terminal_y=(10.5, 30.5), wires=(8.0, 6.0, 2.5))
+RAMPS = True                   # print ramps under the mounts (off for the holder's drawer: its pegs go straight down)
+HOLDER = dict(size=(76.0, 41.0, 19.0), chamfer=1.0, depth=24.4, gap=0.6, terminal=(10.45, 10.0), wires=(26.0, 6.0, 3.0),
+              stop=(14.0, 2.0, 4.0), hatch_slope=(19.2, 0.645), margin=0.6)
+# The perfboard (the LED and sensor wiring; 31 x 41, cut down to `board`): flat at the far end, where the radio
+# was, between the LED clamp's thumbscrew and the ESP32's clamps, long side along the trap, on four corner posts
+# (`post`: square, high) and foam tape (`tape`). What's on it has to pass the hatch with the drawer: parts up to
+# `low` above the floor across its whole width, and up to `high` within the middle `mid` (a header with plugs on).
+PERF = dict(board=(36.5, 31.0, 1.6), z=(-116.3, -79.8), post=(3.0, 2.5), tape=0.8, low=10.3, high=21.0, mid=27.0)
 # The buck, from its STEP (vendor/LM2596 CC CV Regulator.step): a 48.5 x 23 mm board 1.2 thick (its underside 0.6
 # below the model's origin), parts to 11.77 above the origin, the trimpots' pins and solder 1.63 below it. Its four
-# corner holes are the IN+, IN-, OUT+ and OUT- pads, so nothing screws through them: it sits on four posts under its
-# corners, just inside the pads (`posts`: along from the board's middle, across from it), stuck down with a strip of
-# foam tape (`tape` thick). `posts`: each one's x from, x to, and z from, z to, from the board's middle; at the far end
-# two under its corners, at the camera end two clear of the camera cover's screw lobes, the one beside the trimpots'
-# pins a thin fin between them and the cover. `envelope`: the room kept for it across (the trimpots overhang the
-# board's edge on some boards); `screw_room`: over the camera cover's screw heads; `room`: to the well's front.
-BUCK = dict(pcb=(48.5, 23.0, 1.2), under=1.03, top=12.37, envelope=26.0, tape=0.8, screw_room=2.0, room=0.2,
+# corner holes are the IN+, IN-, OUT+ and OUT- pads, so nothing screws through them: it sits on a solid rectangular
+# riser (from the camera cover's far side to the board's far end; its camera end overhangs the cover), stuck down with
+# foam tape (`tape` thick), in a seat: a rim `seat` (thickness, height past the board's underside) round its far end and
+# sides. `envelope`: the room kept for it across (the trimpots overhang the board's edge on some boards);
+# `screw_room`: over the camera cover's screw heads; `room`: to the well's front and round the board in its seat.
+# (`posts`: the four posts it stood on before the riser, unused.)
+BUCK = dict(pcb=(48.5, 23.0, 1.2), under=1.03, top=12.37, envelope=26.0, tape=0.8, screw_room=2.0, room=0.2, seat=(1.2, 1.0),
             posts=((6.5, 11.3, 19.0, 20.6), (-11.3, -6.5, 19.0, 20.6), (6.4, 11.3, -16.0, -13.0), (-7.5, -6.4, -16.0, -13.0)),
             pins=((-10.6, -7.6), (-10.0, 18.3)))
 # (pins: the trimpots' pins and solder under the board, across from the middle and along from it, with 0.5 mm to spare;
@@ -221,9 +235,25 @@ def use_holder():
     """Switch the drawer to the 18650 holder and the buck (the cradle and well code is the bank's, re-sized)."""
     global POWER
     POWER = "holder"
-    BANK.update(size=HOLDER["size"], chamfer=HOLDER["chamfer"], port_y=HOLDER["terminal_y"], plug=HOLDER["wires"])
-    WELL["depth"] = HOLDER["depth"]
-    WELL["half_min"] = 16.6                                   # as wide as the bank's: the LED strips run under it
+    global RAMPS
+    RAMPS = False
+    h = HOLDER
+    BANK.update(size=h["size"], chamfer=h["chamfer"], port_y=(h["terminal"][0],) * 2, plug=h["wires"], stop=h["stop"],
+                rail=(0.0, 0.0, h["gap"]))
+    WELL["depth"] = h["depth"]
+
+
+def hatch_room(p):
+    """In holder mode, a prism (along z) of the room the hatch leaves under the floor, less HOLDER's margin: the well
+    is cut down to it."""
+    x0, k = HOLDER["hatch_slope"]
+    m, top = HOLDER["margin"], p["floor"]
+    ys = [top - d for d in (0, 5, 10, 20, 30, 45)]
+    pts = [((x0 - m) + k * (top - 0.2 - y), y) for y in ys]
+    right = list(reversed(pts))                               # from the bottom up to the floor's underside
+    prof = [(-right[0][0], right[0][1])] + right + [(60, top + 0.01), (60, top + 40), (-60, top + 40), (-60, top + 0.01)]
+    prof += [(-x, y) for x, y in reversed(right)][:-1]
+    return cq.Workplane("XY").polyline(prof).close().extrude(600).translate((0, 0, -300))
 # The 900 MHz radio (docs/radio-range.md): a Waveshare Core1262-HF (SX1262), its numbers from Waveshare's STEP
 # (vendor/SX1262LoRaNode.STEP, not in git: a 22 x 19 x 1.6 mm blue board, a shield can 13 x 20.6 to 3.27 mm and its
 # printing 0.1 proud, which the bar rests on, an IPEX
@@ -603,6 +633,8 @@ def print_ramps(features, top, step):
     side: the drawer prints standing on its end plate (+z down), so a post's or a boss's +z face would hang off the
     floor. The features moved down and along by the same amount, a step at a time, so each layer sits 45 deg over the
     one below."""
+    if not RAMPS:
+        return features
     bb = features.val().BoundingBox()
     out = features
     for k in range(1, int(math.ceil((bb.ymax - top) / step)) + 1):
@@ -786,7 +818,11 @@ def esp32_mount(p):
         part = ledge.union(box(*X(*m["stop"]), top, back + 0.5, zc - end, zc + end))
         for sz in (-1, 1):
             Z = lambda z0, z1, sz=sz: (min(zc + sz * z0, zc + sz * z1), max(zc + sz * z0, zc + sz * z1))   # noqa: E731
-            part = part.union(box(*X(*m["post"]), top, back, *Z(p0, p1)))
+            if RAMPS:
+                part = part.union(box(*X(*m["post"]), top, back, *Z(p0, p1)))
+            else:                                             # a round peg, straight down, as wide as the square one
+                part = part.union(hole_down(sx * sum(m["post"]) / 2, back, zc + sz * (p0 + p1) / 2,
+                                            min(m["post"][1] - m["post"][0], m["post_len"]), back - top + 0.01))
         add = part if add is None else add.union(part)
     # the pocket for the components (their lowest, the USB-C shells, `lift` below... less the floor's top), and the groove
     # the ribbon runs in under the module, from where it dips below the floor's top to the socket
@@ -1312,6 +1348,12 @@ def bank_cradle(p):
     rh, rt, rg = b["rail"]
     hw = b["size"][1] / 2
     xi, xo = hw + rg, hw + rg + rt
+    if POWER == "holder":                                     # the well's walls hold it; just the two corner stops
+        add = None
+        for sx in (-1, 1):
+            q = zbox(*sorted((sx * b["stop"][0], sx * (xi + 0.01))), top - 0.01, top + b["stop"][2], z0 - b["end_gap"] - b["stop"][1], z0 - b["end_gap"])
+            add = q if add is None else add.union(q)
+        return add
     sx0, sx1, y_win, y_beam, zw0, zw1 = bank_staples(p)
     leg = b["staple"][1]
     z_end = p["length"] / 2 - HATCH["hood"] - HATCH["plate"]   # the rails run on into the end plate
@@ -1382,11 +1424,11 @@ def bank_well(p, z1):
     hollow = zbox(-half, half, p["floor"] - w["depth"] + WALL, top + 1, z_in, z1 + 0.01)
     cut_floor = zbox(-half, half, p["floor"] - 0.01, top + 1, z_in, z1 + 0.01)
     well = block.cut(hollow)
-    if half > BANK["size"][1] / 2 + BANK["rail"][2] + BANK["rail"][1] + 0.01:
-        # wider than the rails (the holder's): its own side walls, from its floor up to the main floor's top (the
-        # bank's rails are its walls)
+    if POWER == "holder":
+        # the holder's own side walls (the bank's rails are its walls), cut back to the room the hatch leaves
         for sx in (-1, 1):
             well = well.union(zbox(*sorted((sx * half, sx * xo)), p["floor"] - w["depth"] + 0.01, top, z_in - 0.01, z1 + 0.01))
+        well = well.intersect(hatch_room(p))
     return well, cut_floor
 
 
@@ -1401,15 +1443,42 @@ def buck_frame(p):
 
 
 def buck_mount(p):
-    """The buck's four posts (to add), their tops a tape's thickness under the board; nothing to cut."""
+    """The buck's seat (to add): a solid rectangular riser under the board, from the camera cover's far side to the
+    board's far end, its top a tape's thickness under the board, with a pocket for the trimpots' pins and a rim
+    (`seat`: its thickness, and how high it stands round the board's edge) round the far end and both sides, so the
+    board drops into it. The board's camera end overhangs the cover. Nothing to cut."""
     b = BUCK
     y, zm = buck_frame(p)
     top = p["floor"] + WALL
-    add = None
-    for x0, x1, z0, z1 in b["posts"]:
-        s = zbox(x0, x1, top - 0.01, y - b["tape"], zm + z0, zm + z1)
-        add = s if add is None else add.union(s)
+    L, w, t = b["pcb"]
+    rt, rh = b["seat"]
+    zc = camera_cover(p, ribs=False).val().BoundingBox().zmax + b["room"] + 0.3
+    z1 = zm + L / 2
+    xr = w / 2 + b["room"]
+    riser = zbox(-xr, xr, top - 0.01, y - b["tape"], zc, z1)
+    (x0, x1), (pz0, pz1) = b["pins"]
+    riser = riser.cut(zbox(x0, x1, y - b["tape"] - b["under"] - 0.5, y, zm - pz1, zm - pz0))
+    rim = zbox(-xr - rt, xr + rt, top - 0.01, y + rh, zc, z1 + b["room"] + rt).cut(zbox(-xr, xr, top - 1, y + rh + 1, zc - 1, z1 + b["room"]))
+    add = riser.union(rim)
+    # and the perfboard's four corner posts
+    q = PERF
+    (pz0, pz1), w, (ps, ph) = q["z"], q["board"][1] / 2, q["post"]
+    for sx in (-1, 1):
+        for zz in (pz0 + 0.5, pz1 - 0.5 - ps):
+            add = add.union(hole_down(sx * (w - 0.5 - ps / 2), top + ph, zz + ps / 2, ps, ph + 0.01))
     return add, None
+
+
+def perf_solid(p):
+    """The perfboard and the room its parts may take: the full width up to `low`, the middle `mid` up to `high`."""
+    q = PERF
+    top = p["floor"] + WALL
+    (z0, z1), w = q["z"], q["board"][1] / 2
+    y = top + q["post"][1] + q["tape"]
+    board = zbox(-w, w, y, y + q["board"][2], z0, z1)
+    low = zbox(-w, w, y + q["board"][2] - 0.01, top + q["low"], z0, z1)
+    high = zbox(-q["mid"] / 2, q["mid"] / 2, top + q["low"] - 0.01, top + q["high"], z0, z1)
+    return board.union(low).union(high)
 
 
 def buck_solid(p):
@@ -1434,6 +1503,10 @@ def bank_extras(p):
     sx0, sx1, y_win, y_beam, _, _ = bank_staples(p)
     za, zb = zs - sw / 2, zs + sw / 2
     y_rim = p["floor"] + WALL                                 # the floor beside the well, under the bridges
+    if POWER == "holder":                                     # no strap: the wires off its two eyelets, into the gap in front
+        pw, ph, pl = b["plug"]
+        yp = top + b["port_y"][0]
+        return None, zbox(-pw / 2, pw / 2, yp - ph / 2, yp + ph / 2, z0 - pl, z0 - 0.05)
     # round the bank's sides and over its top, following the chamfered edges (two layers' thickness all round, to be safe)
     c = b["chamfer"]
     prof = Polygon([(-hw, top), (hw, top), (hw, top + h - c), (hw - c, top + h), (-(hw - c), top + h), (-hw, top + h - c)])
@@ -1506,9 +1579,11 @@ def contents(p):
     out["bank_strap"] = (strap, (30, 30, 32))
     out["bank_usb_plug"] = (plug, (36, 36, 38))
     if POWER == "holder":                                     # the holder's wires off its terminals, and the buck
-        out["holder"], out["holder_strap"], out["holder_wires"] = out.pop("bank"), out.pop("bank_strap"), out.pop("bank_usb_plug")
+        out.pop("bank_strap")
+        out["holder"], out["holder_wires"] = out.pop("bank"), out.pop("bank_usb_plug")
         out["holder"] = (out["holder"][0], (30, 30, 30))
         out["buck"] = (buck_solid(p), (30, 90, 200))
+        out["perfboard"] = (perf_solid(p), (40, 130, 60))
     p["ribbon_path_mm"] = round(length, 1)
     return out
 
@@ -1542,7 +1617,7 @@ def main():
         tabs = esp32_clamps(p)
         keep = [v[0] for v in contents(p).values()]
         keep += [dupont_plugs(p), camera_cover(p, ribs=False), tabs[0].union(tabs[1]).union(tabs[2]).union(tabs[3]), led_clamps(p)[0],
-                 bank_solid(p), *bank_extras(p)] + ([buck_solid(p)] if POWER == "holder" else [])
+                 bank_solid(p), *[e for e in bank_extras(p) if e is not None]] + ([buck_solid(p), perf_solid(p)] if POWER == "holder" else [])
         if RADIO_ON:
             keep += [v[0] for v in radio_contents(p)[0].values()] + [radio_contents(p)[1], radio_clamp(p).translate((0, RADIO["bar"][3], 0))]
         parts["drawer"] = drawer(p, keep)
@@ -1586,11 +1661,14 @@ def main():
         plug_clash = sum(solid(plugs).intersect(solid(w)).Volume() for w in (mounts, body))
         p["checks"]["a Dupont plug fits on every pin"] = plug_clash < 0.5
         if POWER == "holder":                                 # the buck over the camera: clear of it, its ribbon, the ESP32, the plugs
-            others = [inside[k][0] for k in inside if k not in ("buck", "holder", "holder_strap", "holder_wires")] + [plugs, camera_cover(p)]
+            others = [inside[k][0] for k in inside if k not in ("buck", "holder", "holder_wires", "perfboard")] + [plugs, camera_cover(p)]
             buck_clash = sum(solid(inside["buck"][0]).intersect(solid(o)).Volume() for o in others)
             p["checks"]["the buck clears the camera, its cover, the ribbon and the ESP32"] = buck_clash < 0.5
             post_clash = solid(buck_mount(p)[0]).intersect(solid(camera_cover(p).union(camera_mount(p)[1]))).Volume()
-            p["checks"]["the buck's posts clear the camera's cover and its bosses"] = post_clash < 0.05
+            p["checks"]["the buck's riser clears the camera's cover and its bosses"] = post_clash < 0.05
+            perf_others = [inside[k][0] for k in inside if k != "perfboard"] + [plugs, parts["drawer_esp32_clamps"], parts["drawer_led_clamps"]]
+            perf_clash = sum(solid(inside["perfboard"][0]).intersect(solid(o)).Volume() for o in perf_others)
+            p["checks"]["the perfboard clears the ESP32, its clamps and the LED clamp"] = perf_clash < 0.05
         inside["dupont_plugs"] = (plugs, (60, 60, 66))
         # the antenna and its bulkhead are the cap's: clear of the cap (but where they're meant to sit), of the drawer
         # and of everything on it; the pigtail runs from the bulkhead to the radio, clear of the rest
