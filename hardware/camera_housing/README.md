@@ -170,16 +170,15 @@ writes it to [`holder/`](holder) (`drawer.stl`, `housing.glb`, `housing.json`, [
 and `drawer.step`, which at 7.7 MB isn't committed: rebuild it; the cap, camera cover, clamps and pull tab are the
 same as above, so they aren't repeated there). In Workbench Studio it's the Apple Pi assembly "Camera trap (18650 + buck)".
 
-- The holder: a 2 × 18650 holder, 76 × 41 × 19 mm (from its STEP), both leads from two eyelets on one end. It lies
-  flat, open face up (the cells change in place), leads toward the camera, from 47.4 to 123.4 mm along the trap.
-  At 41 mm wide it only passes the hatch low down: under the floor the opening is 19.2 mm from the middle at the
-  floor's underside and widens 0.65 mm per mm down (the frame's gussets), so it sits in a well 24.4 mm deep, its
-  top 3.4 mm under the floor's underside and its bottom 7.7 mm below the cap's edges, inside the trap's roof. The
-  well holds it (0.6 mm each side), with two 4 mm corner stops in front (outside the eyelets) and the end plate
-  behind; no rails and no strap. Its side walls lean in near the top to follow the opening, with 0.6 mm to spare.
-  The floor's underside steps down to it at 45° from 17.8 to 42.2 mm along, and the LED strips step down with it;
-  the triangle between the floor and that slope is closed at each side by a wall set in to 18.6 mm from the middle,
-  where the gussets leave room right up to the floor.
+- The holder: a 2 × 18650 holder, 76 × 41 × 19 mm (from its STEP), both leads from two eyelets on one end. It stands
+  on its side (open face toward −x), leads toward the camera, from 47.4 to 123.4 mm along the trap, which keeps the
+  well small: at 19 mm wide it passes the hatch standing up to 29 mm over the floor, so its well is only 13 mm deep
+  (its bottom level with the cap's edges) and as wide as the LED strips that run under it (16.6 mm from the middle
+  inside), with closed side walls. Two walls 0.6 mm either side of it, 24 mm over the floor, hold it and keep the
+  cells in (no strap); two 4 mm corner stops in front, the end plate behind. The floor's underside steps down to the
+  well at 45° from 29.2 to 42.2 mm along, the LED strips step down with it, and the triangle between the floor and
+  that slope is closed at each side. To change the cells: pull the drawer and lift the holder out on its leads.
+  (Before this it lay flat, open face up, in a 24.4 mm well whose walls had to leave a slot for the hatch's gussets.)
 - The buck: the HW-155 (LM2596 CC/CV, 48.5 × 23 mm, from its STEP), flat over the camera's cover from −4.9 to
   43.7 mm along the trap, its IN end toward the holder and OUT toward the ESP32, the board 6.9 mm above the floor
   (2 mm over the cover's screw heads). Its four corner holes are the IN+/IN−/OUT+/OUT− pads, so nothing screws

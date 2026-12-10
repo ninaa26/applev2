@@ -277,8 +277,8 @@
  "bank": {
   "size": [
    76.0,
-   41.0,
-   19.0
+   19.0,
+   41.0
   ],
   "chamfer": 1.0,
   "rail": [
@@ -288,7 +288,7 @@
   ],
   "lead": 1.5,
   "stop": [
-   14.0,
+   7.0,
    2.0,
    4.0
   ],
@@ -305,11 +305,11 @@
    0.4
   ],
   "port_y": [
-   10.45,
-   10.45
+   20.5,
+   20.5
   ],
   "plug": [
-   26.0,
+   6.0,
    6.0,
    3.0
   ],
@@ -319,23 +319,24 @@
   ],
   "strap_z": 85.4,
   "staple_x": [
-   23.9,
-   26.4
+   17.4,
+   19.9
   ],
   "port_to_camera_cover": 41.3,
-  "wall_room_at_shoulder": 10.03,
-  "roof_room_over_strap": 9.78,
+  "wall_room_at_shoulder": 4.37,
+  "roof_room_over_strap": 4.13,
   "well": {
-   "depth": 24.4,
+   "depth": 13.0,
    "wall": 1.6,
    "front_room": 1.0,
-   "half_inside": 21.1,
+   "half_min": 16.6,
+   "half_inside": 16.6,
    "z_inside": 43.8,
    "underside_steps_down": [
-    17.8,
+    29.2,
     42.2
    ],
-   "bottom_y": 120.9
+   "bottom_y": 132.3
   }
  },
  "power": {
@@ -343,26 +344,32 @@
   "holder": {
    "size": [
     76.0,
-    41.0,
-    19.0
+    19.0,
+    41.0
    ],
    "chamfer": 1.0,
-   "depth": 24.4,
+   "depth": 13.0,
    "gap": 0.6,
    "terminal": [
-    10.45,
-    10.0
+    20.5,
+    20.0
+   ],
+   "eyelets": [
+    10.5,
+    30.5
    ],
    "wires": [
-    26.0,
+    6.0,
     6.0,
     3.0
    ],
    "stop": [
-    14.0,
+    7.0,
     2.0,
     4.0
    ],
+   "walls": 24.0,
+   "half_min": 16.6,
    "hatch_slope": [
     19.2,
     0.645
@@ -422,7 +429,7 @@
     ]
    ],
    "board_underside_y": 154.23,
-   "middle_z": 19.4,
+   "middle_z": 18.0,
    "standoff_height": 6.93,
    "top_y": 166.6
   }

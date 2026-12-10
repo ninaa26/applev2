@@ -197,17 +197,18 @@ RADIO_ON = False
 # buck has no room at the far end (33 mm between the LED strips' ends and the ESP32), so it rides on four standoffs
 # between the camera and the well, over the camera's cover, its input end toward the holder and its output toward
 # the ESP32.
-# Since 2026-12-09 (the layout Nina laid out on the bench) the holder lies flat, open face up, so the cells change in
-# place: at 41 wide it only passes the hatch low down, where the opening widens under the floor (the frame's
-# gussets), so it sits in a well `depth` deep with its top 3 mm under the floor's underside. The well's side walls
-# lean in near the top to follow the opening (`hatch_slope`: its half-width at the floor's underside and how fast it
-# widens downward, measured from the cap, less `margin`). No rails and no strap: the well holds it (`gap` each side),
-# two low corner stops in front, the end plate behind. Its wires leave the two eyelets on the camera end (`terminal`:
-# their height up the holder and how far out from its middle), into the gap in front of it.
+# The holder stands on its side (open face toward -x; the cells change by lifting it out), which keeps the well small:
+# at 19 wide it passes the hatch standing up to 29 mm over the floor, so it sits in a well only `depth` deep, as wide
+# as the LED strips that run under it (`half_min`). Tall side walls (`walls`: up to that height over the floor's top,
+# `gap` to the holder) hold it and keep the cells in; no strap. Two low corner stops in front (`stop`), the end plate
+# behind. Its wires leave the eyelets on the camera end (`terminal`: their heights up the holder as it stands, and
+# how far out from its middle) into the gap in front of it. (From 2026-12-09 it lay flat, in a 24.4 mm well whose
+# walls had to lean in to pass the gussets.) `hatch_slope`: the hatch's half-width at the floor's underside and how
+# fast it widens downward, measured from the cap, less `margin`: nothing under the floor goes past it.
 POWER = "bank"
 RAMPS = True                   # print ramps under the mounts (off for the holder's drawer: its pegs go straight down)
-HOLDER = dict(size=(76.0, 41.0, 19.0), chamfer=1.0, depth=24.4, gap=0.6, terminal=(10.45, 10.0), wires=(26.0, 6.0, 3.0),
-              stop=(14.0, 2.0, 4.0), hatch_slope=(19.2, 0.645), margin=0.6)
+HOLDER = dict(size=(76.0, 19.0, 41.0), chamfer=1.0, depth=13.0, gap=0.6, terminal=(20.5, 20.0), eyelets=(10.5, 30.5), wires=(6.0, 6.0, 3.0),
+              stop=(7.0, 2.0, 4.0), walls=24.0, half_min=16.6, hatch_slope=(19.2, 0.645), margin=0.6)
 # The perfboard (the LED and sensor wiring; 31 x 41, cut down to `board`): flat at the far end, where the radio
 # was, between the LED clamp's thumbscrew and the ESP32's clamps, long side along the trap, in a seat: a rectangular
 # ring under its edges (`post`: the ring's width, its height; open in the middle for the solder joints), foam tape
@@ -243,6 +244,7 @@ def use_holder():
     BANK.update(size=h["size"], chamfer=h["chamfer"], port_y=(h["terminal"][0],) * 2, plug=h["wires"], stop=h["stop"],
                 rail=(0.0, 0.0, h["gap"]))
     WELL["depth"] = h["depth"]
+    WELL["half_min"] = h["half_min"]
 
 
 def hatch_room(p):
@@ -1350,10 +1352,13 @@ def bank_cradle(p):
     rh, rt, rg = b["rail"]
     hw = b["size"][1] / 2
     xi, xo = hw + rg, hw + rg + rt
-    if POWER == "holder":                                     # the well's walls hold it; just the two corner stops
+    if POWER == "holder":                                     # two tall side walls from the well's floor, and the corner stops
         add = None
+        z_end = p["length"] / 2 - HATCH["hood"] - HATCH["plate"]
+        wt = WELL["wall"]
         for sx in (-1, 1):
             q = zbox(*sorted((sx * b["stop"][0], sx * (xi + 0.01))), top - 0.01, top + b["stop"][2], z0 - b["end_gap"] - b["stop"][1], z0 - b["end_gap"])
+            q = q.union(zbox(*sorted((sx * xi, sx * (xi + wt))), top - 0.01, p["floor"] + WALL + HOLDER["walls"], z0 - b["end_gap"] - b["stop"][1], z_end + 0.01))
             add = q if add is None else add.union(q)
         return add
     sx0, sx1, y_win, y_beam, zw0, zw1 = bank_staples(p)
@@ -1433,7 +1438,7 @@ def bank_well(p, z1):
         well = well.intersect(hatch_room(p))
         # the triangles under the floor in front of the well (between the floor and the sloping underside) closed at
         # each side by a wall set in to where the hatch's gussets leave room all the way up to the floor
-        x1 = HOLDER["hatch_slope"][0] - HOLDER["margin"]
+        x1 = min(HOLDER["hatch_slope"][0] - HOLDER["margin"], xo)
         for sx in (-1, 1):
             tri = yz_solid(under_band(p, zr - 0.01, z_in + 0.01, -0.01, w["depth"] + WALL), *sorted((sx * x1, sx * (x1 - w["wall"]))))
             well = well.union(tri.intersect(zbox(-60, 60, 0, p["floor"] + 0.01, -300, 300)))
@@ -1445,7 +1450,7 @@ def buck_frame(p):
     front of the well, high enough that the pins under it clear the camera cover's screw heads."""
     b, c = BUCK, CAM_MOUNT
     _, z_in, _, _ = well_frame(p)
-    zm = z_in - b["pcb"][0] / 2 - b["room"]
+    zm = z_in - b["pcb"][0] / 2 - 2 * b["room"] - b["seat"][0]   # its seat's far rim on the floor, in front of the well
     cover_top = p["floor"] + WALL + c["height"] - c["back_gap"]
     return cover_top + b["screw_room"] + b["under"], zm
 
@@ -1516,8 +1521,11 @@ def bank_extras(p):
     y_rim = p["floor"] + WALL                                 # the floor beside the well, under the bridges
     if POWER == "holder":                                     # no strap: the wires off its two eyelets, into the gap in front
         pw, ph, pl = b["plug"]
-        yp = top + b["port_y"][0]
-        return None, zbox(-pw / 2, pw / 2, yp - ph / 2, yp + ph / 2, z0 - pl, z0 - 0.05)
+        w = None
+        for e in HOLDER["eyelets"]:
+            q = zbox(-pw / 2, pw / 2, top + e - ph / 2, top + e + ph / 2, z0 - pl, z0 - 0.05)
+            w = q if w is None else w.union(q)
+        return None, w
     # round the bank's sides and over its top, following the chamfered edges (two layers' thickness all round, to be safe)
     c = b["chamfer"]
     prof = Polygon([(-hw, top), (hw, top), (hw, top + h - c), (hw - c, top + h), (-(hw - c), top + h), (-hw, top + h - c)])
