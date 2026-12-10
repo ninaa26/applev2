@@ -48,6 +48,7 @@ from . import (
     mapview,
     oblr,
     photos,
+    records,
     report,
     scouting,
     seasons,
@@ -1079,6 +1080,49 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "can_contact": v.can("people"), "to": report.recipients(db, farm) if v.can("people") else [],
             "error": request.query_params.get("error", ""),
         })
+
+    RECORDS = {"scouting": "Weekly scouting report", "season": "Season record", "biofix": "Biofix record sheet"}
+
+    def records_week(week: str, today: date) -> date:
+        try:
+            wk = catches.week_ending(date.fromisoformat(week)) if week else report.last_full_week(today)
+        except ValueError:
+            raise HTTPException(422, "Give the week as a date, like 2026-06-14.") from None
+        return min(wk, catches.week_ending(today))
+
+    @app.get("/records", response_class=HTMLResponse)
+    def records_page(request: Request, show: str = "scouting", week: str = "", year: str = "", block: str = "",
+                     db: Session = Depends(get_session)):
+        """Records for audits, filled in from the traps: the weekly scouting report, a block's season record and
+        NEWA's biofix record sheet. Each prints as a PDF."""
+        v = not_public(request)
+        today = services.local_date(utcnow())
+        show = show if show in RECORDS else "scouting"
+        traps = records.cameras(db, v.farms)
+        years = compare.years(db, traps, today)
+        yr = int(year) if year.isdigit() and int(year) in years else today.year
+        ctx: dict[str, Any] = {"show": show, "kinds": RECORDS, "years": years, "year": yr, "farm": report_farm(db, v)}
+        if show == "scouting":
+            wk = records_week(week, today)
+            latest = report.last_full_week(today)
+            ctx.update(week=wk, rows=records.scouting(db, traps, wk), this_week=catches.week_ending(today),
+                       weeks=[latest - timedelta(weeks=i) for i in range(-1, 26)])
+        elif show == "season":
+            blocks = services.blocks(db, v.farms)
+            b = next((x for x in blocks if str(x.id) == block), blocks[0] if blocks else None)
+            ctx.update(blocks=blocks, block=b, season=records.season(db, b, yr, today) if b else None,
+                       share=scouting.share, summary=scouting.summary, spray_until=sprays.until)
+        else:
+            ctx.update(rows=records.biofix_sheet(db, traps, yr))
+        return templates.TemplateResponse(request, "records.html", ctx)
+
+    @app.get("/records/scouting.csv")
+    def records_scouting_csv(request: Request, week: str = "", db: Session = Depends(get_session)):
+        v = not_public(request)
+        wk = records_week(week, services.local_date(utcnow()))
+        head, rows = records.scouting_rows(records.scouting(db, records.cameras(db, v.farms), wk), wk)
+        return Response(exports.as_csv(head, rows), media_type="text/csv; charset=utf-8", headers={
+            "Content-Disposition": f'attachment; filename="apple-pi-scouting-report-{wk}.csv"'})
 
     @app.post("/report/contact")
     def report_contact(request: Request, email: str = Form(default=""), db: Session = Depends(get_session),

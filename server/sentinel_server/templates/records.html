@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "_status.html" import level_badge %}
+{% set nav = 'records' %}
+{% block title %}{{ kinds[show] }} · Apple Pi{% endblock %}
+{% macro n(v) -%}{% if v is none %}<span class="ap-dash" title="No usable photo that week">–</span>{% else %}{{ '%g'|format(v) }}{% endif %}{%- endmacro %}
+{% macro day(d, f='%b %-d') -%}{{ d.strftime(f) if d else '–' }}{%- endmacro %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <span class="ap-label">Records{% if farm %} · {{ farm.name }}{% endif %}</span>
+    <h1 class="ap-title">{% if show == 'scouting' %}Scouting report, {{ (week - timedelta(days=6)).strftime('%b %-d') }} to {{ week.strftime('%b %-d, %Y') }}{% elif show == 'season' %}Season record{% if block %}, {{ block.name }}{% endif %}, {{ year }}{% else %}Biofix record sheet, {{ year }}{% endif %}</h1>
+    <p class="ap-lead">{% if show == 'scouting' %}Each trap's catch for the week against the threshold used, with its biofix and degree days and who checked it. What Eco Apple auditors and the Elements of IPM list ask for.{% elif show == 'season' %}Every week's counts, the biofix dates, sampling results, sprays and harvest damage for the block, for the July and December record deadlines.{% else %}NEWA's sheet: each trap's first capture and biofix (first sustained capture) in its species' columns.{% endif %}</p>
+  </div>
+  <div class="ap-actions ap-noprint">
+    {% if show == 'scouting' %}<a class="ap-btn" href="/records/scouting.csv?week={{ week }}">Download CSV</a>{% endif %}
+    <button class="ap-btn" type="button" onclick="window.print()">{{ icon('printer') }}Print or save as PDF</button>
+  </div>
+</header>
+
+<div class="ap-toolbar ap-noprint">
+  <nav class="ap-seg" aria-label="Record">{% for k, label in kinds.items() %}<a href="?show={{ k }}"{% if k == show %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  <form class="ap-btns" method="get" action="/records"><input type="hidden" name="show" value="{{ show }}">
+    {% if show == 'scouting' %}
+    <label class="ap-field"><span>Week</span><select name="week" onchange="this.form.submit()">
+      {% for w in weeks %}<option value="{{ w }}"{% if w == week %} selected{% endif %}>{{ (w - timedelta(days=6)).strftime('%b %-d') }} to {{ w.strftime('%b %-d, %Y') }}{% if w == this_week %} (so far){% endif %}</option>{% endfor %}
+    </select></label>
+    {% else %}
+    {% if show == 'season' and blocks %}<label class="ap-field"><span>Block</span><select name="block" onchange="this.form.submit()">{% for b in blocks %}<option value="{{ b.id }}"{% if block and b.id == block.id %} selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></label>{% endif %}
+    <label class="ap-field"><span>Year</span><select name="year" onchange="this.form.submit()">{% for y in years %}<option{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+    {% endif %}
+    <noscript><button class="ap-btn sm" type="submit">Show</button></noscript>
+  </form>
+</div>
+
+{% if show == 'scouting' %}
+<div class="ap-card"><div class="ap-tablewrap"><table class="ap-table stack">
+  <thead><tr><th>Block</th><th>Trap</th><th>Pest</th><th class="num">Catch</th><th>Threshold used</th><th>Biofix</th><th class="num">DD</th><th>Last photo</th><th>Checked by</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td>{{ r.block }}</td>
+    <td><a class="name" href="/traps/{{ r.trap.id }}">{{ r.trap.name or r.trap.id }}</a><span class="sub">{{ r.trap.id }}{% if r.trap.retired_at %}, since removed{% endif %}</span></td>
+    <td data-label="Pest">{{ SPECIES_LABELS.get(r.pest, r.pest) }}</td>
+    <td class="num" data-label="Catch">{{ n(r.catch) }}</td>
+    <td data-label="Threshold used">{% if r.level.act is not none %}act at {{ '%g'|format(r.level.act) }}{% if r.level.watch is not none %}, watch at {{ '%g'|format(r.level.watch) }}{% endif %} {{ level_badge(r.level) }}{% elif r.level.state == 'disrupted' %}{{ level_badge(r.level) }}{% else %}<span class="ap-muted">none</span>{% endif %}</td>
+    <td data-label="Biofix">{{ day(r.biofix) }}</td>
+    <td class="num" data-label="DD">{{ '%.0f'|format(r.dd) if r.dd is not none else '–' }}</td>
+    <td data-label="Last photo">{{ day(r.last_photo, '%a %b %-d') }}</td>
+    <td data-label="Checked by">Camera{% if r.checked %}; {{ r.checked|join(', ') }}{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="9" class="ap-muted">No camera traps.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+<p class="ap-caption">Catch: moths of the trap's lure species that week (Monday to Sunday); a dash means no usable photo all week, not none caught. DD: degree days from the trap's biofix to the end of the week (base 50 °F for codling moth, 45 °F for oriental fruit moth, 43 °F for leafroller). Checked by: the camera's photos, and anyone who confirmed or fixed its counts that week.</p>
+
+{% elif show == 'season' %}
+{% if season %}{% set s = season %}
+<section class="ap-card ap-stack">
+  <h2 class="ap-subheading">Weekly counts</h2>
+  <p class="ap-caption">May to September, and any other week the traps took photos. Moths of each trap's lure species; a dash is a week with no usable photo.</p>
+  {% if s.traps and s.weeks %}
+  <div class="ap-tablewrap"><table class="ap-table ap-record-weeks">
+    <thead><tr><th>Week ending</th>{% for t in s.traps %}<th class="num">{{ t.trap.name or t.trap.id }}<span class="sub">{{ t.trap.lure }}</span></th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for w in s.weeks %}{% set i = loop.index0 %}<tr><td>{{ w.strftime('%b %-d') }}</td>{% for t in s.traps %}<td class="num">{{ n(t.counts[i]) }}</td>{% endfor %}</tr>{% endfor %}
+    <tr class="ap-grouprow"><td>Season</td>{% for t in s.traps %}<td class="num">{{ '%g'|format(t.total) }}</td>{% endfor %}</tr>
+    <tr><td>Biofix</td>{% for t in s.traps %}<td class="num">{{ day(t.biofix) }}</td>{% endfor %}</tr>
+    </tbody>
+  </table></div>
+  {% else %}<p class="ap-body ap-muted">No traps or no weeks in this season yet.</p>{% endif %}
+</section>
+<div class="ap-grid">
+  <section class="span-6 ap-card ap-stack">
+    <h2 class="ap-subheading">Sampling and damage</h2>
+    {% if s.checks %}<ul class="ap-list">{% for c in s.checks %}<li><span>{{ c.on.strftime('%b %-d') }}</span><span>{{ summary(c) }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="ap-body ap-muted">No bloom stages, fruit checks, leafroller samples or harvest counts entered.</p>{% endif %}
+  </section>
+  <section class="span-6 ap-card ap-stack">
+    <h2 class="ap-subheading">Sprays</h2>
+    {% if s.sprays %}<ul class="ap-list">{% for sp in s.sprays %}{% set last = spray_until(sp) %}<li><span>{{ sp.on.strftime('%b %-d') }}</span><span>{{ sp.product }}{% if sp.pest %} for {{ SPECIES_LABELS[sp.pest]|lower }}{% endif %}{% if last %}, lasts to {{ last.strftime('%b %-d') }}{% endif %}</span></li>{% endfor %}</ul>
+    {% else %}<p class="ap-body ap-muted">No sprays entered.</p>{% endif %}
+    <p class="ap-caption">Spray notes, not the pesticide record: rates, re-entry and pre-harvest intervals are in the farm's own records.</p>
+  </section>
+</div>
+{% else %}<p class="ap-body ap-muted">No blocks yet.</p>{% endif %}
+
+{% else %}
+<div class="ap-card"><div class="ap-tablewrap"><table class="ap-table stack">
+  <thead><tr><th>Block</th><th>Trap</th>{% for sp in PESTS %}<th>{{ sp }} first capture</th><th>{{ sp }} biofix</th>{% endfor %}<th>Biofix from</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td>{{ r.block }}</td>
+    <td><a class="name" href="/traps/{{ r.trap.id }}">{{ r.trap.name or r.trap.id }}</a><span class="sub">{{ r.trap.id }}</span></td>
+    {% for sp in PESTS %}<td data-label="{{ sp }} first capture">{{ day(r.first) if sp == r.species else '' }}</td><td data-label="{{ sp }} biofix">{{ day(r.biofix) if sp == r.species else '' }}</td>{% endfor %}
+    <td data-label="Biofix from">{{ r.how or '–' }}</td>
+  </tr>
+  {% else %}<tr><td colspan="9" class="ap-muted">No camera traps.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+<p class="ap-caption">Biofix is NEWA's first sustained capture: more than one moth two weeks in a row, unless a person set the date. The <a href="/weeks">Weekly catches</a> page downloads the same as CSV in the trap network's layout.</p>
+{% endif %}
+{% endblock %}
