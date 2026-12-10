@@ -229,7 +229,7 @@ templates.env.globals.update(icon=_icons.icon, mark=_icons.mark)  # type: ignore
 templates.env.globals.update(SPECIES=SPECIES, SPECIES_LABELS=SPECIES_LABELS, PESTS=PESTS, version=__version__,
                              EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, JS_V=JS_V, MAP_V=MAP_V, ROLES=ROLES, LURE_TYPES=LURE_TYPES,
                              HANG_BY=services.HANG_BY, timedelta=timedelta,
-                             WEATHER_NAMES=lambda src: weather_name(src))
+                             WEATHER_NAMES=lambda src: weather_name(src), now_local=lambda: sprayweather.local_now())
 
 
 def weather_name(source: str) -> str:
@@ -323,7 +323,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     # Traps and hubs sign their requests with their own key (a hub claiming its key has the code on its
     # sticker), /healthz says nothing worth hiding, and the login page needs its stylesheet.
-    no_login = {"/api/v1/captures", "/healthz", "/login"}
+    no_login = {"/api/v1/captures", "/healthz", "/login", "/manifest.webmanifest", "/sw.js"}
     no_login_prefixes = ("/api/v1/hub/", "/static/")
     # Pages for someone who can't log in yet (an invite, a forgotten password): open, and still know who is
     # logged in when someone is.
@@ -333,7 +333,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
 
     # The internet sees these pages, read-only, with no password. Everything else stays on the tailnet: the
     # forms, /manage, /review, the device API (traps and hubs reach the server over the tailnet) and /docs.
-    public_exact = {"/", "/healthz", "/weeks", "/compare"}
+    public_exact = {"/", "/healthz", "/weeks", "/compare", "/manifest.webmanifest", "/sw.js"}
     public_prefixes = ("/traps/", "/captures/", "/crops/", "/media/", "/static/")
 
     def shared_password(request: Request) -> Response | None:
@@ -364,7 +364,7 @@ def create_app(start_worker: bool = False) -> FastAPI:
         if is_public(request):
             if not (request.method in ("GET", "HEAD") and (path in public_exact or path.startswith(public_prefixes))):
                 return Response("This public page is view-only.", status_code=403)
-            if path.startswith("/static/") or path == "/healthz":
+            if path.startswith("/static/") or path in ("/healthz", "/manifest.webmanifest", "/sw.js"):
                 return await call_next(request)
         elif path in no_login or path.startswith(no_login_prefixes):
             return await call_next(request)
@@ -720,7 +720,26 @@ def create_app(start_worker: bool = False) -> FastAPI:
         auth.end_session(db, ap_session)
         response = RedirectResponse("/login", status_code=303)
         response.delete_cookie(auth.COOKIE)
+        response.headers["Clear-Site-Data"] = '"cache", "storage"'  # the pages kept for no signal (sw.js)
         return response
+
+    # ---------------------------------------------------------------- installing on a phone (stage 15a)
+
+    @app.get("/manifest.webmanifest")
+    def manifest():
+        return JSONResponse({
+            "name": "Apple Pi", "short_name": "Apple Pi", "description": "Orchard moth traps: catches, timing, alerts.",
+            "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#f8f4ee",
+            "theme_color": "#f8f4ee",
+            "icons": [{"src": f"/static/icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png", "purpose": "any maskable"}
+                      for n in (192, 512)],
+        }, media_type="application/manifest+json")
+
+    @app.get("/sw.js")
+    def service_worker():
+        """At the root, so it can keep every page (a worker only reaches pages under its own path)."""
+        return FileResponse(Path(__file__).parent / "static" / "sw.js", media_type="text/javascript",
+                            headers={"Cache-Control": "no-cache"})
 
     # ---------------------------------------------------------------- device API
 
