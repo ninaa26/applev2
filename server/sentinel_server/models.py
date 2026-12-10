@@ -329,6 +329,21 @@ class Spray(Base):
     at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class PushSub(Base):
+    """One phone or browser a person turned push alerts on for (push.py)."""
+
+    __tablename__ = "push_subs"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    label: Mapped[str] = mapped_column(String(120), default="")  # "iPhone", "Android phone", ... from the browser
+    after_alert_id: Mapped[int] = mapped_column(Integer, default=0)  # alerts up to here are done for this phone
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class AlertPref(Base):
     """What one person hears about by email, and how: each alert as it comes, one digest a day at an hour
     they pick, or none. Nothing is sent until the address is confirmed (confirmed_email must match User.email)."""
