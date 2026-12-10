@@ -229,7 +229,8 @@ _icons = templates.env.get_template("_icons.html").module  # the icon and logo m
 templates.env.globals.update(icon=_icons.icon, mark=_icons.mark)  # type: ignore[attr-defined]  # macros are attributes mypy can't see
 templates.env.globals.update(SPECIES=SPECIES, SPECIES_LABELS=SPECIES_LABELS, PESTS=PESTS, version=__version__,
                              EVENT_LABELS=EVENT_LABELS, CSS_V=CSS_V, JS_V=JS_V, MAP_V=MAP_V, ROLES=ROLES, LURE_TYPES=LURE_TYPES,
-                             HANG_BY=services.HANG_BY, timedelta=timedelta,
+                             HANG_BY=services.HANG_BY, PLACEMENT=services.PLACEMENT, SPACING=services.SPACING,
+                             timedelta=timedelta,
                              WEATHER_NAMES=lambda src: weather_name(src), now_local=lambda: sprayweather.local_now())
 
 
@@ -1863,6 +1864,72 @@ def create_app(start_worker: bool = False) -> FastAPI:
             "blocks": services.blocks(db, viewer(request).farms),
             "farm": db.get(Farm, viewer(request).farm_id) if viewer(request).farm_id else None,
         }, status_code=status_code)
+
+    # ---------------------------------------------------------------- set-up walkthrough (stage 16)
+    # Add a hub, then a camera, one step per screen; each step waits until the device has reported in.
+
+    def setup_page(request: Request, db: Session, step: str, trap: Trap | None = None, error: str = "",
+                   status_code: int = 200):
+        farms = viewer(request).farms
+        hubs = [t for t in services.all_traps(db, farms) if t.kind in services.HUB_KINDS and t.retired_at is None]
+        return templates.TemplateResponse(request, "setup.html", {
+            "step": step, "trap": trap, "error": error, "hubs": hubs,
+            "hub_health": {h.id: services.trap_health(db, h) for h in hubs},
+            "blocks": services.blocks(db, farms), "code_alphabet": fleet.HUB_CODE_ALPHABET,
+        }, status_code=status_code)
+
+    @app.get("/setup", response_class=HTMLResponse)
+    def setup(request: Request, step: str = "", db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
+        """Start with a hub when the farm has none, else with a camera."""
+        if step not in ("hub", "camera"):
+            hubs = [t for t in services.all_traps(db, viewer(request).farms) if t.kind == "hub" and t.retired_at is None]
+            step = "camera" if hubs else "hub"
+        return setup_page(request, db, step)
+
+    @app.post("/setup/hub", response_class=HTMLResponse)
+    def setup_hub(request: Request, code: str = Form(""), name: str = Form(""), db: Session = Depends(get_session),
+                  v: auth.Viewer = need("manage")):
+        try:
+            trap = fleet.add_hub_with_code(db, code, services.next_trap_id(db), name.strip()[:120], farm_id=v.farm_id)
+        except ValueError as e:
+            return setup_page(request, db, "hub", error=str(e).capitalize() + ".", status_code=422)
+        return RedirectResponse(f"/setup/wait/{trap.id}", status_code=303)
+
+    @app.post("/setup/camera", response_class=HTMLResponse)
+    def setup_camera(request: Request, code: str = Form(""), name: str = Form(""), block: str = Form(""),
+                     lure: str = Form("CM"), db: Session = Depends(get_session), v: auth.Viewer = need("manage")):
+        try:
+            trap = fleet.add_waiting_camera(db, code, services.next_trap_id(db), name.strip()[:120], block.strip()[:120],
+                                            lure, farms=v.farms)
+        except ValueError as e:
+            return setup_page(request, db, "camera", error=str(e).capitalize() + ".", status_code=422)
+        return RedirectResponse(f"/setup/place/{trap.id}", status_code=303)
+
+    @app.get("/setup/place/{trap_id}", response_class=HTMLResponse)
+    def setup_place(trap_id: str, request: Request, db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
+        return setup_page(request, db, "place", own_trap(db, request, trap_id))
+
+    @app.get("/setup/wait/{trap_id}", response_class=HTMLResponse)
+    def setup_wait(trap_id: str, request: Request, db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
+        return setup_page(request, db, "wait", own_trap(db, request, trap_id))
+
+    @app.get("/setup/status/{trap_id}")
+    def setup_status(trap_id: str, request: Request, db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
+        """Has it reported in: a hub asking for its camera list, a camera's first photo."""
+        trap = own_trap(db, request, trap_id)
+        h = services.trap_health(db, trap)
+        if trap.kind == "hub":
+            seen = h.get("seen_at")
+            return {"done": h["state"] == "online", "text": f"Heard from {_ago(seen)}" if seen else "Not heard from yet"}
+        last = h.get("last")
+        return {"done": last is not None, "text": f"First photo {_ago(last.received_at)}" if last else "No photo yet",
+                "url": f"/captures/{last.id}" if last else None}
+
+    @app.get("/setup/waiting")
+    def setup_waiting(request: Request, db: Session = Depends(get_session), _: auth.Viewer = need("manage")):
+        """Cameras switched on near this farm's hubs and asking to be added."""
+        return [{"code": w.code, "hub": w.hub_id, "rssi": w.rssi, "seen": _ago(w.first_seen_at)}
+                for w in fleet.waiting_cameras(db, viewer(request).farms)]
 
     @app.get("/manage", response_class=HTMLResponse)
     def manage(request: Request, db: Session = Depends(get_session), _: auth.Viewer = need("manage")):

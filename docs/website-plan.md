@@ -109,7 +109,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | 13 | Records for audits, and spray notes | Eco Apple, Elements of IPM, GLOBALG.A.P. | 13a done: spray notes on the block page (date, product, target pest, days it lasts, a note), each keeping every trap's catch that week, threshold reading, biofix and DD as the reason; a mark and a bar for the days it lasts on the timing chart of the block's traps for that pest; taking one off is kept in History. 13b done: /records, printable: the weekly scouting report (each trap's catch, threshold used, biofix, DD, last photo, and who checked: the camera and anyone who confirmed or fixed its counts that week) with a CSV, a block's season record (every week's counts, biofix, sampling, sprays, harvest damage) and NEWA's biofix record sheet; removed traps stay for the weeks they took photos. 13c done: on the trap page, this season's sprays for its pest laid over its stages (which stages each covered, and how many of their days), and a what if: a spray day and how long it lasts, in words against the stages. 13d done: on each block page, the next 48 hours rated hour by hour for spraying (fine, possible or not advised, with the reasons) against Oregon State Extension's drift limits (EM 8934: wind 2 to 9 mph, under 70 °F, humidity over 40%), plus rain, from Open-Meteo's hourly forecast |
 | 14 | What only a camera can tell | MSU, UC, Utah State, Semios | |
 | 15 | Phone app: install, offline, push | all of them have an app | Done: installs from the browser, pages kept for no signal, sampling counts saved on the phone, push alerts (15a-c); 15d, phone photos of ordinary cards, dropped |
-| 16 | Set-up walkthrough | Trapview, FarmSense | |
+| 16 | Set-up walkthrough | Trapview, FarmSense | Done: /setup, hub then camera, one step per screen, each waiting until the device reports in |
 | 17 | Own address, backups, error reports | | 17a: applepie.tech through a Cloudflare Tunnel, view-only like Funnel (tunnel traffic recognised by Cloudflare's headers). Not yet: logins over the internet, backups, Sentry, an uptime check |
 
 ### 1. Shell and every existing page on the design system
@@ -508,6 +508,14 @@ block and lure, place it on the map (with the placement help from stage 3), see 
 - A picture of where the code is on the box; scan it or type it.
 - The Add button stays off until the form is complete; removing something asks in words and says it
   cannot be undone.
+
+Done (Dec 10 2026): /setup ("Set up step by step" on Set up traps). Hub: the pairing code with a drawing of where
+the sticker is, then a page that waits until the hub is heard from. Camera: switch it on near the hub, pick it
+from the cameras asking to be added (checked every 5 s) or type its sticker code, name, block, lure; then
+"Place it" with Cornell's advice for its lure and the location fields; then a page that waits for its first
+photo. Each Add button stays off until the form is complete (a camera's code must match one asking). The
+stickers carry hand-written codes, so there is nothing to scan; a printed QR sticker would come with the
+hardware. Removing a trap already asks in words, and says it can be put back (it can).
 
 ### 17. Own address, backups, error reports
 
