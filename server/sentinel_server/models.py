@@ -289,6 +289,25 @@ class ScoutCheck(Base):
     at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class Spray(Base):
+    """A spray made on a block (sprays.py): a note for reading the timing chart and for why the spray was made,
+    not the legal pesticide record. `reason` keeps each trap's biofix, degree days and catch that week as
+    they were when it was written, so it still reads the same if a trap is later removed."""
+
+    __tablename__ = "sprays"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    farm_id: Mapped[int | None] = mapped_column(ForeignKey("farms.id"), nullable=True, index=True)
+    block_id: Mapped[int] = mapped_column(ForeignKey("blocks.id"), index=True)
+    on: Mapped[date] = mapped_column(Date, index=True)
+    product: Mapped[str] = mapped_column(String(120))
+    pest: Mapped[str] = mapped_column(String(16), default="", server_default="")  # CM, OFM, OBLR or "" (other)
+    lasts_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    note: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    reason: Mapped[list] = mapped_column(JSON, default=list)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class AlertPref(Base):
     """What one person hears about by email, and how: each alert as it comes, one digest a day at an hour
     they pick, or none. Nothing is sent until the address is confirmed (confirmed_email must match User.email)."""

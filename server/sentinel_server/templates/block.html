@@ -102,6 +102,32 @@
     </div>
   </section>
 
+  <section class="span-12 ap-card ap-stack" id="sprays" aria-labelledby="sprays-h">
+    <div class="ap-card-head" style="margin:0"><h2 class="ap-subheading" id="sprays-h">Sprays</h2>
+    {% if can.act %}<details class="ap-pop">
+      <summary class="ap-btn">{{ icon('plus') }}Add a spray</summary>
+      <form class="ap-stack" method="post" action="/blocks/{{ block.id }}/sprays">{{ csrf_field }}
+        <h3 class="ap-subheading">Spray on {{ block.name }}</h3>
+        <p class="ap-caption">Each trap's catch that week, biofix and degree days are kept with it as the reason. Rates, re-entry and pre-harvest intervals stay in your pesticide records.</p>
+        <label class="ap-field"><span>Product</span><input name="product" maxlength="120" required placeholder="Altacor"></label>
+        <label class="ap-field"><span>For</span><select name="pest">{% for k, label in targets.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+        <div class="ap-row2"><label class="ap-field"><span>On</span><input type="date" name="on" value="{{ today }}" max="{{ today }}" required></label>
+        <label class="ap-field"><span>Lasts, days</span><input name="lasts" inputmode="numeric" pattern="[0-9]*" placeholder="14"></label></div>
+        <label class="ap-field"><span>Note</span><input name="note" maxlength="300" placeholder="Second cover, edge rows only"></label>
+        <div><button class="ap-btn primary" type="submit">Save spray</button></div>
+      </form>
+    </details>{% endif %}</div>
+    {% if sprays %}<ul class="ap-list ap-sprays">{% for sp in sprays %}{% set last = spray_until(sp) %}
+      <li><div class="ap-stack" style="gap:var(--space-1)">
+        <span><b>{{ sp.on.strftime('%b %-d, %Y') }}</b>: {{ sp.product }}{% if sp.pest %} for {{ targets[sp.pest]|lower }}{% endif %}{% if last %}, lasts to {{ last.strftime('%b %-d') }}{% endif %}{% if sp.note %} <span class="ap-muted">· {{ sp.note }}</span>{% endif %}</span>
+        {% if sp.reason %}<span class="ap-caption">Why: {% for r in sp.reason %}{{ spray_why(r) }}{{ '; ' if not loop.last else '.' }}{% endfor %}</span>
+        {% elif sp.pest %}<span class="ap-caption">No trap for {{ targets[sp.pest]|lower }} in the block when it was written.</span>{% endif %}
+      </div>
+      {% if can.act %}<form method="post" action="/blocks/{{ block.id }}/sprays/{{ sp.id }}/remove" onsubmit="return confirm('Take this spray off? History keeps that it was entered.')">{{ csrf_field }}<button class="ap-btn ghost sm" type="submit">Take off</button></form>{% endif %}</li>
+    {% endfor %}</ul>
+    {% else %}<p class="ap-body ap-muted">No sprays entered. Each one shows as a mark on the timing chart of the block's traps for its pest, with a bar for the days it lasts.</p>{% endif %}
+  </section>
+
   {% if can.manage %}
   <section class="span-12 ap-card ap-stack" aria-labelledby="edit">
     <h2 class="ap-subheading" id="edit">Block details</h2>

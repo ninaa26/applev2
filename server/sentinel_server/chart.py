@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catches, daily_weather, newa, phenology, thresholds
+from . import catches, daily_weather, newa, phenology, sprays, thresholds
 from .models import Card, Event, Lure, Trap
 from .services import counted_tracks, local_date, phenology_status, utcnow, weather_days
 
@@ -79,6 +79,7 @@ class Chart:
     dd_projected: dict[date, float] = field(default_factory=dict)
     markers: list[Marker] = field(default_factory=list)
     bands: list[tuple[date, date, str]] = field(default_factory=list)
+    covers: list[tuple[date, date, str]] = field(default_factory=list)  # the days each spray lasts
     lines: list[tuple[float, str]] = field(default_factory=list)  # (moths, watch|act)
     biofix: date | None = None
     model: phenology.PestModel | None = None
@@ -254,9 +255,15 @@ def build(db: Session, trap: Trap, start: date, end: date, mode: str = "daily", 
                                         "Spray: " + str((e.payload or {}).get("note", ""))[:60]))
         except ValueError:
             continue
+    for sp in sprays.for_trap(db, trap):
+        chart.markers.append(Marker(sp.on, "spray", f"Spray: {sp.product}"))
+        if (last := sprays.until(sp)) is not None:
+            chart.covers.append((sp.on, last, f"{sp.product} lasts to {last:%b %-d}"))
     chart.markers = sorted((m for m in chart.markers if start <= m.on <= chart.last_day), key=lambda m: m.on)
     chart.bands = [(max(a, start), min(b, chart.last_day), text) for a, b, text in chart.bands
                    if b >= start and a <= chart.last_day]
+    chart.covers = [(max(a, start), min(b, chart.last_day), text) for a, b, text in chart.covers
+                    if b >= start and a <= chart.last_day]
     return chart
 
 
@@ -415,6 +422,7 @@ def geometry(chart: Chart, width: int) -> dict:
         "markers": [{"x": x(m.on) + day_w / 2, "m": m} for m in chart.markers],
         "flags": flags(chart.markers, x, day_w),
         "bands": [{"x": x(a), "w": x(b) + day_w - x(a), "text": t} for a, b, t in chart.bands],
+        "covers": [{"x": x(a), "w": x(b) + day_w - x(a), "text": t} for a, b, t in chart.covers],
         "today_x": x(today) + day_w / 2 if first <= today <= last else None,
         "xlabels": xlabels, "base_y": base_y, "xlabel_y": base_y + 16 + (temp_h + 8 if temp_h else 0),
         "stages": stages, "strip_y": top - strip_h - 4, "strip_h": strip_h, "temp": temp,

@@ -702,3 +702,4 @@ td.lvl-act,.ap-weeks td.lvl-act,td.lvl-disrupted,.ap-weeks td.lvl-disrupted{back
 .ap-lapse-fig figcaption{margin-top:var(--space-2)}
 .ap-lapse-controls{display:flex;gap:var(--space-3);align-items:center}
 .ap-lapse-controls input{flex:1}
+.ap-sprays li{display:flex;justify-content:space-between;gap:var(--space-3);align-items:flex-start}
