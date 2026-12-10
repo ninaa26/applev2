@@ -193,10 +193,11 @@ same as above, so they aren't repeated there). In Workbench Studio it's the Appl
   2.5 mm high under its edges (open in the middle for the solder joints), foam tape on it, and a 1.2 mm rim standing
   1 mm up round the outside. What's on it has to pass the hatch with the drawer: parts up to 10.3 mm above the floor
   (5.4 mm above the board) across its whole width, and up to 21 mm (16 mm above the board) within the middle 27 mm.
-- The camera's window: a 12 × 12 mm square straight through the floor under the lens (instead of the round
-  countersunk hole). It's wider than the 8.7 mm module, so the module has no floor under it and the cover's crush
-  ribs hold it; the cover, its two M2 screws and their bosses are unchanged (the groove its sleeve keys into is cut
-  away).
+- The camera's mount: the four-walled one from the branch `claude/bold-wu-8b3405` (fit 0.20 mm a side, the best of
+  the printed fit test; walls 1.2 mm). The module pops in from above and sits on the mount's lip, and two wings take
+  M2 screws into the two bosses on the floor; the mount's bottom hangs in a 12.1 × 13.1 mm hole in the floor. Its
+  print file is [`holder/camera_cover.stl`](holder/camera_cover.stl) (the same as that branch's `camera_cover.stl`);
+  the other loose parts are the ones above.
 - No print ramps: every peg (the camera cover's bosses, the ESP32's four posts) is a plain
   round post straight up from the floor. So the drawer can't print standing on its end plate as the bank's drawer
   does. Lying down it needs supports either way (the well hangs under the floor, the pegs and the riser stand on

@@ -147,17 +147,17 @@
    "height": 4.1,
    "lens_d": 4.5,
    "lens_out": 0.6,
-   "fit": 0.15,
-   "wall": 1.6,
+   "fit": 0.2,
+   "wall": 1.2,
    "back_gap": 0.2,
    "rib": 0.15,
    "rib_w": 1.0,
-   "key": 0.6,
-   "key_gap": 0.2,
-   "key_room": 0.1,
+   "lip": 0.8,
+   "lip_open": 6.0,
+   "ribbon_drop": 0.8,
+   "hole_room": 0.3,
+   "hole_ribbon": 1.0,
    "glass": 1.8,
-   "aperture": 0.5,
-   "land": 0.4,
    "cone": 62.0,
    "screw_x": 9.6,
    "lobe": 3.0,
@@ -165,8 +165,7 @@
    "boss": 2.8,
    "pilot": 1.6,
    "screw": 2.4,
-   "skin": 0.6,
-   "window": 12.0
+   "skin": 0.6
   },
   "esp32": {
    "at": 48.0,
@@ -323,7 +322,7 @@
    17.4,
    19.9
   ],
-  "port_to_camera_cover": 41.4,
+  "port_to_camera_cover": 41.8,
   "wall_room_at_shoulder": 4.87,
   "roof_room_over_strap": 4.63,
   "well": {
