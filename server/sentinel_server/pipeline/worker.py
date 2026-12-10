@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import alert_mail, alerts, daily_weather, newa, report, services, weather
+from .. import alert_mail, alerts, daily_weather, newa, report, services, sprayweather, weather
 from ..db import session_scope
 from ..models import Capture, Card, Detection, Event, Track, Trap, utcnow
 from ..settings import get_settings
@@ -357,7 +357,8 @@ def refresh_daily_weather() -> int:
     """Each trap place's daily highs and lows: the history once, then the last week and the forecast; and the
     nearest NEWA station's days, for the second line on the chart."""
     n = 0
-    for name, job in (("daily weather", daily_weather.refresh), ("NEWA station", newa.refresh)):
+    for name, job in (("daily weather", daily_weather.refresh), ("NEWA station", newa.refresh),
+                      ("spray weather", sprayweather.refresh)):
         try:
             with session_scope() as db:
                 n += job(db)
