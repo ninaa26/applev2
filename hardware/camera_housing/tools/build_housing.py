@@ -209,10 +209,12 @@ RAMPS = True                   # print ramps under the mounts (off for the holde
 HOLDER = dict(size=(76.0, 41.0, 19.0), chamfer=1.0, depth=24.4, gap=0.6, terminal=(10.45, 10.0), wires=(26.0, 6.0, 3.0),
               stop=(14.0, 2.0, 4.0), hatch_slope=(19.2, 0.645), margin=0.6)
 # The perfboard (the LED and sensor wiring; 31 x 41, cut down to `board`): flat at the far end, where the radio
-# was, between the LED clamp's thumbscrew and the ESP32's clamps, long side along the trap, on four corner posts
-# (`post`: square, high) and foam tape (`tape`). What's on it has to pass the hatch with the drawer: parts up to
+# was, between the LED clamp's thumbscrew and the ESP32's clamps, long side along the trap, in a seat: a rectangular
+# ring under its edges (`post`: the ring's width, its height; open in the middle for the solder joints), foam tape
+# (`tape`) on it, and a rim round the outside (`seat`: thickness, height past the board's underside, room). What's on it has to pass the hatch with the drawer: parts up to
 # `low` above the floor across its whole width, and up to `high` within the middle `mid` (a header with plugs on).
-PERF = dict(board=(36.5, 31.0, 1.6), z=(-116.3, -79.8), post=(3.0, 2.5), tape=0.8, low=10.3, high=21.0, mid=27.0)
+PERF = dict(board=(34.0, 31.0, 1.6), z=(-115.0, -81.0), post=(2.5, 2.5), tape=0.8, low=10.3, high=21.0, mid=27.0,
+            seat=(1.2, 1.0, 0.2))
 # The buck, from its STEP (vendor/LM2596 CC CV Regulator.step): a 48.5 x 23 mm board 1.2 thick (its underside 0.6
 # below the model's origin), parts to 11.77 above the origin, the trimpots' pins and solder 1.63 below it. Its four
 # corner holes are the IN+, IN-, OUT+ and OUT- pads, so nothing screws through them: it sits on a solid rectangular
@@ -1460,12 +1462,15 @@ def buck_mount(p):
     riser = riser.cut(zbox(x0, x1, y - b["tape"] - b["under"] - 0.5, y, zm - pz1, zm - pz0))
     rim = zbox(-xr - rt, xr + rt, top - 0.01, y + rh, zc, z1 + b["room"] + rt).cut(zbox(-xr, xr, top - 1, y + rh + 1, zc - 1, z1 + b["room"]))
     add = riser.union(rim)
-    # and the perfboard's four corner posts
+    # and the perfboard's seat: a ring under its edges, a rim round it
     q = PERF
-    (pz0, pz1), w, (ps, ph) = q["z"], q["board"][1] / 2, q["post"]
-    for sx in (-1, 1):
-        for zz in (pz0 + 0.5, pz1 - 0.5 - ps):
-            add = add.union(hole_down(sx * (w - 0.5 - ps / 2), top + ph, zz + ps / 2, ps, ph + 0.01))
+    (pz0, pz1), w, (rw, rh) = q["z"], q["board"][1] / 2, q["post"]
+    st, sh, sr = q["seat"]
+    yb = top + rh + q["tape"]                                 # the board's underside
+    ring = zbox(-w, w, top - 0.01, top + rh, pz0, pz1).cut(zbox(-w + rw, w - rw, top - 1, top + rh + 1, pz0 + rw, pz1 - rw))
+    rim = zbox(-w - sr - st, w + sr + st, top - 0.01, yb + sh, pz0 - sr - st, pz1 + sr + st)
+    rim = rim.cut(zbox(-w - sr, w + sr, top - 1, yb + sh + 1, pz0 - sr, pz1 + sr))
+    add = add.union(ring).union(rim)
     return add, None
 
 

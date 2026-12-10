@@ -185,11 +185,12 @@ same as above, so they aren't repeated there). In Workbench Studio it's the Appl
   pocket for the trimpots' pins; the board's camera end overhangs the cover) in a seat, a 1.2 mm rim standing 1 mm
   up round its far end and sides, stuck down with 0.8 mm foam tape. Solder its wires onto the pads from above. To
   get at the camera, peel the buck off.
-- The perfboard: cut to 36.5 × 31 mm (from 41 × 31), flat at the far end where the radio was, from −116.3 to
-  −79.8 mm along (between the LED clamp's pedestal and the ESP32's clamps), on four round 3 mm posts 2.5 mm high
-  and foam tape. What's on it has to pass the hatch with the drawer: parts up to 10.3 mm above the floor (5.4 mm
-  above the board) across its whole width, and up to 21 mm (16 mm above the board) within the middle 27 mm.
-- No print ramps: every peg (the camera cover's bosses, the ESP32's four posts, the perfboard's posts) is a plain
+- The perfboard: cut to 34 × 31 mm (from 41 × 31), flat at the far end where the radio was, from −115 to −81 mm
+  along (between the LED clamp's pedestal and the ESP32's clamps), in a seat: a rectangular ring 2.5 mm wide and
+  2.5 mm high under its edges (open in the middle for the solder joints), foam tape on it, and a 1.2 mm rim standing
+  1 mm up round the outside. What's on it has to pass the hatch with the drawer: parts up to 10.3 mm above the floor
+  (5.4 mm above the board) across its whole width, and up to 21 mm (16 mm above the board) within the middle 27 mm.
+- No print ramps: every peg (the camera cover's bosses, the ESP32's four posts) is a plain
   round post straight up from the floor. So the drawer can't print standing on its end plate as the bank's drawer
   does. Lying down it needs supports either way (the well hangs under the floor, the pegs and the riser stand on
   it); the orientation isn't worked out yet.
