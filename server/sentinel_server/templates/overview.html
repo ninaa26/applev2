@@ -9,7 +9,8 @@
   <div>
     <span class="ap-label">{{ today.strftime('%A, %B %-d') }}</span>
     <h1 class="ap-title">{{ headline }}</h1>
-    {% if rows %}<p class="ap-lead">{{ o.reporting }} of {{ o.n_traps }} traps reporting, {{ o.photos_24h }} photo{{ 's' if o.photos_24h != 1 }} in the last 24 hours.</p>
+    {% if season_over %}<p class="ap-lead">The traps are put away for the winter. <a href="/seasons">See how the season went</a>.</p>
+    {% elif rows %}<p class="ap-lead">{{ o.reporting }} of {{ o.n_traps }} traps reporting, {{ o.photos_24h }} photo{{ 's' if o.photos_24h != 1 }} in the last 24 hours.</p>
     {% elif can.manage %}<p class="ap-lead">Add a hub and its cameras to start counting.</p>{% endif %}
   </div>
   <div class="ap-actions">
@@ -91,6 +92,7 @@
 {% set lures_due = rows|selectattr('lure.state', 'equalto', 'overdue')|list %}
 {% set full = rows|selectattr('fullness')|selectattr('fullness.full')|list %}
 {% set hubs_down = hubs|selectattr('health.state', 'equalto', 'offline')|list %}
+{% if season_over %}{% set crit, errs, old, lures_due, full, hubs_down = [], [], [], [], [], [] %}{% endif %}
 <div class="ap-grid">
   <section class="span-8 ap-card" aria-labelledby="daily">
     <div class="ap-card-head"><div><h2 class="ap-subheading" id="daily">New catches per day</h2><p class="ap-caption">Whole orchard, last 30 days</p></div></div>

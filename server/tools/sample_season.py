@@ -13,11 +13,13 @@ What it makes, on a new farm that is not public:
   and NEWA station data, and the degree days, biofix and stages are worked out as for any trap;
 - one liner per weekly card, put in the day the card before it came out, with a photo every morning. The last
   photo of each liner is the real card; on the ones before it the insects that hadn't arrived yet are painted
-  out (OpenCV inpainting), each insect arriving on a random morning of its week;
+  out (OpenCV inpainting), each insect arriving on a random morning of its week. Each photo is cropped to the
+  card, as the trap's camera would see it;
 - the species: a moth on a pheromone trap is counted as that trap's pest (the lure draws almost only its own
   species, and the classifier was trained on camera crops, not phone photos of cards); everything else keeps
   the classifier's label;
-- lures changed every eight weeks, and three sample spray notes.
+- every insect checked by a person, as after a season, except up to three uncertain ones per trap left on the
+  Review page; lures changed every eight weeks, and three sample spray notes.
 
 The real photos and weather make it look like a season; the arrival days, lures and sprays are invented, and
 the spray notes say "sample". Nothing is ever sent to the traps it makes: their keys are random and thrown away.
@@ -60,6 +62,15 @@ SPRAYS = [("Block 1", date(2026, 6, 9), "Altacor", "CM", 14), ("Block 1", date(2
           ("Block 2", date(2026, 7, 14), "Assail", "OFM", 10)]
 
 
+def checked(insect: dict, last_card: bool, left: dict) -> dict:
+    """The season is over, so its insects have been checked; up to three per trap that the model was unsure of,
+    on its last liner, still wait on the Review page."""
+    if last_card and insect["conf"] < 0.5 and left["n"] < 3:
+        left["n"] += 1
+        return {"review_status": "review"}
+    return {"review_status": "confirmed", "reviewed_label": insect["species"]}
+
+
 def utc(day: date, hour: int, tz: ZoneInfo) -> datetime:
     return datetime(day.year, day.month, day.day, hour, tzinfo=tz).astimezone(UTC).replace(tzinfo=None)
 
@@ -70,6 +81,26 @@ def load(path: Path) -> np.ndarray:
     with Image.open(path) as im:
         rgb = np.asarray(ImageOps.exif_transpose(im).convert("RGB"))
     return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+
+
+def card_box(img: np.ndarray) -> tuple[int, int, int, int] | None:
+    """The white card's bounding box (x1, y1, x2, y2) in a phone photo, a little wider; None if none stands out.
+    (The server's own card_outline looks for the trap's coloured walls, which these photos don't have.)"""
+    f = min(1.0, 800 / max(img.shape[:2]))
+    g = cv2.GaussianBlur(cv2.cvtColor(cv2.resize(img, None, fx=f, fy=f, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY), (9, 9), 0)
+    _, m = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8))
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
+    n, _, stats, _ = cv2.connectedComponentsWithStats(m)
+    if n < 2:
+        return None
+    k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    x, y, w, h, area = stats[k]
+    if area < 0.15 * m.size or area > 0.97 * m.size:
+        return None
+    pad = 0.02 * max(w, h)
+    H, W = img.shape[:2]
+    return (max(0, int((x - pad) / f)), max(0, int((y - pad) / f)), min(W, int((x + w + pad) / f)), min(H, int((y + h + pad) / f)))
 
 
 def main(argv=None) -> int:
@@ -110,12 +141,14 @@ def main(argv=None) -> int:
                         farm_id=farm.id, lat=GENEVA[0] + dlat, lon=GENEVA[1] + dlon, firmware_version="0.3.3",
                         api_key_hash=services.hash_key(secrets.token_urlsafe(24)), created_at=utc(start, 9, tz))
             db.add(trap)
+            db.flush()
             for put_in in range(0, (weeks[-1] - start).days, 56):
                 d = start + timedelta(days=put_in)
-                db.add(Lure(trap_id=tid, species=pest, kind="L2", put_in_on=d,
-                            taken_out_on=None if put_in + 56 >= (weeks[-1] - start).days else d + timedelta(days=56)))
+                db.add(Lure(trap_id=tid, species=pest, kind="L2", put_in_on=d,  # the last comes out with the trap
+                            taken_out_on=min(d + timedelta(days=56), weeks[-1])))
             db.flush()
             installed = start
+            unsure = {"n": 0}  # insects left for the Review page on this trap
             for out_on in weeks:
                 c = cards[pest][out_on]
                 card = Card(trap_id=tid, installed_at=utc(installed, 10, tz), removed_at=utc(out_on, 10, tz), lure=pest)
@@ -123,16 +156,23 @@ def main(argv=None) -> int:
                 db.flush()
                 db.add(Event(trap_id=tid, farm_id=farm.id, kind="new_card", payload={"note": ""}, at=card.installed_at))
                 img = load(args.photos / c["photo"])
-                s = LONG_SIDE / max(img.shape[:2])
+                fx = img.shape[1] / c["size"][0]  # boxes were measured on the full-size photo
+                ox, oy = 0, 0
+                if crop := card_box(img):  # just the card, as the trap's camera sees it
+                    ox, oy = crop[0], crop[1]
+                    img = img[crop[1]:crop[3], crop[0]:crop[2]]
+                s = min(1.0, LONG_SIDE / max(img.shape[:2]))
                 img = cv2.resize(img, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s < 1 else img
                 h, w = img.shape[:2]
-                fx = w / c["size"][0]  # boxes were measured on the full-size photo
                 days = [installed + timedelta(days=i) for i in range(1, (out_on - installed).days + 1)]
                 insects = []
                 for x1, y1, x2, y2, label, conf in c["boxes"]:
+                    box = tuple(((v * fx) - o) * s for v, o in ((x1, ox), (y1, oy), (x2, ox), (y2, oy)))
+                    if not (0 <= (box[0] + box[2]) / 2 < w and 0 <= (box[1] + box[3]) / 2 < h):
+                        continue  # off the card
                     species = pest if label in MOTHS else label
-                    insects.append({"box": (x1 * fx, y1 * fx, x2 * fx, y2 * fx), "species": species,
-                                    "conf": conf, "arrives": rnd.choice(days)})
+                    insects.append({"box": box, "species": species, "conf": conf, "arrives": rnd.choice(days)})
+                last_card = out_on == weeks[-1]
                 caps = []
                 for day in days:
                     at = utc(day, PHOTO_HOUR, tz) + timedelta(seconds=rnd.randint(20, 200))
@@ -165,7 +205,7 @@ def main(argv=None) -> int:
                                   first_capture_id=seen[0].id, n_seen=len(seen), status="confirmed",
                                   confirmed_at=seen[0].captured_at, x1=x1, y1=y1, x2=x2, y2=y2,
                                   prob_sum={i["species"]: i["conf"]}, n_classified=1, species=i["species"],
-                                  species_conf=i["conf"], review_status="auto")
+                                  species_conf=i["conf"], **checked(i, last_card, unsure))
                     db.add(track)
                     db.flush()
                     for cap in seen:

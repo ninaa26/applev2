@@ -256,8 +256,23 @@ def weather_name(source: str) -> str:
             "om": "Open-Meteo's model at the trap's place (no station or sensor)"}.get(kind, source)
 
 
-def orchard_headline(rows: list[dict], hubs: list[dict]) -> str:
+WINTER = (11, 12, 1, 2, 3)  # months the traps are put away in New York
+PUT_AWAY = timedelta(days=14)  # no photo from any trap for this long in winter: the season is over
+
+
+def season_over(rows: list[dict], now: datetime) -> date | None:
+    """In winter, when no trap on the farm has sent a photo for two weeks: the day the last one did. Its
+    traps are put away, not broken, so the orchard page says so instead of calling each one offline."""
+    last = [r["health"]["last"].received_at for r in rows if r["health"].get("last")]
+    if not last or services.local_date(now).month not in WINTER or now - max(last) < PUT_AWAY:
+        return None
+    return services.local_date(max(last))
+
+
+def orchard_headline(rows: list[dict], hubs: list[dict], over: date | None = None) -> str:
     """The overview's title: the answer to "what do I do this week?" in one sentence."""
+    if over is not None:
+        return f"The {over.year} season is over: the traps last sent photos on {over:%B} {over.day}."
     def n_traps(n: int, verb: tuple[str, str]) -> str:
         return f"{'One trap' if n == 1 else f'{n} traps'} {verb[n != 1]}"
 
@@ -1576,10 +1591,11 @@ def create_app(start_worker: bool = False) -> FastAPI:
         events = list(db.scalars(events_q.order_by(Event.at.desc()).limit(12)))
         hubs = [{"trap": h, "health": services.hub_health(h),
                  "cameras": sum(t.hub_id == h.id for t in traps)} for h in services.hubs(db, v.farms)]
+        over = season_over(rows, now)
         ws = catches.window_starts(services.local_date(now))
         doubt = health.count_doubts(db, traps, {k: (ws[k], services.local_date(now)) for k, _ in catches.WINDOWS}, now)
         return templates.TemplateResponse(request, "overview.html", {
-            "rows": rows, "doubt": doubt, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs), "orchard": services.orchard_summary(db, traps, v.farms),
+            "rows": rows, "doubt": doubt, "hubs": hubs, "events": events, "names": {} if v.public else who_names(db, events), "headline": orchard_headline(rows, hubs, over), "season_over": over, "orchard": services.orchard_summary(db, traps, v.farms),
             "today": services.local_date(now), "liner_max_days": max_days, "stars": stars,
             "counts": catches.count_table(db, [r["trap"] for r in rows], services.local_date(now)), "windows": catches.WINDOWS,
             "fixed_by": {} if v.public else fixed_by(db, [r["trap"].id for r in rows], now),
