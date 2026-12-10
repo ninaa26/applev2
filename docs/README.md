@@ -28,6 +28,8 @@ These are records, each dated at its top, not instructions to follow.
 |---|---|
 | [cv-research-status.md](cv-research-status.md) | What the imaging, detection and counting literature says, and what the repo did about each point (as of Oct 8 2026) |
 | [ml-research-status.md](ml-research-status.md) | The same for data, classification and evaluation (as of Oct 8 2026) |
+| [cornell-ipm-delta-traps.md](cornell-ipm-delta-traps.md) | How Cornell IPM, NEWA and the NY trap network set up, check, record and act on CM, OFM and OBLR delta traps, checked against the server's models (as of Dec 4 2026) |
+| [delta-trap-data-catalog.md](delta-trap-data-catalog.md) | Everything recorded, graphed and analysed from those traps, ranked from what times a spray to what only a camera could add (as of Dec 4 2026) |
 | [backend-practices.md](backend-practices.md) | Python backend and GitHub repo practices, each checked against this repo, with what's done |
 | [website-plan.md](website-plan.md) | The grower website: what exists, how it is built, and the stages (logins, alerts, map, timing chart) one pull request at a time |
 | [code-review/](code-review/) | The review ledger: checked findings from the code reviews, and the raw review output |
