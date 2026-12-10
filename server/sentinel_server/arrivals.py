@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import sun, weather
+from . import dusk, sun, weather
 from .models import Capture, Track, Trap
 from .services import counted_tracks
 from .settings import get_settings
@@ -104,15 +104,37 @@ def _same_card(db: Session, cap: Capture, at: datetime | None) -> bool:
 
 
 @dataclass
+class Night:
+    day: date
+    dusk_f: float | None  # the temperature at sunset
+    moths: int  # that came in the photos from that evening to the next noon
+
+
+@dataclass
 class Summary:
     first: Arrival | None
     slots: list[tuple[str, int, bool]]  # gap, moths, by day
     total: int
     daytime: int
+    nights: list[Night]  # the last NIGHTS, oldest first
+    cold: int  # of those, dusks under dusk.CM_FLIGHT_F
+
+
+NIGHTS = 14
+
+
+def nights(db: Session, trap: Trap, got: list[Arrival], today: date) -> list[Night]:
+    first = today - timedelta(days=NIGHTS)
+    temps = dusk.for_trap(db, trap, first, today - timedelta(days=1))
+    per: Counter[date] = Counter()
+    for a in got:
+        per[(a.seen - timedelta(hours=12)).date()] += a.track.n_insects  # 7 PM to next noon: that evening's
+    return [Night(d, temps.get(d), per[d]) for d in (first + timedelta(days=i) for i in range(NIGHTS))]
 
 
 def summary(db: Session, trap: Trap, year: int | None = None, today: date | None = None) -> Summary:
-    year = year or (today or _local(datetime.now(UTC).replace(tzinfo=None))).year
+    today = today or _local(datetime.now(UTC).replace(tzinfo=None)).date()
+    year = year or today.year
     got = season(db, trap, year)
     counts: Counter[tuple[str, bool]] = Counter()
     order: dict[str, datetime] = {}
@@ -120,5 +142,7 @@ def summary(db: Session, trap: Trap, year: int | None = None, today: date | None
         counts[(a.slot, a.by_day)] += a.track.n_insects
         order.setdefault(a.slot, a.seen.replace(year=2000, month=1, day=1))
     slots = sorted(((s, n, d) for (s, d), n in counts.items()), key=lambda x: (order[x[0]], x[2]))
+    recent = nights(db, trap, got, today) if year == today.year else []
     return Summary(got[0] if got else None, slots, sum(a.track.n_insects for a in got),
-                   sum(a.track.n_insects for a in got if a.by_day))
+                   sum(a.track.n_insects for a in got if a.by_day), recent,
+                   sum(1 for n in recent if n.dusk_f is not None and n.dusk_f < dusk.CM_FLIGHT_F))

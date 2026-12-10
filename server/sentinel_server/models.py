@@ -226,6 +226,17 @@ class Correction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class WeatherDusk(Base):
+    """The air temperature at sunset on each day at a trap place (dusk.py), from Open-Meteo's hourly model."""
+
+    __tablename__ = "weather_dusk"
+    __table_args__ = (UniqueConstraint("place", "day"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    place: Mapped[str] = mapped_column(String(40))
+    day: Mapped[date] = mapped_column(Date)
+    temp_f: Mapped[float] = mapped_column(Float)
+
+
 class WeatherHours(Base):
     """The hourly forecast for one trap place (sprayweather.py), replaced on each refresh."""
 

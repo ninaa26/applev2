@@ -79,3 +79,35 @@ def test_photo_times_go_to_the_quarter_hour():
     assert arrivals._clock(datetime(2026, 6, 10, 22, 3)) == "10 PM"
     assert arrivals._clock(datetime(2026, 6, 10, 19, 32)) == "7:30 PM"
     assert arrivals._clock(datetime(2026, 6, 10, 6, 58)) == "7 AM"
+
+
+def test_the_temperature_at_each_sunset():
+    from sentinel_server import dusk
+
+    # Ithaca, Jun 21: sunset at 00:47 UTC on the 22nd, so the hour nearest is 01:00 UTC
+    hourly = {datetime(2026, 6, 22, 0): 70.0, datetime(2026, 6, 22, 1): 66.0, datetime(2026, 6, 22, 2): 62.0}
+    assert dusk.at_sunset(hourly, 42.44, -76.50) == {date(2026, 6, 21): 66.0}
+
+
+def test_cold_evenings_on_the_trap_page():
+    from unittest import mock
+
+    from sentinel_server import dusk
+
+    _setup()
+    today = services.local_date(utcnow())
+    hourly = {}
+    for i in range(1, 15):
+        d = today - timedelta(days=i)
+        rise_set = sun.times(d, 42.44, -76.50)
+        hour = (rise_set[1] + timedelta(minutes=30)).replace(minute=0, second=0, microsecond=0)
+        hourly[hour] = 50.0 if i <= 5 else 68.0
+    with mock.patch.object(dusk, "_fetch", return_value=hourly), session_scope() as db:
+        assert dusk.refresh(db) == 14
+    with session_scope() as db:
+        s = arrivals.summary(db, db.get_one(Trap, "T1"), today=today)
+        assert len(s.nights) == 14 and s.cold == 5 and s.nights[-1].dusk_f == 50.0
+    with TestClient(create_app()) as client:
+        client.post("/login", data={"email": "owner@farm.test", "password": PASSWORD})
+        page = client.get("/traps/T1").text
+    assert "5 of the last 14 evenings were under 60 °F at sunset" in page and "not fewer moths" in page

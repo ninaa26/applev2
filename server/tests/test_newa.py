@@ -107,6 +107,7 @@ def test_no_newa_no_line_and_the_worker_carries_on(monkeypatch):
     monkeypatch.setattr(newa, "_post", broken)
     monkeypatch.setattr(worker.daily_weather, "refresh", lambda db: 0)
     monkeypatch.setattr(worker.sprayweather, "refresh", lambda db: 0)
+    monkeypatch.setattr(worker.dusk, "refresh", lambda db: 0)
     assert worker.refresh_daily_weather() == 0  # logged, not raised
     with session_scope() as db:
         c = chart.build(db, db.get_one(Trap, "T1"), today - timedelta(days=6), today)
