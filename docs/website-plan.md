@@ -110,7 +110,7 @@ Not used: Clerk (login would depend on a student perk that ends), MongoDB, CARTO
 | 14 | What only a camera can tell | MSU, UC, Utah State, Semios | |
 | 15 | Phone app: install, offline, push | all of them have an app | Done: installs from the browser, pages kept for no signal, sampling counts saved on the phone, push alerts (15a-c); 15d, phone photos of ordinary cards, dropped |
 | 16 | Set-up walkthrough | Trapview, FarmSense | Done: /setup, hub then camera, one step per screen, each waiting until the device reports in |
-| 17 | Own address, backups, error reports | | 17a: applepie.tech through a Cloudflare Tunnel, view-only like Funnel (tunnel traffic recognised by Cloudflare's headers). 17b: nightly backups on the server Pi, pulled to the Mac and tried by starting the server on them; an uptime check every 15 minutes from GitHub; Sentry error reports once a DSN is set. Not yet: logins over the internet, a Sentry project |
+| 17 | Own address, backups, error reports | | 17a: applepie.tech through a Cloudflare Tunnel, view-only like Funnel (tunnel traffic recognised by Cloudflare's headers). 17b: nightly backups on the server Pi, pulled to the Mac and tried by starting the server on them; an uptime check every 15 minutes from GitHub; Sentry error reports once a DSN is set. 17c: logging in on applepie.tech (not admins; the device API and /docs stay on the tailnet), usernames and short passwords for shared demo logins (command line only), and a sample season farm made from the Geneva 2026 weekly cards (`server/tools/sample_season.py`). Not yet: a Sentry project |
 
 ### 1. Shell and every existing page on the design system
 
