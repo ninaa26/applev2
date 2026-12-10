@@ -179,8 +179,8 @@ same as above, so they aren't repeated there). In Workbench Studio it's the Appl
   well at 45° from 29.2 to 42.2 mm along, the LED strips step down with it, and the triangle between the floor and
   that slope is closed at each side. To change the cells: pull the drawer and lift the holder out on its leads.
   (Before this it lay flat, open face up, in a 24.4 mm well whose walls had to leave a slot for the hatch's gussets.)
-- The buck: the HW-155 (LM2596 CC/CV, 48.5 × 23 mm, from its STEP), flat over the camera's cover from −4.9 to
-  43.7 mm along the trap, its IN end toward the holder and OUT toward the ESP32, the board 6.9 mm above the floor
+- The buck: the HW-155 (LM2596 CC/CV, 48.5 × 23 mm, from its STEP), flat over the camera's cover from −6.2 to
+  42.2 mm along the trap, its IN end toward the holder and OUT toward the ESP32, the board 6.9 mm above the floor
   (2 mm over the cover's screw heads). Its four corner holes are the IN+/IN−/OUT+/OUT− pads, so nothing screws
   through them: it sits on a solid rectangular riser (from the camera cover's far side to the board's far end, with a
   pocket for the trimpots' pins; the board's camera end overhangs the cover) in a seat, a 1.2 mm rim standing 1 mm
