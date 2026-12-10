@@ -189,7 +189,7 @@ WELL = dict(depth=6.0, wall=1.6, front_room=1.0)
 # The radio's mount came off the drawer on 2026-12-09 to make room for the bank (RADIO_ON); its numbers stay below.
 RADIO_ON = False
 # What powers it: "bank" (the power bank above) or, with --power holder, two 18650 cells in a 2 x 18650 holder
-# (76 x 41 x 19 mm, from the holder's STEP) through an HW-155 LM2596 buck set to 5 V. Same cap, same rails; only the
+# (75 x 40 x 20 mm, Nina's measured on 2026-12-09; its STEP says 76 x 41 x 19) through an HW-155 LM2596 buck set to 5 V. Same cap, same rails; only the
 # drawer changes. The holder can't lie flat (41 wide: its top corners would hit the hatch's frame), so it stands on
 # its side, open face to one side, in the bank's cradle (rails, corner stops, the strap round its middle, which also
 # keeps the cells in) in a well `depth` deep, low enough that the strap over its top passes the frame. Its wires leave
@@ -201,14 +201,15 @@ RADIO_ON = False
 # at 19 wide it passes the hatch standing up to 29 mm over the floor, so it sits in a well only `depth` deep, as wide
 # as the LED strips that run under it (`half_min`). Tall side walls (`walls`: up to that height over the floor's top,
 # `gap` to the holder) hold it and keep the cells in; no strap. Two low corner stops in front (`stop`), the end plate
-# behind. Its wires leave the eyelets on the camera end (`terminal`: their heights up the holder as it stands, and
+# behind. `gap`, `end_gap`: room each side and at each end (holders sold as 76 x 41 x 19 are often 20 thick or 77
+# long, and printed walls come out a little fat), `lead`: the walls' inner top edges chamfered so it drops in. Its wires leave the eyelets on the camera end (`terminal`: their heights up the holder as it stands, and
 # how far out from its middle) into the gap in front of it. (From 2026-12-09 it lay flat, in a 24.4 mm well whose
 # walls had to lean in to pass the gussets.) `hatch_slope`: the hatch's half-width at the floor's underside and how
 # fast it widens downward, measured from the cap, less `margin`: nothing under the floor goes past it.
 POWER = "bank"
 RAMPS = True                   # print ramps under the mounts (off for the holder's drawer: its pegs go straight down)
-HOLDER = dict(size=(76.0, 19.0, 41.0), chamfer=1.0, depth=13.0, gap=0.6, terminal=(20.5, 20.0), eyelets=(10.5, 30.5), wires=(6.0, 6.0, 3.0),
-              stop=(7.0, 2.0, 4.0), walls=24.0, half_min=16.6, hatch_slope=(19.2, 0.645), margin=0.6)
+HOLDER = dict(size=(75.0, 20.0, 40.0), chamfer=1.0, depth=14.0, gap=1.0, end_gap=1.0, lead=1.5, terminal=(20.5, 20.0), eyelets=(10.0, 30.0), wires=(6.0, 6.0, 3.0),
+              stop=(7.0, 2.0, 4.0), walls=22.0, half_min=16.6, hatch_slope=(19.2, 0.645), margin=0.6)
 # The perfboard (the LED and sensor wiring; 31 x 41, cut down to `board`): flat at the far end, where the radio
 # was, between the LED clamp's thumbscrew and the ESP32's clamps, long side along the trap, in a seat: a rectangular
 # ring under its edges (`post`: the ring's width, its height; open in the middle for the solder joints), foam tape
@@ -242,7 +243,7 @@ def use_holder():
     RAMPS = False
     h = HOLDER
     BANK.update(size=h["size"], chamfer=h["chamfer"], port_y=(h["terminal"][0],) * 2, plug=h["wires"], stop=h["stop"],
-                rail=(0.0, 0.0, h["gap"]))
+                rail=(0.0, 0.0, h["gap"]), end_gap=h["end_gap"])
     WELL["depth"] = h["depth"]
     WELL["half_min"] = h["half_min"]
 
@@ -1359,6 +1360,10 @@ def bank_cradle(p):
         for sx in (-1, 1):
             q = zbox(*sorted((sx * b["stop"][0], sx * (xi + 0.01))), top - 0.01, top + b["stop"][2], z0 - b["end_gap"] - b["stop"][1], z0 - b["end_gap"])
             q = q.union(zbox(*sorted((sx * xi, sx * (xi + wt))), top - 0.01, p["floor"] + WALL + HOLDER["walls"], z0 - b["end_gap"] - b["stop"][1], z_end + 0.01))
+            yt, L = p["floor"] + WALL + HOLDER["walls"], HOLDER["lead"]
+            wedge = (cq.Workplane("XY").polyline([(sx * xi, yt - L), (sx * xi, yt + 0.01), (sx * (xi + L), yt + 0.01)]).close()
+                     .extrude(400).translate((0, 0, -200)))
+            q = q.cut(wedge)
             add = q if add is None else add.union(q)
         return add
     sx0, sx1, y_win, y_beam, zw0, zw1 = bank_staples(p)

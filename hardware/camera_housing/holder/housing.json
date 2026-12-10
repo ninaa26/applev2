@@ -276,15 +276,15 @@
  },
  "bank": {
   "size": [
-   76.0,
-   19.0,
-   41.0
+   75.0,
+   20.0,
+   40.0
   ],
   "chamfer": 1.0,
   "rail": [
    0.0,
    0.0,
-   0.6
+   1.0
   ],
   "lead": 1.5,
   "stop": [
@@ -292,7 +292,7 @@
    2.0,
    4.0
   ],
-  "end_gap": 0.6,
+  "end_gap": 1.0,
   "strap": [
    12.0,
    1.5
@@ -314,49 +314,51 @@
    3.0
   ],
   "z": [
-   47.4,
-   123.4
+   48.0,
+   123.0
   ],
-  "strap_z": 85.4,
+  "strap_z": 85.5,
   "staple_x": [
    17.4,
    19.9
   ],
-  "port_to_camera_cover": 41.3,
-  "wall_room_at_shoulder": 4.37,
-  "roof_room_over_strap": 4.13,
+  "port_to_camera_cover": 41.9,
+  "wall_room_at_shoulder": 4.87,
+  "roof_room_over_strap": 4.63,
   "well": {
-   "depth": 13.0,
+   "depth": 14.0,
    "wall": 1.6,
    "front_room": 1.0,
    "half_min": 16.6,
    "half_inside": 16.6,
-   "z_inside": 43.8,
+   "z_inside": 44.0,
    "underside_steps_down": [
-    29.2,
-    42.2
+    28.4,
+    42.4
    ],
-   "bottom_y": 132.3
+   "bottom_y": 131.3
   }
  },
  "power": {
   "kind": "2 x 18650 holder + LM2596 buck",
   "holder": {
    "size": [
-    76.0,
-    19.0,
-    41.0
+    75.0,
+    20.0,
+    40.0
    ],
    "chamfer": 1.0,
-   "depth": 13.0,
-   "gap": 0.6,
+   "depth": 14.0,
+   "gap": 1.0,
+   "end_gap": 1.0,
+   "lead": 1.5,
    "terminal": [
     20.5,
     20.0
    ],
    "eyelets": [
-    10.5,
-    30.5
+    10.0,
+    30.0
    ],
    "wires": [
     6.0,
@@ -368,7 +370,7 @@
     2.0,
     4.0
    ],
-   "walls": 24.0,
+   "walls": 22.0,
    "half_min": 16.6,
    "hatch_slope": [
     19.2,
@@ -429,7 +431,7 @@
     ]
    ],
    "board_underside_y": 154.23,
-   "middle_z": 18.0,
+   "middle_z": 18.2,
    "standoff_height": 6.93,
    "top_y": 166.6
   }
