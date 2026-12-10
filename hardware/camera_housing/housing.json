@@ -145,7 +145,7 @@
    "lens_d": 4.5,
    "lens_out": 0.6,
    "fit": 0.15,
-   "wall": 1.6,
+   "wall": 1.2,
    "back_gap": 0.2,
    "rib": 0.15,
    "rib_w": 1.0,
@@ -319,7 +319,7 @@
    17.4,
    19.9
   ],
-  "port_to_camera_cover": 15.3,
+  "port_to_camera_cover": 15.7,
   "wall_room_at_shoulder": 3.86,
   "roof_room_over_strap": 4.62,
   "well": {

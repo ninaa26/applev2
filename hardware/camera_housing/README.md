@@ -49,7 +49,7 @@ The camera, the ESP32 and the power bank are mounted on the drawer:
   base at the floor's top (147.3 mm), with a 6 mm square opening for the lens, wide enough for the 120° view. A wing each
   side takes an M2 × 5 self-tapping screw into a boss on the floor, 9.6 mm from the lens. The walls and wings stop
   0.2 mm short of the module's back, so a heatsink of any size sits flat on the back. The wall on the ribbon's side is
-  0.8 mm lower, and the ribbon leaves over it. Under the mount the floor has a rectangular hole, 12.8 × 13.8 mm (0.3 mm
+  0.8 mm lower, and the ribbon leaves over it. The walls are 1.2 mm, three printed lines at 0.42 mm. Under the mount the floor has a rectangular hole, 12.0 × 13.0 mm (0.3 mm
   clear of the walls, 1 mm more on the ribbon's side); only the lip and the walls' bottom hang down in it. Print the
   mount with its flat top (the wings) on the bed.
   To find the best fit on your printer, `tools/camera_fit_test.py` makes the same mount at fits of 0 to 0.40 mm a side

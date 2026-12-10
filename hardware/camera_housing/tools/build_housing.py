@@ -107,7 +107,7 @@ ROOM = 3.0                     # wiggle room around what goes inside
 # `lip_open` square opening for the lens, and a wing each side that takes an M2 screw into a boss on the floor. The
 # walls and wings stop `back_gap` short of the module's back, so a heatsink of any size sits flat on it; the wall on
 # the ribbon's side is `ribbon_drop` lower, for the ribbon. The floor has a rectangular hole the mount's bottom hangs in.
-CAM_MOUNT = dict(module=8.7, height=4.1, lens_d=4.5, lens_out=0.6, fit=0.15, wall=1.6, back_gap=0.2, rib=0.15, rib_w=1.0,
+CAM_MOUNT = dict(module=8.7, height=4.1, lens_d=4.5, lens_out=0.6, fit=0.15, wall=1.2, back_gap=0.2, rib=0.15, rib_w=1.0,
                  lip=0.8, lip_open=6.0, ribbon_drop=0.8, hole_room=0.3, hole_ribbon=1.0, glass=1.8, cone=62.0,
                  screw_x=9.6, lobe=3.0, ear=2.0, boss=2.8, pilot=1.6, screw=2.4, skin=0.6)
 # The ESP32 (Freenove ESP32-S3 WROOM CAM) lies upside down: components down, its header pins pointing up into the cap,
