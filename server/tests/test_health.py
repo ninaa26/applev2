@@ -167,7 +167,8 @@ def test_fleet_page_shows_only_this_farms_cameras_opens_a_tile_and_is_not_public
     assert "Battery low: 1 camera" in low and "Cam A" in low
     assert "Cam A" not in client.get("/fleet?show=battery:dead").text
     assert "<form" not in page.split('<main', 1)[1].split('</main>')[0]
-    assert client.get("/fleet", headers={"Tailscale-Funnel-Request": "1"}).status_code == 403
+    with TestClient(create_app()) as visitor:  # not logged in: a logged-in person sees their farm from anywhere
+        assert visitor.get("/fleet", headers={"Tailscale-Funnel-Request": "1"}).status_code == 403
 
 
 def test_history_page_draws_30_days_and_keeps_to_the_viewers_farm():
@@ -202,7 +203,8 @@ def test_history_page_draws_30_days_and_keeps_to_the_viewers_farm():
     assert page.status_code == 200 and "Weak signal" in page.text and "<svg" in page.text
     assert client.get("/fleet/BC").status_code == 404  # another farm's camera
     assert client.get("/fleet/AH").status_code == 404  # a hub has no photo history
-    assert client.get("/fleet/AC", headers={"Tailscale-Funnel-Request": "1"}).status_code == 403
+    with TestClient(create_app()) as visitor:  # not logged in: a logged-in person sees their farm from anywhere
+        assert visitor.get("/fleet/AC", headers={"Tailscale-Funnel-Request": "1"}).status_code == 403
 
 
 def test_counts_from_a_camera_that_stopped_or_missed_a_day_are_marked():

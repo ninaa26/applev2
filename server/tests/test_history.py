@@ -118,8 +118,9 @@ def test_an_owner_shows_or_hides_the_farm_on_the_public_address():
         client.post("/people/share", data={"csrf": csrf, "on": "1"})
         assert "Stop showing it" in client.get("/people").text
         assert "Shown on the public address" in client.get("/history").text
-        visible = client.get("/", headers=FUNNEL).text
-        assert "B1" in visible and "TA1" in visible
-        client.post("/people/share", data={"csrf": csrf, "on": "0"})
-        assert "B1" not in client.get("/", headers=FUNNEL).text
-        assert client.get("/traps/B1", headers=FUNNEL).status_code == 404
+        with TestClient(create_app()) as visitor:  # not logged in: a logged-in person sees their farm from anywhere
+            visible = visitor.get("/", headers=FUNNEL).text
+            assert "B1" in visible and "TA1" in visible
+            client.post("/people/share", data={"csrf": csrf, "on": "0"})
+            assert "B1" not in visitor.get("/", headers=FUNNEL).text
+            assert visitor.get("/traps/B1", headers=FUNNEL).status_code == 404
