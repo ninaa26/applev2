@@ -24,11 +24,12 @@ caffeinate -s .venv/bin/sentinel-server serve     # caffeinate keeps the Mac awa
 
 Dashboard: http://localhost:8000 on the Mac, or `http://<mac's tailscale name>:8000` from teammates' laptops and the Pi.
 
-**Who can open it.** The server listens on every network the Mac is on, not only Tailscale, so without a password
-anyone on the same Wi-Fi can open the dashboard, submit reviews and press "New liner installed". Set
-`SENTINEL_DASHBOARD_PASSWORD=<something>` in `.env` and restart: browsers then ask for it once (any user name).
-Traps keep uploading with their own keys. The password travels unencrypted outside Tailscale, so it keeps
-passers-by out; it is not a substitute for HTTPS on a real server.
+**Who can open it.** The server listens on every network the Mac is on, not only Tailscale, so until someone
+has an account anyone on the same Wi-Fi can open the dashboard, submit reviews and press "New liner". Give
+yourself one (`.venv/bin/sentinel-server add-user you@example.com --name You`) and every page asks for a
+login; traps keep uploading with their own keys. Outside Tailscale the login travels unencrypted, so it keeps
+passers-by out; it is not a substitute for HTTPS on a real server. (The older shared password,
+`SENTINEL_DASHBOARD_PASSWORD`, still works until the first account is made.)
 
 ### Keep it running (start at login, restart on crash)
 

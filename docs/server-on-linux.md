@@ -35,7 +35,6 @@ The classifier's head is not in git: copy it from the machine that trained it, f
 ```
 SENTINEL_CLASSIFIER=bioclip-v1
 SENTINEL_CLASSIFIER_HEAD=../ml/models/classifier/bioclip_head/current/head.npz
-SENTINEL_DASHBOARD_PASSWORD=<something>
 ```
 
 Then create the database and the hub:
@@ -44,6 +43,33 @@ Then create the database and the hub:
 .venv/bin/sentinel-server init
 .venv/bin/sentinel-server add-trap T1 --kind hub --name "Fieldhouse hub"     # prints the hub's key
 ```
+
+Give each person an account. Until the first one exists the dashboard is open to anyone who can reach
+it; from then on every page asks for a login:
+
+```bash
+.venv/bin/sentinel-server add-user nina@example.com --name Nina --role owner --farm "Cornell orchards"
+.venv/bin/sentinel-server add-user advisor@example.com --name Sam --role consultant   # sees, can't change
+.venv/bin/sentinel-server users
+```
+
+Each person is on a farm, and only sees that farm's traps, photos and counts; someone on more than one
+picks the farm in the sidebar or on their Account page. The first farm made takes every trap already on
+the server and stays visible on the public Funnel address, as the dashboard was; a later farm is private.
+Traps added on the dashboard go on the farm being looked at (`add-trap --farm` from the command line).
+
+After the first owner, people join by invite: an owner opens **People**, types their email and a role,
+and the server emails them a link (good for a week, once) to make their account. Forgotten passwords use
+**Forgot your password?** on the login page. Both need email: set `SENTINEL_SMTP_HOST` and the other
+`SENTINEL_SMTP_*` settings in `.env` (see `.env.example`). Without them nothing is sent, and the People
+page shows the invite link, or a **Reset link** for someone on that farm alone, for the owner to pass on.
+Invite and reset links only open where the server is reachable (the tailnet today; the public address
+once stage 17 of `docs/website-plan.md` gives the site its own).
+
+Roles: **owner** does everything, **scout** reviews insects, records liners and asks for photos, and
+**consultant** only looks. A forgotten password is reset with `sentinel-server set-password <email>`,
+which also logs that person out everywhere. Passwords are kept as Argon2id hashes, and 10 wrong ones in
+10 minutes lock that address and that account for a while.
 
 The ESP32 cameras are added on the dashboard (**Set up traps**). A database from before hubs had their
 own kind has the hub as a Pi camera trap: `sentinel-server set-kind T1 hub` turns it into a hub, which
@@ -122,25 +148,47 @@ Postgres database.
 
 Everything the season produces is in `server/data/`: the database and the photos. One dead SD card loses
 it all, so a copy goes to another machine every night. `sentinel-server backup` takes a snapshot of the
-database with SQLite's backup API (safe while the server is writing), copies new photos next to it,
-keeps the last 14 snapshots, and with `--push` rsyncs the folder somewhere else. Nothing is deleted on
-the far side.
+database with SQLite's backup API (safe while the server is writing), copies new photos next to it, and
+keeps the last 14 snapshots.
 
-On the far machine (the team Mac): turn on **Remote Login** in System Settings and add the Pi's SSH key
-(`ssh-keygen` on the Pi if it has none, then `ssh-copy-id USER@TEAM-MAC` over Tailscale). Then on the Pi:
+On the Pi (installed on apple-pi-server Dec 10 2026):
 
 ```bash
-.venv/bin/sentinel-server backup ~/sentinel-backup --push USER@TEAM-MAC:sentinel-backup   # try it once
-# edit USER@TEAM-MAC in the ExecStart line, then:
 sudo cp ~/applev2/server/systemd/sentinel-backup.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now sentinel-backup.timer
-systemctl list-timers sentinel-backup      # next run, 03:30
-journalctl -u sentinel-backup              # "backed up sentinel-….db and N new photos"
+sudo systemctl start sentinel-backup     # one now
+systemctl list-timers sentinel-backup    # next run, 03:30
+journalctl -u sentinel-backup            # "backed up sentinel-….db and N new photos"
 ```
 
-To restore, stop the server, copy the newest `sentinel-*.db` to `server/data/sentinel.db` and the
-`media/` folder to `server/data/media/`, and start it again. Restore once on a spare machine to check the
-backup works before relying on it.
+The far copy is pulled by the team Mac, which can already reach the Pi over Tailscale, so the Pi needs no
+way into the Mac. From the repo on the Mac:
+
+```bash
+server/tools/pull-backup.sh   # rsync pi@apple-pi-server:sentinel-backup/ to ~/sentinel-backup-pi, then try restoring it
+```
+
+It deletes nothing on the Mac apart from snapshots past the newest 30, warns when the newest one is over
+36 hours old, and ends with `sentinel-server try-restore`: the newest snapshot is checked for damage,
+copied into a scratch folder with the photos, the server is started on it (running any migrations, as a
+real restore would), and it prints what the restored server holds. First tried Dec 10 2026: 1,513
+photos and 477 insects, the newest 50 photo files all there. To run it every morning,
+`server/tools/tech.applepie.pull-backup.plist` is a launchd job (the steps are in the file); a run missed
+while the Mac was asleep happens when it wakes.
+
+To restore for real, stop the server, copy the newest `sentinel-*.db` to `server/data/sentinel.db` and the
+`media/` folder to `server/data/media/`, and start it again. (`--push USER@HOST:folder` on the `backup`
+command pushes instead of being pulled, if the far machine takes SSH logins from the Pi.)
+
+## Error reports and the uptime check
+
+- **Uptime**: `.github/workflows/uptime.yml` checks `https://applepie.tech/healthz` (the server and its
+  database answer) and the Orchard page every 15 minutes from GitHub. A failing run emails whoever last
+  changed the schedule.
+- **Error reports**: with `SENTINEL_SENTRY_DSN` set (a free Sentry project's DSN) and the `sentry` extra
+  installed (`uv sync --locked --extra sentry`), failed requests and errors the worker logs go to Sentry,
+  which emails about new ones. No user details, cookies, form fields, query strings or stack-frame
+  variables are sent. Unset, nothing is sent.
 
 ## Reaching it
 
@@ -149,6 +197,41 @@ The dashboard is then `http://apple-pi-server:8000` from any device on the tailn
 `server_url` is the same address. Turn off key expiry for the server in the Tailscale admin console,
 or it drops off the tailnet after about 6 months. A cloud server for growers will want a domain name and
 HTTPS (for example Caddy with Let's Encrypt) instead.
+
+**The public, view-only site.** Anyone on the internet can look at
+<https://apple-pi-server.tail603a2c.ts.net/>, with no password or Tailscale. It comes from Tailscale
+Funnel (`sudo tailscale funnel --bg 8000`; `sudo tailscale funnel reset` takes it down again) and it
+keeps working after a reboot. Funnel marks what it brings in with a `Tailscale-Funnel-Request` header,
+and `dashboard_password` in `app.py` lets those requests see only the overview, trap, capture and photo
+pages, with the buttons and the hub's coordinates left out. They get 403 for every form, `/manage`,
+`/review`, the JSON API and `/docs`, even with the password, so changing anything still happens at
+`http://apple-pi-server:8000` on the tailnet, and traps and hubs keep using that address too. Photos,
+counts and trap names are visible to everyone. Devices on the tailnet that open the https address skip
+Funnel, so they get the password prompt instead of the public page.
+
+**applepie.tech.** The same view-only site at the team's own domain, through a Cloudflare Tunnel: the
+`cloudflared` service on the server Pi keeps an outgoing connection to Cloudflare, and Cloudflare sends
+`https://applepie.tech` and `https://www.applepie.tech` down it to `http://127.0.0.1:8000`. Nothing on the
+Pi listens to the internet and no router port is opened; Cloudflare holds the certificate. The domain is
+registered at Namify (renews Dec 4 each year) with its nameservers pointed at Cloudflare, where the DNS
+records and the tunnel live (free plan). Cloudflare adds `CF-Connecting-IP` and `CF-Ray` to every
+request it brings, and `is_public` in `app.py` treats those, like Funnel's header, as the internet: the
+same view-only pages until someone logs in (Log in, at the foot of the sidebar). A farm's people who log in
+there get their farm as on the tailnet; admin accounts don't (they are a visitor there), and the JSON API and
+`/docs` answer 403 to the internet whoever asks. As a second guard, a request for the host in
+`SENTINEL_PUBLIC_URL` counts as the internet too, which also makes invite and password-reset emails link to
+applepie.tech.
+
+Two shared demo logins live there (Dec 2026): `demo`, an owner on the first farm, which holds the real hub
+and cameras and is the one the public sees; and `farmer1`, an owner on "Cornell orchard, 2026 season
+(sample)", made by `server/tools/sample_season.py` from the Geneva 2026 weekly cards and the team Drive
+cards: six traps on three blocks drawn over real orchard rows, a scout and a consultant, sprays, scouting and
+the season's alerts (rebuild it with `--replace`). To show a day in the middle of a season, build a copy
+with `--until` and serve it under `server/tools/as_of.py` at that day. Both have short
+passwords, which only the command line allows (`add-user NAME --short-password`); anyone who knows one can
+change that farm, so keep real growers' farms off those logins. The tunnel's
+settings are in `/etc/cloudflared/config.yml` (`sudo systemctl status cloudflared`; `cloudflared tunnel
+info apple-pi-server`). The Funnel address keeps working alongside it.
 
 **On Cornell's network** a Pi has to be registered before it gets real internet: until then every
 website it looks up resolves to Cornell's registration page. Register its Wi-Fi MAC at

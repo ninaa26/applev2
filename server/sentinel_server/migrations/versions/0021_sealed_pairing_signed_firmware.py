@@ -5,9 +5,9 @@ key (which is cleared, and no longer written). Waiting cameras from before can't
 their rows go: those cameras show again once they run firmware that pairs with a secret. firmware gets the
 signature release.sh made. Like the baseline, it adds only what is missing.
 
-Revision ID: 0002
-Revises: 0001
-Create Date: 2026-10-26
+Revision ID: 0021
+Revises: 0020
+Create Date: 2026-12-16
 """
 
 from __future__ import annotations
@@ -15,8 +15,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0002"
-down_revision = "0001"
+revision = "0021"
+down_revision = "0020"
 branch_labels = None
 depends_on = None
 

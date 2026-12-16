@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "_status.html" import hub_status %}
+{% set nav = 'fleet' %}
+{% block title %}Fleet health · Apple Pi{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="300">{% endblock %}
+{% set TONE = {'good': 'ok', 'strong': 'ok', 'on_time': 'ok', 'low': 'warn', 'weak': 'warn', 'late': 'warn',
+               'dead': 'crit', 'none': 'crit', 'missing': 'crit', 'unknown': ''} %}
+{% set GROUPS = {'battery': 'Battery', 'signal': 'Signal', 'photos': 'Photos'} %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <span class="ap-label">{{ viewer.farm or 'Every farm' }}</span>
+    <h1 class="ap-title">Fleet health</h1>
+    <p class="ap-lead">{% if not rows %}No cameras yet.{% elif need_look %}{{ need_look }} of {{ rows|length }} camera{{ 's' if rows|length != 1 }} need{{ 's' if need_look == 1 }} a look.{% else %}All {{ rows|length }} camera{{ 's' if rows|length != 1 }} are sending photos on time.{% endif %}</p>
+  </div>
+  {% if can.manage %}<div class="ap-actions"><a class="ap-btn" href="/preseason">{{ icon('printer') }}Pre-season list</a></div>{% endif %}
+</header>
+
+{% if rows %}
+<div class="ap-fleettiles">
+  {% for g, label in GROUPS.items() %}
+  <section class="ap-card ap-fleetgroup" aria-label="{{ label }}">
+    <span class="ap-label">{{ label }}</span>
+    <div class="tiles">
+      {% for t in tiles if t.group == g %}
+      {% set on = tile and tile.group == g and tile.state == t.state %}
+      <a class="tile {{ TONE[t.state] if t.n else 'zero' }}" href="{{ '/fleet' if on else '/fleet?show=' ~ g ~ ':' ~ t.state }}"{% if on %} aria-current="true"{% endif %}>
+        <span class="n">{{ t.n }}</span><span class="w">{{ t.words }}</span></a>
+      {% endfor %}
+    </div>
+    {% if g in unknown and unknown[g] %}<p class="ap-caption">{{ unknown[g] }} camera{{ 's' if unknown[g] != 1 }} {{ 'don’t' if unknown[g] != 1 else 'doesn’t' }} report {{ 'a battery' if g == 'battery' else 'signal' }} reading.</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+<section class="ap-section" aria-labelledby="cams">
+  <div class="ap-section-head">
+    <div><h2 class="ap-heading" id="cams">{% if tile %}{{ tile.words }}: {{ shown|length }} camera{{ 's' if shown|length != 1 }}{% else %}Every camera{% endif %}</h2>
+    <p class="ap-caption">Worst first. A camera that misses {{ late_after }} photos in a row shows here before it goes quiet.</p></div>
+    {% if tile %}<div class="ap-links"><a class="ap-ui" href="/fleet">Show every camera</a></div>{% endif %}
+  </div>
+  {% if shown %}
+  <div class="ap-fleetlist">
+    {% for h in shown %}{% set p = h.photos %}
+    <article class="ap-card ap-fleetcam {{ 'bad' if h.rank < 2 else 'look' if h.rank < 9 else '' }}">
+      <div class="head">
+        <div><a class="ap-subheading" href="/traps/{{ h.trap.id }}">{{ h.trap.name or h.trap.id }}</a>
+          <span class="ap-caption">{{ h.trap.id }}{% if h.trap.block %} · {{ h.trap.block.name }}{% endif %}{% if h.trap.firmware_version %} · firmware {{ h.trap.firmware_version }}{% endif %}</span></div>
+        <a class="ap-ui" href="/fleet/{{ h.trap.id }}">30-day history</a>
+      </div>
+      {% if h.problem %}<p class="problem"><strong class="ap-ui">{{ h.problem }}</strong>{% if h.hint %} <span>{{ h.hint }}</span>{% endif %}{% if h.error and h.rank != 3 %} <span>Camera says: “{{ h.error }}”.</span>{% endif %}</p>{% endif %}
+      <dl class="facts">
+        <div><dt>Battery</dt><dd><span class="ap-badge {{ TONE[h.battery.state] }}"{% if h.battery.hint %} title="{{ h.battery.hint }}"{% endif %}>{{ h.battery.words }}</span>{% if h.battery.v %}<span class="sub">{{ '%.2f'|format(h.battery.v) }} V</span>{% endif %}</dd></div>
+        <div><dt>Signal</dt><dd><span class="ap-badge {{ TONE[h.signal.state] }}"{% if h.signal.hint %} title="{{ h.signal.hint }}"{% endif %}>{{ h.signal.words }}</span>{% if h.signal.dbm %}<span class="sub">{{ h.signal.dbm }} dBm</span>{% endif %}</dd></div>
+        <div><dt>Photos, last 24 h</dt><dd>{% if p.slots %}<span class="ap-badge {{ TONE[p.state] }}">{{ p.windows[24].got }} of {{ p.windows[24].due }} due</span>
+          <span class="sub">48 h: {{ p.windows[48].got }} of {{ p.windows[48].due }} · 96 h: {{ p.windows[96].got }} of {{ p.windows[96].due }}{% if p.share is not none %}<br>{{ (p.share * 100)|round|int }}% over 30 days{% endif %}</span>
+          {% else %}<span class="ap-badge {{ TONE[p.state] }}">{{ p.windows[24].photos }} photo{{ 's' if p.windows[24].photos != 1 }}</span><span class="sub">Schedule not known yet</span>{% endif %}</dd></div>
+        <div><dt>Heard from</dt><dd><span class="ap-data" title="{{ h.heard_at|local }}">{{ h.heard_at|ago }}</span></dd></div>
+        <div><dt>Last photo</dt><dd><span class="ap-data" title="{{ h.photo_at|local }}">{{ h.photo_at|ago }}</span></dd></div>
+      </dl>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}<div class="ap-card ap-empty"><p class="ap-body">No cameras are “{{ tile.words|lower }}”.</p></div>{% endif %}
+</section>
+{% endif %}
+
+{% if hubs %}
+<section class="ap-section" aria-labelledby="hubs">
+  <div class="ap-section-head"><div><h2 class="ap-heading" id="hubs">Hubs</h2>
+    <p class="ap-caption">Every camera sends its photos through a hub. When a hub stops, every camera behind it goes quiet at once.</p></div></div>
+  <div class="ap-card flush ap-tablewrap">
+  <table class="ap-table stack">
+    <thead><tr><th>Hub</th><th>Status</th><th>Cameras</th></tr></thead>
+    <tbody>{% for hb in hubs %}
+    <tr><td><a class="name" href="/traps/{{ hb.trap.id }}">{{ hb.trap.name or hb.trap.id }}</a><span class="sub">{{ hb.trap.id }}</span></td>
+      <td data-label="Status">{{ hub_status(hb.health) }}</td>
+      <td data-label="Cameras">{{ hb.cameras|length }}{% set bad = hb.cameras|selectattr('silent')|list %}{% if bad %} <span class="ap-muted">({{ bad|length }} not heard from)</span>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="ap-section ap-fleetfaq" aria-labelledby="faq">
+  <h2 class="ap-heading" id="faq">How to read this page</h2>
+  <details><summary class="ap-ui">How do you know a photo was due?</summary>
+    <p class="ap-body">Each camera’s schedule is read off its own photos from the last two weeks: the times of day it sent one on most days. A photo is missed when none came within 45 minutes of one of those times. A camera with under three days of photos has no schedule yet, and is only judged by when its last photo came.</p></details>
+  <details><summary class="ap-ui">Why are “heard from” and “last photo” different?</summary>
+    <p class="ap-body">Between photos a camera checks in with its hub, which passes on its signal and battery. A camera that checks in but sends no photo is awake, with power and signal, so the problem is the camera itself: something over the lens, a camera error, or a full memory. One that has gone quiet altogether needs its hub, battery or power looked at first.</p></details>
+  <details><summary class="ap-ui">Why are there photos after dark?</summary>
+    <p class="ap-body">The moths fly from dusk into the night, so the photos around dusk show new catches soonest, and the first photo of the morning shows the whole night’s catch.</p></details>
+  <details><summary class="ap-ui">What does dew on the lens look like?</summary>
+    <p class="ap-body">A soft, milky photo, worst in the early morning, that clears by the next one. It isn’t a fault; if every photo is milky, wipe the lens.</p></details>
+  <details><summary class="ap-ui">When is a battery “low”?</summary>
+    <p class="ap-body">Only when its voltage has also been falling over the last week. A reading that sits low but holds steady is a cell that reads low, not one about to stop, so it shows as “Battery steady”. Low batteries say about how many days they have left at the rate they are falling.</p></details>
+</section>
+{% endblock %}

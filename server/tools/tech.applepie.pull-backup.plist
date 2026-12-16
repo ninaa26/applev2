@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Pulls the server Pi's backup to this Mac every morning and tries restoring it (server/tools/pull-backup.sh).
+     Install: replace REPO with the repo's path and HOME with your home folder, copy to ~/Library/LaunchAgents/ and
+     `launchctl load ~/Library/LaunchAgents/tech.applepie.pull-backup.plist`. A run missed while the Mac was
+     asleep happens when it wakes. Log: ~/Library/Logs/apple-pi-backup.log -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>tech.applepie.pull-backup</string>
+  <key>ProgramArguments</key><array><string>REPO/server/tools/pull-backup.sh</string></array>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>7</integer><key>Minute</key><integer>0</integer></dict>
+  <key>StandardOutPath</key><string>HOME/Library/Logs/apple-pi-backup.log</string>
+  <key>StandardErrorPath</key><string>HOME/Library/Logs/apple-pi-backup.log</string>
+</dict>
+</plist>

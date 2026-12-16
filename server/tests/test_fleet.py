@@ -213,7 +213,7 @@ def test_removing_a_hub_stops_its_cameras_keys_and_they_pair_again_keeping_their
         # T2 pairs again near hub T3, keeping its trap id, photos and counts.
         h3 = {"Authorization": f"Bearer {k3}"}
         client.post("/api/v1/hub/pairing", headers=h3, json={"waiting": [{"code": "7F3A2C", "proof": _proof("7F3A2C")}]})
-        r = client.post("/manage/waiting/7F3A2C", data={"trap_id": "T2", "secret": SECRET})
+        r = client.post("/manage/waiting/7F3A2C/swap", data={"trap_id": "T2", "secret": SECRET})
         assert r.status_code == 200
         got = client.post("/api/v1/hub/pairing", headers=h3, json={}).json()["assigned"]["7F3A2C"]
         new_key = fleet.open_key(fleet.pairing_key("7F3A2C", SECRET), "T2", got)
@@ -221,9 +221,9 @@ def test_removing_a_hub_stops_its_cameras_keys_and_they_pair_again_keeping_their
         with session_scope() as db:
             assert db.get(Trap, "T2").hub_id == "T3"
             assert db.query(Capture).filter_by(trap_id="T2").count() == 2
-        # Only an ESP32 camera's id can be paired again.
+        # Only an ESP32 camera can be swapped for a new one.
         client.post("/api/v1/hub/pairing", headers=h3, json={"waiting": [{"code": "BBBBBB", "proof": _proof("BBBBBB")}]})
-        assert client.post("/manage/waiting/BBBBBB", data={"trap_id": "T3", "secret": SECRET}).status_code == 422
+        assert client.post("/manage/waiting/BBBBBB/swap", data={"trap_id": "T3", "secret": SECRET}).status_code == 422
 
 
 def test_a_hub_fetches_its_key_with_the_code_on_its_sticker():

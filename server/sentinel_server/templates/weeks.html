@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_status.html" import doubt_mark, doubt_notes %}
+{% from "_chart.html" import timing_svg %}
+{% set nav = 'weeks' %}
+{% block title %}Weekly catches · Apple Pi{% endblock %}
+{% macro n(v) -%}{% if v is none %}<span class="ap-dash" title="No usable photo that week">–</span>{% elif per_day %}{{ '%.1f'|format(v) }}{% else %}{{ v|int }}{% endif %}{%- endmacro %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <h1 class="ap-title">{{ SPECIES_LABELS[species] }}, {{ 'moths a day' if per_day else 'moths a week' }} per trap</h1>
+    <p class="ap-lead">Weeks run Monday to Sunday and are named by the Sunday they end on, as in the Cornell trap network's tables. A dash means no usable photo that week, not zero.</p>
+  </div>
+  <div class="ap-actions"><a class="ap-btn" href="/compare">{{ icon('gauge') }}Compare traps</a></div>
+</header>
+
+<div class="ap-toolbar">
+  <nav class="ap-seg" aria-label="Pest">{% for sp in lures %}<a href="?species={{ sp }}&per={{ 'day' if per_day else 'week' }}&span={{ span }}"{% if sp == species %} aria-current="page"{% endif %}>{{ SPECIES_LABELS[sp] }}</a>{% endfor %}</nav>
+  <nav class="ap-seg" aria-label="Count">
+    <a href="?species={{ species }}&per=week&span={{ span }}"{% if not per_day %} aria-current="page"{% endif %}>Per week</a>
+    <a href="?species={{ species }}&per=day&span={{ span }}"{% if per_day %} aria-current="page"{% endif %}>Per day</a>
+  </nav>
+  <nav class="ap-seg" aria-label="Weeks shown">
+    {% for s, label in (('4', '4 weeks'), ('8', '8 weeks'), ('season', 'Season')) %}<a href="?species={{ species }}&per={{ 'day' if per_day else 'week' }}&span={{ s }}"{% if span == s or (s == '8' and span not in ('4', 'season')) %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+</div>
+
+{% if oc %}
+<section class="ap-card ap-stack" id="orchard-chart" aria-labelledby="oc-h" style="gap:var(--space-3);margin-bottom:var(--space-5)">
+  <div><h2 class="ap-subheading" id="oc-h">Across the orchard: average a trap each week</h2>
+  <p class="ap-caption">{{ oc.n_traps }} {{ SPECIES_LABELS[species]|lower }} trap{{ 's' if oc.n_traps != 1 }}, {{ oc.start.strftime('%b %-d') }} to {{ oc.end.strftime('%b %-d, %Y') }}. Each bar is the average per trap over the traps with a photo that week, coloured by Cornell's thresholds{% if oc.dd %}; degree days since the farm's first biofix ({{ oc.biofix.strftime('%b %-d') }}, {{ oc.trap.name or oc.trap.id }}){% endif %}.</p></div>
+  <figure class="ap-tfig">
+    {{ timing_svg(oc, oc_narrow, '') }}
+    {{ timing_svg(oc, oc_wide, '') }}
+  </figure>
+  {% if oc.stages %}<p class="ap-caption">Stage: {% for a, b, name in oc.stages %}{{ name }} {{ a.strftime('%b %-d') }}{{ ' (projected)' if a in oc.dd_projected }}{{ ', ' if not loop.last else '.' }}{% endfor %}{% if oc.dd %} {{ '%.0f'|format(oc.dd[oc.dd|max]) }} DD since biofix{% if oc.dd_projected %}; dotted past today{% endif %}.{% endif %}{% if oc.temps %} Under the bars, each day's low to high °F{% if oc.temps_forecast %} (light: forecast){% endif %}.{% endif %}</p>{% endif %}
+  <details class="ap-numbers"><summary class="ap-ui">The chart's numbers, as a table</summary>
+    <div class="ap-tablewrap"><table class="ap-table"><thead><tr><th scope="col">Week</th><th scope="col" class="n">Average a trap</th><th scope="col" class="n">Moths, all traps</th>{% if oc.dd %}<th scope="col" class="n">DD since biofix</th>{% endif %}{% if oc.temps %}<th scope="col" class="n">Week's low, high °F</th>{% endif %}</tr></thead><tbody>
+    {% for b in oc.bars %}<tr><th scope="row">{{ b.label }}{{ ', not over' if b.today }}</th><td class="n{{ ' lvl-' ~ b.level if b.level in ('watch', 'act') }}">{% if b.n is none %}– <span class="ap-faint">no photo</span>{% else %}{{ b.n|round(1)|replace('.0', '') }}{% endif %}</td><td class="n">{{ b.sure + b.unsure }}</td>{% if oc.dd %}<td class="n">{{ '%.0f'|format(oc.dd[b.end]) if b.end in oc.dd else '' }}</td>{% endif %}{% if oc.temps %}{% set tt = oc.temps|week_temps(b.start, b.end) %}<td class="n">{{ '%.0f, %.0f'|format(tt[1], tt[0]) if tt else '' }}</td>{% endif %}</tr>{% endfor %}
+    </tbody></table></div>
+  </details>
+</section>
+{% endif %}
+
+{% if table %}
+<div class="ap-card flush ap-tablewrap ap-weeks-wrap">
+<table class="ap-table ap-weeks">
+  <thead><tr><th scope="col">Trap</th><th scope="col">First catch</th><th scope="col" title="Sustained capture: the biofix">Biofix</th>{% for w in weeks %}<th scope="col" class="n{{ ' now' if loop.last }}" title="Week of {{ (w - timedelta(days=6)).strftime('%b %-d') }} to {{ w.strftime('%b %-d') }}{{ ', still running' if loop.last }}">{{ w.strftime('%b %-d') }}</th>{% endfor %}</tr></thead>
+  {% for g in table %}
+  <tbody>
+    <tr class="ap-blockrow"><th scope="rowgroup" colspan="3">{{ g.block or 'No block' }} <span class="ap-faint">average per trap</span></th>
+      {% for w in weeks %}{% set a = g.avg[w] %}<td class="n{{ ' now' if loop.last }}">{% if a.value is none %}<span class="ap-dash">–</span>{% else %}{{ '%.1f'|format(a.value) }}{% if a.traps != g.rows|length %}<span class="ap-of" title="Average of the {{ a.traps }} traps with a photo that week"> of {{ a.traps }}</span>{% endif %}{% endif %}</td>{% endfor %}</tr>
+    {% for r in g.rows %}{% set d = dates[r.trap.id] %}
+    <tr>
+      <th scope="row"><a href="/traps/{{ r.trap.id }}">{{ r.trap.name or r.trap.id }}</a> <span class="ap-faint">{{ r.trap.id }}</span></th>
+      <td>{{ d.first.strftime('%b %-d') if d.first else '—' }}</td>
+      <td>{% if d.sustained %}{{ d.sustained.strftime('%b %-d') }}{% if d.sustained_set %} <span class="ap-faint" title="Set by a person">set</span>{% endif %}{% else %}—{% endif %}</td>
+      {% for w in weeks %}{% set lv = levels[(r.trap.id, w)] %}{% set hot = lv.state in ('watch', 'act', 'disrupted') %}<td class="n{{ ' now' if loop.last }}{{ ' zero' if r.counts[w] == 0 and not hot }}{{ ' lvl-' ~ lv.state if hot }}"{% if hot %} title="{{ lv.text }}"{% endif %}>{{ n(r.counts[w]) }}{% if r.counts[w] is not none and r.trap.id in doubt %}{{ doubt_mark(doubt[r.trap.id].windows.get(w)) }}{% endif %}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+</div>
+{% set names = {} %}{% for g in table %}{% for r in g.rows %}{% set _ = names.update({r.trap.id: r.trap.name or r.trap.id}) %}{% endfor %}{% endfor %}
+{{ doubt_notes(doubt, names, public) }}
+<p class="ap-caption">{% if others %}{{ others }} trap{{ 's' if others != 1 }} with another lure {{ 'are' if others != 1 else 'is' }} on {{ 'their' if others != 1 else 'its' }} own pest's table. {% endif %}A block's figure is the average per trap over the traps that had a photo that week; traps are never added together.{% if per_day %} Per day is the week's catch divided by the days with a photo.{% endif %} The last column is this week, still running.</p>
+<p class="ap-caption">{% if no_threshold %}{{ no_threshold }}{% else %}A trap's week is pink at its block's watch figure and red at its act figure{% if threshold %} (Cornell's: act at {{ threshold.act|round|int }} a trap a week{% if species == 'OFM' %} in the first flight, {{ threshold.act_later|round|int }} after{% endif %}){% endif %}{% if per_day %}, comparing seven times the daily figure{% endif %}. {{ small_trap_note }}{% if not public %} <a href="/thresholds">Thresholds</a>{% endif %}{% endif %}</p>
+{% else %}<div class="ap-card ap-empty"><p class="ap-body ap-muted">No {{ SPECIES_LABELS[species]|lower }} traps.</p></div>{% endif %}
+
+{% if not public %}
+<section class="ap-card ap-stack" id="download" style="gap:var(--space-4)">
+  <div><h2 class="ap-subheading">Download</h2>
+  <p class="ap-caption">CSV opens in any spreadsheet; Excel keeps the columns tidy. A day or week with no usable photo is written "-", apart from 0.</p></div>
+  <form class="ap-form" method="get" id="dl">
+    <label class="ap-field"><span>From</span><input type="date" name="start" value="{{ season_start.isoformat() }}" max="{{ today.isoformat() }}"></label>
+    <label class="ap-field"><span>To</span><input type="date" name="end" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></label>
+    <input type="hidden" name="species" value="{{ species }}"><input type="hidden" name="per" value="{{ 'day' if per_day else 'week' }}">
+    <div class="wide ap-dl">
+      {% for kind, label in (('weekly', 'Per trap per week (' ~ SPECIES_LABELS[species]|lower ~ ')'), ('daily', 'Per trap per day, every pest'), ('biofix', 'Biofix sheet: first and sustained capture')) %}
+      <div class="ap-dlrow"><span class="ap-body">{{ label }}</span>
+        <span class="ap-dlbtns"><button class="ap-btn sm" type="submit" formaction="/export/{{ kind }}.csv">CSV</button>
+        <button class="ap-btn sm" type="submit" formaction="/export/{{ kind }}.xlsx">Excel</button></span></div>
+      {% endfor %}
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

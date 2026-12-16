@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_status.html" import level_badge %}
+{% set nav = 'report' %}
+{% block title %}Weekly report · {{ r.farm.name }} · Apple Pi{% endblock %}
+{% macro n(v) -%}{% if v is none %}<span class="ap-dash" title="No usable photo that week">–</span>{% else %}{{ v|int }}{% endif %}{%- endmacro %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <span class="ap-label">Weekly report{% if r.week == this_week %} · this week so far{% endif %}</span>
+    <h1 class="ap-title">{{ r.farm.name }}, {{ r.start.strftime('%b %-d') }} to {{ r.week.strftime('%b %-d, %Y') }}</h1>
+    <p class="ap-lead">Emailed {{ sent_when }} for the week just over. Weeks run Monday to Sunday.</p>
+  </div>
+  <div class="ap-actions">
+    <button class="ap-btn" type="button" onclick="window.print()">{{ icon('printer') }}Print or save as PDF</button>
+  </div>
+</header>
+
+<form class="ap-toolbar ap-noprint" method="get" action="/report">
+  <label class="ap-field"><span>Week</span><select name="week" onchange="this.form.submit()">
+    {% for w in weeks %}<option value="{{ w }}"{% if w == r.week %} selected{% endif %}>{{ (w - timedelta(days=6)).strftime('%b %-d') }} to {{ w.strftime('%b %-d') }}{% if w == this_week %} (so far){% endif %}</option>{% endfor %}
+  </select></label>
+  <noscript><button class="ap-btn sm" type="submit">Show</button></noscript>
+</form>
+
+<section class="ap-grid ap-report-pests" aria-label="Each pest this week">
+  {% for p in r.pests %}
+  <div class="span-4 ap-card ap-stat">
+    <span class="ap-label">{{ p.label }}</span>
+    <span class="value ap-data">{{ p.total|int }}</span>
+    <p class="ap-caption">in {{ p.reporting }} of {{ p.traps }} trap{{ '' if p.traps == 1 else 's' }}{% if p.act %} · <strong>{{ p.act }} over the act figure</strong>{% endif %}{% if p.watch %} · {{ p.watch }} at watch{% endif %}</p>
+  </div>
+  {% else %}
+  <p class="ap-body">No camera traps on this farm yet.</p>
+  {% endfor %}
+</section>
+
+<div class="ap-grid">
+  <section class="span-6 ap-card ap-stack">
+    <h2 class="ap-subheading">This week</h2>
+    {% if r.highlights %}
+    <ul class="ap-alert-list">{% for a in r.highlights %}<li><a href="/traps/{{ a.trap_id }}">{{ a.title }}</a></li>{% endfor %}</ul>
+    {% else %}<p class="ap-body">Nothing crossed a threshold and no timing milestone came up.</p>{% endif %}
+  </section>
+  <section class="span-6 ap-card ap-stack">
+    <h2 class="ap-subheading">To do</h2>
+    {% if r.todo %}
+    <ul class="ap-alert-list">{% for t, s in r.todo %}<li><a href="/traps/{{ t.id }}">{{ t.name or t.id }}</a>: {{ s }}</li>{% endfor %}</ul>
+    {% else %}<p class="ap-body">Nothing to fix or change.</p>{% endif %}
+  </section>
+</div>
+
+<section class="ap-card ap-stack">
+  <h2 class="ap-subheading">Each trap</h2>
+  <div class="ap-tablewrap"><table class="ap-table stack">
+    <thead><tr><th>Trap</th><th>Pest</th><th class="num">This week</th><th class="num">Last week</th><th>Threshold</th><th>Timing</th></tr></thead>
+    <tbody>
+    {% for ln in r.lines %}
+    <tr>
+      <td data-label="Trap"><a href="/traps/{{ ln.trap.id }}">{{ ln.trap.name or ln.trap.id }}</a>{% if ln.trap.block %}<br><span class="ap-caption">{{ ln.trap.block.name }}</span>{% endif %}</td>
+      <td data-label="Pest">{{ SPECIES_LABELS[ln.trap.lure] }}</td>
+      <td data-label="This week" class="num ap-data">{{ n(ln.count) }}</td>
+      <td data-label="Last week" class="num ap-data">{{ n(ln.last) }}</td>
+      <td data-label="Threshold">{{ level_badge(ln.level) }}</td>
+      <td data-label="Timing">{{ ln.outlook or '–' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="ap-caption">Counts are of the pest each trap's lure draws, confirmed or counted by the model. A dash means no usable photo all week, not zero.</p>
+</section>
+
+{% if can_contact %}
+<section class="ap-card ap-stack ap-noprint" id="send">
+  <h2 class="ap-subheading">Who gets it</h2>
+  {% if error %}<div class="ap-callout crit" role="alert">{{ icon('info') }}<p>{{ error }}</p></div>{% endif %}
+  <p class="ap-body">{% if to %}{{ to|join(', ') }}.{% else %}Nobody yet.{% endif %} People on the farm get it once they've confirmed their email (on their Account page) and kept the weekly report on.</p>
+  <form class="ap-report-to" method="post" action="/report/contact">{{ csrf_field }}
+    <label class="ap-field"><span>Also send to (your extension educator, say)</span><input type="email" name="email" value="{{ r.farm.report_to }}" maxlength="254" placeholder="name@cornell.edu"></label>
+    <div><button class="ap-btn" type="submit">Save</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

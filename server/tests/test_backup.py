@@ -54,3 +54,23 @@ def test_backup_pushes_off_the_machine(tmp_path):
     assert main(["backup", str(tmp_path / "backup"), "--push", str(far)]) == 0
     assert (far / "media/T1/2026-06-01/a.jpg").read_bytes() == b"one"
     assert list(far.glob("sentinel-*.db"))
+
+
+def test_a_backup_is_tried_by_starting_the_server_on_it(tmp_path):
+    from sentinel_server.cli import main
+
+    with session_scope() as db:
+        db.add(Trap(id="T1", api_key_hash=services.hash_key("k")))
+    dest = tmp_path / "backup"
+    assert main(["backup", str(dest)]) == 0
+    from sentinel_server import backup
+
+    got = backup.try_restore(dest)
+    assert got["healthz"]["ok"] and got["traps"] == 1 and got["photos"] == 0
+    assert main(["try-restore", str(dest)]) == 0
+
+    snap = sorted(dest.glob("sentinel-*.db"))[-1]
+    snap.write_bytes(snap.read_bytes()[:2000])  # a cut-off copy
+    with pytest.raises(RuntimeError):
+        backup.try_restore(dest)
+    assert main(["try-restore", str(tmp_path / "empty")]) == 1

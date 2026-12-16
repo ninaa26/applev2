@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% set nav = 'biofix' %}
+{% block title %}Biofix · Apple Pi{% endblock %}
+{% macro cellbody(c) %}
+  {% if not c.traps %}<span class="ap-faint">No trap</span>
+  {% elif c.biofix %}
+    <b>{{ c.biofix.strftime('%b %-d') }}</b>{% if c.varies %}<span class="sub">to {{ c.dates[-1].strftime('%b %-d') }}, by trap</span>{% endif %}
+    {% if c.dd is not none %}<span class="sub">{{ '%.0f'|format(c.dd) }} DD{{ '%.0f'|format(MODELS[c.pest].base_f) }}</span>{% endif %}
+    <span class="sub how">{{ {'set': 'set by a person', 'catches': 'from the catches', 'block': 'a late trap took the block\'s', 'mixed': 'set and from catches'}[c.how] }}</span>
+  {% else %}<span class="none">None yet</span>{% endif %}
+{% endmacro %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <h1 class="ap-title">Biofix</h1>
+    <p class="ap-lead">The day each pest's flight began in each block, which starts its degree-day clock. Each trap finds it in its own catches (the first sustained catch) until a person sets a date.</p>
+  </div>
+</header>
+
+{% if error %}<div class="ap-callout crit" role="alert">{{ icon('info') }}<p>{{ error }}</p></div>{% endif %}
+{% if done %}<div class="ap-callout ok" role="status">{{ icon('check') }}<p>{{ done }} Degree days, timings and charts use the new dates straight away.</p></div>{% endif %}
+
+{% set editing = can.manage and rows %}
+{% if editing %}<form method="post" action="/biofix" class="ap-stack" style="gap:var(--space-4)">{{ csrf_field }}{% endif %}
+<div class="ap-card" style="padding:0">
+  <div class="ap-tablewrap"><table class="ap-table ap-bftable">
+    <caption class="ap-sr">Biofix by block and pest, {{ today.year }}</caption>
+    <thead><tr><th scope="col">Block</th>{% for p in pests %}<th scope="col"><abbr title="{{ SPECIES_LABELS[p] }}">{{ p }}</abbr></th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><th scope="row">{% if r.block %}<a href="/blocks/{{ r.block.id }}">{{ r.block.name }}</a>{% else %}No block{% endif %}</th>
+      {% for c in r.cells %}
+        {% set missing = c.traps and not c.biofix and c.pest in started %}
+        <td class="{{ 'missing' if missing }}{{ ' empty' if not c.traps }}">
+          {% if editing and c.traps %}<label class="ap-bfcell"><input type="checkbox" name="cell" value="{{ c.key }}" aria-label="{{ r.block.name if r.block else 'No block' }}, {{ SPECIES_LABELS[c.pest] }}"><span>{{ cellbody(c) }}</span></label>
+          {% else %}{{ cellbody(c) }}{% endif %}
+        </td>
+      {% endfor %}</tr>
+    {% else %}
+      <tr><td colspan="{{ pests|length + 1 }}" class="ap-muted">No traps yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% if editing %}
+<div class="ap-card ap-stack" style="gap:var(--space-3)">
+  <h2 class="ap-subheading">Set the ticked ones</h2>
+  <div class="ap-inline">
+    <label class="ap-field"><span>Biofix date</span><input type="date" name="date" max="{{ today.isoformat() }}" min="{{ today.year }}-01-01"></label>
+    <button class="ap-btn primary" type="submit" name="action" value="set">Set date</button>
+    <button class="ap-btn ghost" type="submit" name="action" value="clear">Use their catches again</button>
+  </div>
+  <p class="ap-caption">Every trap of that pest in a ticked block gets the date, recorded in <a href="/history">History</a>. NEWA takes the same date typed into its own models.</p>
+</div>
+</form>
+{% endif %}
+
+<div class="ap-stack ap-small" style="gap:var(--space-2);margin-top:var(--space-5)">
+  {% if started %}<p class="ap-caption"><span class="ap-bfkey"></span> A block with a trap but no biofix yet, while another block has one: check its trap is catching, or set the date by hand.</p>{% endif %}
+  <p class="ap-caption">A trap hung after its block's biofix can't see the start of the flight in its own catches, so it takes the earliest date of the block's other traps of that pest, and its degree days start from there.</p>
+</div>
+{% endblock %}

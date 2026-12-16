@@ -79,6 +79,40 @@ def test_upload_auth_and_duplicates():
         assert bad.status_code == 422
 
 
+def test_visitors_through_funnel_can_look_but_not_touch(monkeypatch):
+    from sentinel_server import settings as settings_mod
+
+    key = add_trap()
+    monkeypatch.setenv("SENTINEL_DASHBOARD_PASSWORD", "orchard")
+    settings_mod.reset_settings()
+    outside = {"Tailscale-Funnel-Request": "?1"}
+    with TestClient(create_app()) as client:
+        assert upload(client, key, datetime.now(UTC), MOTHS, "a").status_code == 201  # over the tailnet, as ever
+        for path in ("/", "/traps/T1", "/traps/T1/photos", "/static/app.css", "/healthz"):
+            assert client.get(path, headers=outside).status_code == 200, path
+        for path in ("/manage", "/review", "/api/v1/traps", "/docs", "/openapi.json", "/api/v1/hub/nodes"):
+            assert client.get(path, headers=outside).status_code == 403, path
+        for path in ("/traps/T1/new-card", "/traps/T1/biofix", "/manage/traps", "/api/v1/hub/claim", "/api/v1/captures"):
+            # The right password or trap key doesn't help: these aren't offered to the internet at all.
+            assert client.post(path, headers=outside, auth=("anyone", "orchard")).status_code == 403, path
+
+        page = client.get("/traps/T1", headers=outside).text
+        assert "<form" not in page and "/manage" not in page and "/review" not in page and "View only" in page
+        assert "<form" in client.get("/traps/T1", auth=("anyone", "orchard")).text
+
+        # Without the mark nothing has changed: the tailnet still needs the password.
+        assert client.get("/traps/T1").status_code == 401
+
+
+def test_a_hub_location_is_kept_off_the_public_page(monkeypatch):
+    with TestClient(create_app()) as client:
+        assert client.post("/manage/traps", data={"trap_id": "H1", "kind": "hub", "lure": "CM"}).status_code == 200
+        client.post("/traps/H1/location", data={"lat": "42.4459", "lon": "-76.4712"})
+        assert "42.4459" in client.get("/traps/H1").text
+        page = client.get("/traps/H1", headers={"Tailscale-Funnel-Request": "?1"}).text
+        assert "42.4459" not in page and "<form" not in page
+
+
 def test_dashboard_password_guards_pages_but_not_trap_uploads(monkeypatch):
     from sentinel_server import settings as settings_mod
 
@@ -89,9 +123,10 @@ def test_dashboard_password_guards_pages_but_not_trap_uploads(monkeypatch):
     monkeypatch.setenv("SENTINEL_DASHBOARD_PASSWORD", "orchard")
     settings_mod.reset_settings()
     with TestClient(create_app()) as client:
-        for path in ("/", "/review", "/api/v1/traps", "/static/app.css"):
+        for path in ("/", "/review", "/api/v1/traps", "/media/T1/x.jpg"):
             r = client.get(path)
             assert r.status_code == 401 and r.headers["www-authenticate"].startswith("Basic"), path
+        assert client.get("/static/app.css").status_code == 200  # the login page needs it; nothing private in it
         assert client.post("/traps/T1/new-card", follow_redirects=False).status_code == 401
         assert client.get("/", auth=("anyone", "wrong")).status_code == 401
         assert client.get("/", headers={"Authorization": "Basic not-base64!"}).status_code == 401
@@ -101,7 +136,7 @@ def test_dashboard_password_guards_pages_but_not_trap_uploads(monkeypatch):
 
 
 def test_too_many_wrong_dashboard_passwords_have_to_wait(monkeypatch):
-    from sentinel_server import app as app_mod, settings as settings_mod
+    from sentinel_server import auth, settings as settings_mod
 
     key = add_trap()
     monkeypatch.setenv("SENTINEL_DASHBOARD_PASSWORD", "orchard")
@@ -109,14 +144,14 @@ def test_too_many_wrong_dashboard_passwords_have_to_wait(monkeypatch):
     with TestClient(create_app()) as client:
         for _ in range(5):
             assert client.get("/").status_code == 401  # no password sent yet: not counted
-        for _ in range(app_mod.WRONG_LIMIT):
+        for _ in range(auth.WRONG_LIMIT):
             assert client.get("/", auth=("anyone", "guess")).status_code == 401
         r = client.get("/", auth=("anyone", "orchard"))
         assert r.status_code == 429 and int(r.headers["retry-after"]) > 0  # even the right one, for now
         assert upload(client, key, datetime.now(UTC), MOTHS, "b").status_code == 201  # traps aren't held up
         assert client.get("/healthz").status_code == 200
 
-        monkeypatch.setattr(app_mod, "WRONG_WINDOW_S", 0)  # the window has passed
+        monkeypatch.setattr(auth, "WRONG_WINDOW_S", 0)  # the window has passed
         assert client.get("/", auth=("anyone", "orchard")).status_code == 200
 
 
@@ -514,6 +549,39 @@ def test_worker_thread_keeps_going_after_a_failed_pass(monkeypatch):
     monkeypatch.setattr(worker.time, "sleep", lambda s: None)
     worker.run_forever(stop)
     assert len(calls) == 2
+
+
+def test_moth_only_head_sees_only_the_detectors_moths(tmp_path):
+    """A head trained on moth species alone (ml/build_moth_dataset.py) can't call a fly a fly: the detector's
+    other_insect and debris stand, and only its moth boxes (or boxes from a detector that gives no class) are
+    cropped for the head. A six-class head still sees every box."""
+    from sentinel_server.pipeline.classify import moth_only
+    from sentinel_server.pipeline.detect import Box
+
+    class Head:
+        def __init__(self, classes):
+            self.classes, self.version, self.seen = classes, "fake", 0
+
+        def classify(self, crops):
+            self.seen += len(crops)
+            return [{"OFM": 0.9, "CM": 0.1} for _ in crops]
+
+    Image.new("RGB", (400, 300), "white").save(tmp_path / "liner.jpg")
+    boxes = [Box(10, 10, 40, 30, 0.9, label="moth"), Box(100, 10, 130, 30, 0.8, label="other_insect"),
+             Box(200, 10, 230, 30, 0.7, label="debris"), Box(300, 10, 330, 30, 0.6)]
+    found = {"path": tmp_path / "liner.jpg", "boxes": boxes}
+    pipeline = Pipeline()
+
+    pipeline.classifier = Head(["CM", "OBLR", "OFM", "other_moth"])
+    assert moth_only(pipeline.classifier)
+    probs = pipeline._classify(found)
+    assert pipeline.classifier.seen == 2  # the moth box and the unlabelled one
+    assert probs == [{"OFM": 0.9, "CM": 0.1}, {"other_insect": 1.0}, {"debris": 1.0}, {"OFM": 0.9, "CM": 0.1}]
+    assert trk.consensus(probs[1], 1) == ("other_insect", 1.0, "auto")
+
+    pipeline.classifier = Head(["CM", "OBLR", "OFM", "debris", "other_insect", "other_moth"])
+    assert not moth_only(pipeline.classifier)
+    assert len(pipeline._classify(found)) == 4 and pipeline.classifier.seen == 4
 
 
 def test_upload_commits_while_classifier_runs(monkeypatch):

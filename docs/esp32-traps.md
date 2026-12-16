@@ -177,8 +177,9 @@ flash, not in the firmware, so it can leave the bench with none and be added in 
 **Holding BOOT for 10 s** makes a camera forget its trap id, key and queued photos and pair again: for
 moving it to another orchard. A camera whose key the hub refuses for 24 wakes in a row (it, or its hub, was
 removed or given a new key on the dashboard) forgets its key and pairs again by itself, keeping its photos.
-Either way it shows under **New cameras waiting**; add it with its old trap id to keep its photos and counts
-(it gets a new key, and moves to the hub it is near now).
+Either way it shows under **New cameras waiting**. To keep its trap's photos, counts and biofix, use **Swap
+in** there for that trap, with the secret from its sticker (it gets a new key, and moves to the hub it is near
+now), as for a new camera replacing a dead one.
 
 Cameras on firmware 0.3.x pair without a secret, which the server no longer accepts: flash them once with
 `flash-camera.sh` (a camera that is already added can take 0.4.0 over the air instead).

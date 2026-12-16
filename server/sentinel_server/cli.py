@@ -8,6 +8,7 @@
     sentinel-server serve --no-worker      # API only; run `sentinel-server worker` separately
     sentinel-server worker
     sentinel-server backup ~/sentinel-backup --push nina@team-mac:sentinel-backup   # database + photos
+    sentinel-server try-restore ~/sentinel-backup   # start the server on the newest snapshot, check it
     sentinel-server reprocess --card 3     # re-run a liner's photos with the current models
     sentinel-server import-weather newa.csv --source newa:Ithaca
     sentinel-server set-location T1 42.4534 -76.4735   # a hub's location: its ESP32s' photos get the weather there
@@ -15,12 +16,20 @@
     sentinel-server detect photo.jpg --out overlays/   # try the detector on photos, draw what it found
     sentinel-server set-mask T1 --none     # lure not in view: don't ignore any area
     sentinel-server set-scale T2 10.3      # the camera's measured px/mm: photos far from it are left out
+    sentinel-server add-user nina@example.com --name Nina --role owner --farm "Cornell orchards"
+    sentinel-server set-password nina@example.com   # asks for the new one; logs out every browser
+    sentinel-server add-user demo --short-password --farm "Demo farm"   # a username, for a shared demo login
+    sentinel-server users                  # who has an account, and their role on which farm
+
+Once anyone has an account, every dashboard page asks for a login (and the shared
+SENTINEL_DASHBOARD_PASSWORD stops being used).
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import getpass
 import logging
 import sys
 from datetime import date
@@ -28,8 +37,9 @@ from pathlib import Path
 
 from sqlalchemy import select
 
+from . import auth
 from .db import init_db, session_scope
-from .models import Trap, WeatherDay
+from .models import ROLES, Membership, Trap, User, WeatherDay
 from .services import TRAP_KINDS, create_trap, hash_key, new_api_key, set_kind
 from .settings import get_settings
 
@@ -48,7 +58,9 @@ def cmd_add_trap(args) -> int:
     init_db()
     try:
         with session_scope() as db:
-            key = create_trap(db, args.trap_id, args.name, args.block, args.lure or "CM", args.kind, args.hub)
+            farm_id = auth.farm_for(db, args.farm).id if args.farm else None
+            key = create_trap(db, args.trap_id, args.name, args.block, args.lure or "CM", args.kind, args.hub,
+                              farm_id=farm_id)
     except ValueError as e:
         print(f"{e}{'; use rotate-key for a new key' if 'exists' in str(e) else ''}", file=sys.stderr)
         return 1
@@ -134,6 +146,20 @@ def cmd_backup(args) -> int:
         return 1
     print(f"backed up {done['database'].name} and {done['photos']} new photos to {args.dest}"
           + (f", pushed to {args.push}" if args.push else ""))
+    return 0
+
+
+def cmd_try_restore(args) -> int:
+    from . import backup
+
+    try:
+        got = backup.try_restore(args.folder)
+    except RuntimeError as e:
+        print(f"restore failed: {e}", file=sys.stderr)
+        return 1
+    print(f"restored {got['snapshot']}: the server started and holds {got['traps']} traps, {got['users']} people, "
+          f"{got['photos']} photos (newest {got['newest_photo']}) and {got['insects']} insects; "
+          f"the newest {got['recent_photo_files'][1]} photo files are all there")
     return 0
 
 
@@ -285,6 +311,59 @@ def cmd_evaluate(args) -> int:
     return 0
 
 
+def _ask_password(args) -> str:
+    """From stdin when it isn't a terminal (scripts), else asked twice without showing it."""
+    if args.password_stdin or not sys.stdin.isatty():
+        return sys.stdin.readline().rstrip("\n")
+    first = getpass.getpass("Password: ")
+    if getpass.getpass("Same again: ") != first:
+        raise ValueError("The two passwords aren't the same.")
+    return first
+
+
+def cmd_add_user(args) -> int:
+    init_db()
+    try:
+        password = _ask_password(args)
+        with session_scope() as db:
+            user = auth.add_user(db, args.email, password, args.name, None if args.no_farm else args.role,
+                                 args.farm, is_admin=args.admin, short_ok=args.short_password)
+            where = db.scalar(select(Membership).where(Membership.user_id == user.id))
+            print(f"Added {user.email}" + (f" as {where.role} on {where.farm.name}" if where else "")
+                  + (" (admin)" if user.is_admin else "") + ".")
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_set_password(args) -> int:
+    init_db()
+    try:
+        password = _ask_password(args)
+        with session_scope() as db:
+            auth.set_password(db, args.email, password, short_ok=args.short_password)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 1
+    print(f"New password set for {auth.normal_email(args.email)}; it is logged out everywhere.")
+    return 0
+
+
+def cmd_users(args) -> int:
+    init_db()
+    with session_scope() as db:
+        users = list(db.scalars(select(User).order_by(User.email)))
+        if not users:
+            print("No accounts yet: the dashboard is open (or behind SENTINEL_DASHBOARD_PASSWORD).")
+        for u in users:
+            roles = ", ".join(f"{m.role} on {m.farm.name}" for m in
+                              db.scalars(select(Membership).where(Membership.user_id == u.id))) or "no farm"
+            flags = (" admin" if u.is_admin else "") + (" turned off" if u.disabled_at else "")
+            print(f"{u.email:32} {u.name:20} {roles}{flags}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="sentinel-server", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -298,6 +377,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--kind", choices=list(TRAP_KINDS), default="pi",
                    help="esp32: a camera that uploads through --hub; hub: a Pi with no camera; pi: a Pi camera trap")
     p.add_argument("--hub", default=None, help="the hub an ESP32 camera sends its photos through")
+    p.add_argument("--farm", default="", help="the farm it is on (made if new); left out: the only farm, if there is one")
     p.set_defaults(fn=cmd_add_trap)
 
     p = sub.add_parser("set-kind", help="switch a Raspberry Pi between camera trap ('pi') and hub with no camera ('hub')")
@@ -324,6 +404,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keep", type=int, default=14, help="database snapshots to keep (default 14)")
     p.add_argument("--push", metavar="TARGET", help="then rsync the folder here: a path or user@host:path")
     p.set_defaults(fn=cmd_backup)
+
+    p = sub.add_parser("try-restore", help="start the server on a backup's newest snapshot in a scratch folder, and check it")
+    p.add_argument("folder", type=Path, help="a backup folder (made by `backup`)")
+    p.set_defaults(fn=cmd_try_restore)
 
     p = sub.add_parser("reprocess", help="re-run detection/tracking for one liner")
     p.add_argument("--card", type=int, required=True)
@@ -372,6 +456,26 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--iomin", type=float, default=0.5, help="detection match threshold (default 0.5)")
     p.add_argument("--biofix-days", type=int, default=1, help="biofix passes if within this many days (default 1)")
     p.set_defaults(fn=cmd_evaluate)
+
+    p = sub.add_parser("add-user", help="give a person an account (asks for their password)")
+    p.add_argument("email", help="their email, or a username for a shared demo account (no emails reach it)")
+    p.add_argument("--name", default="")
+    p.add_argument("--role", choices=list(ROLES), default="owner", help="; ".join(f"{r}: {d}" for r, d in ROLES.items()))
+    p.add_argument("--farm", default="", help="the farm's name (made if new; may be left out while there is one farm)")
+    p.add_argument("--admin", action="store_true", help="may do everything on every farm (us)")
+    p.add_argument("--no-farm", action="store_true", help="on no farm (an admin)")
+    p.add_argument("--password-stdin", action="store_true", help="read the password from the first line of stdin")
+    p.add_argument("--short-password", action="store_true",
+                   help=f"allow a password of {auth.MIN_DEMO_PASSWORD}+ characters, for a shared demo account")
+    p.set_defaults(fn=cmd_add_user)
+
+    p = sub.add_parser("set-password", help="set a person's password (logs them out everywhere)")
+    p.add_argument("email")
+    p.add_argument("--password-stdin", action="store_true", help="read the password from the first line of stdin")
+    p.add_argument("--short-password", action="store_true", help="as add-user's")
+    p.set_defaults(fn=cmd_set_password)
+
+    sub.add_parser("users", help="list accounts and their roles").set_defaults(fn=cmd_users)
 
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")

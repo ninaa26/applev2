@@ -11,12 +11,12 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import services, weather
+from .. import alert_mail, alerts, daily_weather, dusk, newa, push, report, services, sprayweather, weather
 from ..db import session_scope
 from ..models import Capture, Card, Detection, Event, Track, Trap, utcnow
 from ..settings import get_settings
 from . import track as trk
-from .classify import crop, make_classifier
+from .classify import NOT_FOR_A_MOTH_HEAD, crop, make_classifier, moth_only
 from .detect import card_outline, in_mask, make_detector, photo_quality
 
 log = logging.getLogger(__name__)
@@ -106,8 +106,18 @@ class Pipeline:
         return {"path": path, "boxes": boxes, "info": info, "quality": quality, "size": (w, h), "probs": None}
 
     def _classify(self, found: dict) -> list:
+        """Class probabilities per box. A moth-only head (classify.moth_only) sees only the boxes the detector
+        called moth; a box it called other_insect or debris keeps that call as probability 1, since that head has
+        nothing to weigh it against (a reviewer can still change it). Neither is counted as a target moth."""
+        boxes = found["boxes"]
+        to_head = [i for i, b in enumerate(boxes)
+                   if not (moth_only(self.classifier) and b.label in NOT_FOR_A_MOTH_HEAD)]
         with Image.open(found["path"]) as img:
-            return self.classifier.classify([crop(img, b) for b in found["boxes"]])
+            probs = self.classifier.classify([crop(img, boxes[i]) for i in to_head]) if to_head else []
+        out: list = [{b.label: 1.0} for b in boxes]
+        for i, p in zip(to_head, probs):
+            out[i] = p
+        return out
 
     def analyse(self, db: Session, cap: Capture) -> dict:
         """Detection and classification, the slow part, ahead of process(). Reads only, so it can run
@@ -272,7 +282,7 @@ def _keep_liner_if_unchanged(db: Session, cap: Capture, boxes: list[trk.Rect]) -
                                          "(battery swap or accidental button press?)")
 
 
-CARD_FULL_DETECTIONS = 60  # beyond this, accuracy drops and the liner should be swapped
+CARD_FULL_DETECTIONS = services.CARD_FULL_DETECTIONS
 
 
 def _event_once(db: Session, cap: Capture, kind: str, payload: dict) -> None:
@@ -340,12 +350,69 @@ def fill_weather() -> int:
         return 0
 
 
+DAILY_WEATHER_EVERY_S = 6 * 3600  # Open-Meteo's daily history and forecast for each place with traps
+
+
+def refresh_daily_weather() -> int:
+    """Each trap place's daily highs and lows: the history once, then the last week and the forecast; and the
+    nearest NEWA station's days, for the second line on the chart."""
+    n = 0
+    for name, job in (("daily weather", daily_weather.refresh), ("NEWA station", newa.refresh),
+                      ("spray weather", sprayweather.refresh), ("dusk temperatures", dusk.refresh)):
+        try:
+            with session_scope() as db:
+                n += job(db)
+        except Exception:
+            log.exception("%s refresh failed", name)
+    return n
+
+
+ALERTS_EVERY_S = 900  # how often the traps are looked over for alerts (alerts.py)
+
+
+def check_alerts() -> int:
+    """New alerts: each thing once, however often this runs. Then the emails that are due."""
+    try:
+        with session_scope() as db:
+            n = sum(not a.quiet for a in alerts.check(db))
+    except Exception:
+        log.exception("alert check failed")
+        return 0
+    try:  # then email anyone whose time has come (a separate step: a mail problem mustn't lose new alerts)
+        with session_scope() as db:
+            if sent := alert_mail.send_due(db):
+                log.info("%d alert emails sent", sent)
+    except Exception:
+        log.exception("alert email failed")
+    try:  # and push each phone its new alerts
+        with session_scope() as db:
+            if sent := push.send_due(db):
+                log.info("%d push alerts sent", sent)
+    except Exception:
+        log.exception("push alerts failed")
+    try:  # and on Monday morning, each farm's weekly report
+        with session_scope() as db:
+            if sent := report.send_due(db):
+                log.info("%d weekly reports sent", sent)
+    except Exception:
+        log.exception("weekly report failed")
+    return n
+
+
 def run_forever(stop_flag=None) -> None:
     pipeline = Pipeline()
     log.info("worker started (%s)", pipeline.version)
     poll = get_settings().worker_poll_s
-    weather_at = 0.0
+    weather_at = daily_at = alerts_at = 0.0
     while not (stop_flag and stop_flag.is_set()):
+        if not alerts_at or time.monotonic() - alerts_at >= ALERTS_EVERY_S:
+            alerts_at = time.monotonic()
+            if n := check_alerts():
+                log.info("%d new alerts", n)
+        if not daily_at or time.monotonic() - daily_at >= DAILY_WEATHER_EVERY_S:
+            daily_at = time.monotonic()
+            if n := refresh_daily_weather():
+                log.info("daily weather: %d days stored", n)
         if time.monotonic() - weather_at >= WEATHER_EVERY_S:
             weather_at = time.monotonic()
             if n := fill_weather():

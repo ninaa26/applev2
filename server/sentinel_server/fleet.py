@@ -222,19 +222,20 @@ def hub_pairing(db: Session, hub: Trap, waiting: list, handed: list) -> dict[str
     return out
 
 
-def waiting_cameras(db: Session) -> list[PendingCamera]:
-    return list(db.scalars(select(PendingCamera).where(
-        PendingCamera.trap_id.is_(None), PendingCamera.last_seen_at >= utcnow() - PENDING_FOR).order_by(PendingCamera.first_seen_at)))
+def waiting_cameras(db: Session, farms: services.Farms = None) -> list[PendingCamera]:
+    """Cameras asking to be added through one of these farms' hubs."""
+    q = select(PendingCamera).where(PendingCamera.trap_id.is_(None), PendingCamera.last_seen_at >= utcnow() - PENDING_FOR)
+    if farms is not None:
+        q = q.join(Trap, PendingCamera.hub_id == Trap.id).where(Trap.farm_id.in_(farms))
+    return list(db.scalars(q.order_by(PendingCamera.first_seen_at)))
 
 
-def add_waiting_camera(db: Session, code: str, secret: str, trap_id: str, name: str = "", block: str = "",
-                       lure: str = "CM") -> Trap:
-    """Add a camera that is waiting near a hub, with the secret from its sticker. Its key goes to the camera
-    through the hub, sealed with that secret. An existing camera's id pairs that camera again (a new key,
-    and the hub it is near now), keeping its photos and counts."""
+def _waiting_with_secret(db: Session, code: str, secret: str, farms: services.Farms) -> tuple[PendingCamera, bytes]:
+    """The waiting camera with this code near one of these farms' hubs, if the secret is the one on its sticker;
+    with the pairing key to seal its trap key."""
     code = normalise_code(code)
     row = db.get(PendingCamera, code)
-    if row is None or row.trap_id is not None:
+    if row is None or row.trap_id is not None or row not in waiting_cameras(db, farms):
         raise ValueError(f"no camera {code} is waiting to be added")
     secret = normalise_code(secret)
     if not CAMERA_SECRET.fullmatch(secret):
@@ -242,21 +243,42 @@ def add_waiting_camera(db: Session, code: str, secret: str, trap_id: str, name: 
     k = pairing_key(code, secret)
     if not hmac.compare_digest(pairing_proof(k), row.proof):
         raise ValueError(f"that secret isn't the one camera {code} has: check the sticker")
-    trap = db.get(Trap, trap_id)
-    if trap is None:
-        key = services.create_trap(db, trap_id, name, block, lure, kind="esp32", hub_id=row.hub_id)
-        trap = db.get_one(Trap, trap_id)  # create_trap just added it
-    elif trap.kind == "esp32" and trap.retired_at is None:
-        hub = db.get(Trap, row.hub_id)
-        if hub is None or hub.retired_at is not None or hub.kind not in services.HUB_KINDS:
-            raise ValueError(f"hub {row.hub_id} is not in the orchard")
-        key = services.new_api_key()
-        trap.api_key_hash, trap.hub_id = services.hash_key(key), row.hub_id
-        db.add(Event(trap_id=trap.id, kind="trap_changed", payload={"note": f"paired again, near hub {row.hub_id}"}))
-    else:
-        raise ValueError(f"{trap_id} is already a trap that isn't an ESP32 camera in the orchard")
-    row.trap_id, row.key_hash, row.sealed = trap_id, trap.api_key_hash, json.dumps(seal_key(k, trap_id, key))
+    return row, k
+
+
+def _hand_over(row: PendingCamera, trap: Trap, k: bytes, key: str) -> None:
+    """Leave the camera's key for its hub, sealed: only the camera, with the secret, can open it."""
+    row.trap_id, row.key_hash, row.sealed = trap.id, trap.api_key_hash, json.dumps(seal_key(k, trap.id, key))
+
+
+def add_waiting_camera(db: Session, code: str, secret: str, trap_id: str, name: str = "", block: str = "",
+                       lure: str = "CM", farms: services.Farms = None) -> Trap:
+    """Add a camera that is waiting near one of these farms' hubs, with the secret from its sticker. Its key goes
+    to the camera through the hub, sealed with that secret."""
+    row, k = _waiting_with_secret(db, code, secret, farms)
+    key = services.create_trap(db, trap_id, name, block, lure, kind="esp32", hub_id=row.hub_id)
+    trap = db.get_one(Trap, trap_id)  # create_trap just added it
+    _hand_over(row, trap, k, key)
     trap.firmware_version = row.fw or None
+    return trap
+
+
+def swap_waiting_camera(db: Session, code: str, secret: str, trap: Trap, farms: services.Farms = None) -> Trap:
+    """A camera waiting near a hub takes the place of a trap's camera (dead, or one whose key stopped when its
+    hub was removed): the trap keeps its id, name, catches and biofix, and the camera gets a new key through its
+    hub, sealed with the secret on its sticker (the old key stops working)."""
+    row, k = _waiting_with_secret(db, code, secret, farms)
+    if trap.kind != "esp32" or trap.retired_at is not None:
+        raise ValueError("Only an ESP32 camera in the orchard can be swapped for a new one.")
+    hub = db.get(Trap, row.hub_id)
+    if hub is None or hub.farm_id != trap.farm_id:
+        raise ValueError("The new camera is near another farm's hub.")
+    key = services.new_api_key()
+    trap.api_key_hash = services.hash_key(key)
+    trap.hub_id, trap.firmware_version, trap.firmware_target = row.hub_id, row.fw or None, None
+    _hand_over(row, trap, k, key)
+    db.add(Event(trap_id=trap.id, kind="camera_swapped", payload={"note": f"new camera {row.code} via {row.hub_id}"}))
+    db.flush()
     return trap
 
 
@@ -272,13 +294,13 @@ def new_hub_code() -> str:
 
 
 def add_hub_with_code(db: Session, code: str, trap_id: str, name: str = "", block: str = "",
-                      lat: float | None = None, lon: float | None = None) -> Trap:
+                      lat: float | None = None, lon: float | None = None, farm_id: int | None = None) -> Trap:
     code = normalise_code(code)
     if not HUB_CODE.fullmatch(code):
         raise ValueError("a hub's pairing code is 10 letters and digits, as on its sticker (e.g. K7QM-3XTP9R)")
     if db.get(HubClaim, code) is not None:
         raise ValueError("that pairing code is already in use")
-    key = services.create_trap(db, trap_id, name, block, kind="hub", lat=lat, lon=lon)
+    key = services.create_trap(db, trap_id, name, block, kind="hub", lat=lat, lon=lon, farm_id=farm_id)
     db.add(HubClaim(code=code, trap_id=trap_id, api_key=key))
     db.flush()
     return db.get_one(Trap, trap_id)  # create_trap just added it

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% set nav = 'overview' %}
+{% block title %}Liners, {{ trap.name or trap.id }} · Apple Pi{% endblock %}
+{% block main %}
+<header class="ap-pagehead">
+  <div>
+    <a class="ap-back" href="/traps/{{ trap.id }}#liner">{{ trap.name or trap.id }}</a>
+    <h1 class="ap-title">Liners</h1>
+    <p class="ap-lead">Every sticky liner this trap has had, newest first. Each is counted against the lure that was in with it. Open one to watch it fill up, a day at a time.</p>
+  </div>
+</header>
+{% if liners %}
+<div class="ap-card"><div class="ap-tablewrap"><table class="ap-table stack">
+  <thead><tr><th>Liner</th><th>In</th><th>Out</th><th>Lure</th><th class="num">Its pest</th><th class="num">All moths</th><th>Last photo</th></tr></thead>
+  <tbody>
+  {% for l in liners %}
+  <tr>
+    <td><a class="name" href="/traps/{{ trap.id }}/liners/{{ l.card.id }}">Liner {{ l.number }}</a><span class="sub">{{ l.photos }} photo{{ 's' if l.photos != 1 }}{% if l.card.note %} · {{ l.card.note }}{% endif %}</span></td>
+    <td data-label="In">{{ l.start|local('%b %-d, %Y') }}</td>
+    <td data-label="Out">{% if l.end %}{{ l.end|local('%b %-d') }} <span class="ap-caption">({{ l.days }} days)</span>{% else %}<span class="ap-badge ok">In the trap</span>{% endif %}</td>
+    <td data-label="Lure"><span class="ap-sp"><i class="ap-dot sp-{{ l.lure }}"></i>{{ SPECIES_LABELS.get(l.lure, l.lure) }}</span></td>
+    <td class="num" data-label="Its pest">{{ l.pest }}</td>
+    <td class="num" data-label="All moths">{{ l.all_moths }}</td>
+    <td data-label="Last photo">{% if l.last %}<a class="ap-liner-thumb" href="/captures/{{ l.last.id }}"><img src="/media/{{ l.last.image_path }}" alt="Last photo of liner {{ l.number }}, {{ l.last.captured_at|local('%b %-d') }}" loading="lazy"></a>{% else %}<span class="ap-muted">none</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div></div>
+{% else %}<div class="ap-card ap-empty"><h2 class="ap-subheading">No liners recorded for this trap yet</h2></div>{% endif %}
+{% endblock %}

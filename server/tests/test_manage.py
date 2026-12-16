@@ -91,10 +91,10 @@ def test_orchard_view_and_each_traps_photos():
             assert _upload(client, k2, "T2", f"p{i:02d}", start + timedelta(hours=i)).status_code == 201
         _upload(client, k1, "T1", "h1")
         page = client.get("/").text
-        assert "whole orchard" in page and "2 of 2 traps reporting" in page and "ESP32 via T1" in page
+        assert "Whole orchard" in page and "2 of 2 traps reporting" in page and "ESP32 via T1" in page
 
         photos = client.get("/traps/T2/photos").text
-        assert "50 photos" in photos and photos.count('class="gallery"') == 1
+        assert "50 photos" in photos and photos.count('class="ap-thumbs"') == 1
         assert len(re.findall(r'href="/captures/\d+"', photos)) == 48 and "page 1 of 2" in photos
         older = client.get("/traps/T2/photos?page=2").text
         assert len(re.findall(r'href="/captures/\d+"', older)) == 2
@@ -198,7 +198,7 @@ def test_error_status_says_why_on_hover_and_links_to_the_photo():
         with session_scope() as db:
             cap = db.query(Capture).filter_by(trap_id="T2").one()
             cap.status, cap.error, cap_id = "failed", "photo not used: no liner grid found", cap.id
-        link = f'<a class="pill error" href="/captures/{cap_id}" title="Newest photo failed: photo not used: no liner grid found">Error'
+        link = f'<a class="ap-badge warn" href="/captures/{cap_id}" title="Newest photo failed: photo not used: no liner grid found">Error'
         for url in ("/", "/traps/T2", "/traps/T1", "/manage"):
             assert link in client.get(url).text, url
 
@@ -210,7 +210,7 @@ def test_overview_shows_a_hub_before_any_camera_is_added():
         _add(client, trap_id="T1", kind="hub", name="Fieldhouse hub")
         page = client.get("/").text
     assert "No cameras yet" in page
-    assert "<h2>Hubs</h2>" in page and "Fieldhouse hub" in page and "0 cameras" in page
+    assert '>Hubs</h2>' in page and "Fieldhouse hub" in page and "0 cameras" in page
 
 
 def test_stylesheet_url_changes_with_its_contents():

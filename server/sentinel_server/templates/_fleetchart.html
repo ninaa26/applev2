@@ -1,0 +1,20 @@
+{# A camera's 30-day health chart (fleetchart.py): one drawing at one width, a line or bars. #}
+{% macro health_svg(g, id) -%}
+<svg class="ap-tchart{{ ' narrow' if g.narrow else ' wide' }} ap-hchart" viewBox="0 0 {{ g.width }} {{ g.height }}" width="100%" role="img" aria-labelledby="{{ id }}-{{ g.width }}" font-family="Hanken Grotesk, -apple-system, Segoe UI, sans-serif">
+  <title id="{{ id }}-{{ g.width }}">{{ g.title }}, last 30 days. Every number is listed under the chart.</title>
+  {% for t in g.yticks %}<line class="hc-grid" x1="{{ g.left }}" x2="{{ g.left + g.plot_w }}" y1="{{ '%.1f'|format(t.y) }}" y2="{{ '%.1f'|format(t.y) }}"/><text class="hc-axis" x="{{ g.left - 5 }}" y="{{ '%.1f'|format(t.y + 4) }}" text-anchor="end">{{ t.text }}</text>{% endfor %}
+  <text class="hc-axis" x="{{ g.left - 5 }}" y="{{ g.top - 12 }}" text-anchor="end">{{ g.unit }}</text>
+  {% for l in g.lines %}<line class="hc-ref {{ l.kind }}" x1="{{ g.left }}" x2="{{ g.left + g.plot_w }}" y1="{{ '%.1f'|format(l.y) }}" y2="{{ '%.1f'|format(l.y) }}"/><text class="hc-ref-t {{ l.kind }}" x="{{ g.left + g.plot_w - 2 }}" y="{{ '%.1f'|format(l.y - 4) }}" text-anchor="end">{{ l.text }}</text>{% endfor %}
+  {% if g.kind == 'bars' %}
+    {% for b in g.bars %}{% if b.due %}<g><title>{{ b.text }}</title>
+      <rect class="hc-due{{ ' short' if b.short }}" x="{{ '%.1f'|format(b.x) }}" y="{{ '%.1f'|format(b.y_due) }}" width="{{ '%.1f'|format(b.w) }}" height="{{ '%.1f'|format(g.base_y - b.y_due) }}"/>
+      {% if b.got %}<rect class="hc-got" x="{{ '%.1f'|format(b.x) }}" y="{{ '%.1f'|format(b.y_got) }}" width="{{ '%.1f'|format(b.w) }}" height="{{ '%.1f'|format(g.base_y - b.y_got) }}"/>{% endif %}</g>{% endif %}{% endfor %}
+  {% else %}
+    {% if g.path %}<path class="hc-line" d="{{ g.path }}"/>{% endif %}
+    {% for d in g.dots %}<circle class="hc-dot" cx="{{ '%.1f'|format(d.x) }}" cy="{{ '%.1f'|format(d.y) }}" r="{{ 2 if g.narrow else 2.5 }}"><title>{{ d.text }}</title></circle>{% endfor %}
+  {% endif %}
+  {% if g.empty %}<text class="hc-axis" x="{{ g.left + g.plot_w / 2 }}" y="{{ g.top + g.plot_h / 2 }}" text-anchor="middle">No readings</text>{% endif %}
+  <line class="hc-base" x1="{{ g.left }}" x2="{{ g.left + g.plot_w }}" y1="{{ g.base_y }}" y2="{{ g.base_y }}"/>
+  {% for l in g.xlabels %}<text class="hc-axis" x="{{ '%.1f'|format(l.x) }}" y="{{ g.base_y + 16 }}" text-anchor="middle">{{ l.text }}</text>{% endfor %}
+</svg>
+{%- endmacro %}
