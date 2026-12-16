@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import select
 
-from sentinel_server import auth, services
+from sentinel_server import auth, fleet, services
 from sentinel_server.app import create_app
 from sentinel_server.db import session_scope
 from sentinel_server.models import (
@@ -27,6 +27,7 @@ from sentinel_server.models import (
 )
 
 PASSWORD = "correct horse battery"
+SECRET = "K7QM3XTP9RWAB2CD"  # the waiting cameras' sticker secret
 
 
 def _jpeg() -> bytes:
@@ -45,7 +46,8 @@ def _farm(client: TestClient, db_farm: str, owner: str, prefix: str) -> dict:
         key = services.create_trap(db, f"{prefix}-cam-trap", "Camera", f"Block {prefix}", lure="CM", kind="esp32",
                                    hub_id=f"{prefix}H", farm_id=farm_id)
         block_id = db.get_one(Trap, f"{prefix}-cam-trap").block_id
-        db.add(PendingCamera(code=f"{prefix}0000"[:6], hub_id=f"{prefix}H"))
+        code = f"{prefix}0000"[:6]
+        db.add(PendingCamera(code=code, hub_id=f"{prefix}H", proof=fleet.pairing_proof(fleet.pairing_key(code, SECRET))))
         auth.invite(db, farm_id, f"new-{prefix}@farm.test", "scout")
         invite_id = db.scalar(select(Invite.id).where(Invite.farm_id == farm_id))
     meta = {"capture_uid": f"{prefix}1", "trap_id": f"{prefix}-cam-trap", "captured_at": datetime.now(UTC).isoformat()}
@@ -129,9 +131,9 @@ def test_two_farms_never_see_each_others_traps(two_farms):
         # a camera can't be put on the other farm's hub, nor a waiting camera taken from it
         r = client.post("/manage/traps", data={"csrf": csrf, "trap_id": "B9", "kind": "esp32", "hub_id": a["hub_id"]})
         assert r.status_code == 422
-        r = client.post(f"/manage/waiting/{a['code']}", data={"csrf": csrf, "trap_id": "B9"})
+        r = client.post(f"/manage/waiting/{a['code']}", data={"csrf": csrf, "trap_id": "B9", "secret": SECRET})
         assert r.status_code == 422
-        r = client.post(f"/manage/waiting/{a['code']}/swap", data={"csrf": csrf, "trap_id": b["trap_id"]})
+        r = client.post(f"/manage/waiting/{a['code']}/swap", data={"csrf": csrf, "trap_id": b["trap_id"], "secret": SECRET})
         assert r.status_code == 422 and "is waiting to be added" in r.text  # nor swapped into one of B's traps
         # "all" sends firmware to this farm's cameras only
         client.post("/manage/firmware/target", data={"csrf": csrf, "version": "", "trap_id": "all"})
@@ -152,7 +154,7 @@ def test_new_traps_go_on_the_farm_being_looked_at(two_farms):
         assert client.post("/manage/traps", data={"csrf": csrf, "trap_id": "B5", "kind": "esp32",
                                                   "hub_id": b["hub_id"]}).status_code == 200
         assert client.post("/manage/traps", data={"csrf": csrf, "trap_id": "B6", "kind": "hub"}).status_code == 200
-        assert client.post(f"/manage/waiting/{b['code']}", data={"csrf": csrf, "trap_id": "B7"}).status_code == 200
+        assert client.post(f"/manage/waiting/{b['code']}", data={"csrf": csrf, "trap_id": "B7", "secret": SECRET}).status_code == 200
     with session_scope() as db:
         assert {t: db.get_one(Trap, t).farm_id for t in ("B5", "B6", "B7")} == dict.fromkeys(("B5", "B6", "B7"), b["farm_id"])
 

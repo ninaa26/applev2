@@ -210,6 +210,7 @@ EVENT_LABELS = {
     "card_full": "Liner is getting full", "card_old": "Liner is old", "glare": "Glare on the liner",
     "trap_added": "Trap added", "trap_changed": "Trap changed", "trap_removed": "Trap taken out", "trap_restored": "Trap put back",
     "firmware_asked": "Camera update sent", "firmware_updated": "Camera updated",
+    "key_stopped": "Key stopped: its hub was removed, so the camera pairs again",
     "biofix_set": "Biofix set", "location_set": "Location set", "photo_asked": "Photo asked for",
     "key_replaced": "New key made", "person_invited": "Invited", "person_joined": "Joined the farm",
     "invite_cancelled": "Invite cancelled", "role_changed": "Role changed", "person_removed": "Taken off the farm",
@@ -1945,11 +1946,12 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return RedirectResponse(f"/setup/wait/{trap.id}", status_code=303)
 
     @app.post("/setup/camera", response_class=HTMLResponse)
-    def setup_camera(request: Request, code: str = Form(""), name: str = Form(""), block: str = Form(""),
-                     lure: str = Form("CM"), db: Session = Depends(get_session), v: auth.Viewer = need("manage")):
+    def setup_camera(request: Request, code: str = Form(""), secret: str = Form(""), name: str = Form(""),
+                     block: str = Form(""), lure: str = Form("CM"), db: Session = Depends(get_session),
+                     v: auth.Viewer = need("manage")):
         try:
-            trap = fleet.add_waiting_camera(db, code, services.next_trap_id(db), name.strip()[:120], block.strip()[:120],
-                                            lure, farms=v.farms)
+            trap = fleet.add_waiting_camera(db, code, secret, services.next_trap_id(db), name.strip()[:120],
+                                            block.strip()[:120], lure, farms=v.farms)
         except ValueError as e:
             return setup_page(request, db, "camera", error=str(e).capitalize() + ".", status_code=422)
         return RedirectResponse(f"/setup/place/{trap.id}", status_code=303)
@@ -2003,24 +2005,26 @@ def create_app(start_worker: bool = False) -> FastAPI:
         return manage_page(request, db, new_key={"trap": db.get(Trap, trap_id.strip()), "key": key, "why": "added"})
 
     @app.post("/manage/waiting/{code}", response_class=HTMLResponse)
-    def manage_add_waiting(code: str, request: Request, trap_id: str = Form(...), name: str = Form(default=""),
-                           block: str = Form(default=""), lure: str = Form(default="CM"), db: Session = Depends(get_session),
-                           v: auth.Viewer = need("manage")):
-        """Add a camera that powered on near a hub and is waiting: its key goes to the camera through the hub."""
+    def manage_add_waiting(code: str, request: Request, trap_id: str = Form(...), secret: str = Form(default=""),
+                           name: str = Form(default=""), block: str = Form(default=""), lure: str = Form(default="CM"),
+                           db: Session = Depends(get_session), v: auth.Viewer = need("manage")):
+        """Add a camera that powered on near a hub and is waiting, with the secret on its sticker: its key goes to
+        the camera through the hub, sealed with that secret."""
         try:
-            trap = fleet.add_waiting_camera(db, code, trap_id.strip(), name.strip()[:120], block.strip()[:120], lure,
-                                            farms=v.farms)
+            trap = fleet.add_waiting_camera(db, code, secret, trap_id.strip(), name.strip()[:120], block.strip()[:120],
+                                            lure, farms=v.farms)
         except ValueError as e:
             return manage_page(request, db, error=str(e), status_code=422)
         return manage_page(request, db, new_key={"trap": trap, "key": None, "why": "paired"})
 
     @app.post("/manage/waiting/{code}/swap", response_class=HTMLResponse)
-    def manage_swap_waiting(code: str, request: Request, trap_id: str = Form(...), db: Session = Depends(get_session),
-                            v: auth.Viewer = need("manage")):
-        """A waiting camera takes the place of a trap's dead one; the trap keeps its name, catches and biofix."""
+    def manage_swap_waiting(code: str, request: Request, trap_id: str = Form(...), secret: str = Form(default=""),
+                            db: Session = Depends(get_session), v: auth.Viewer = need("manage")):
+        """A waiting camera takes the place of a trap's camera (dead, or its key stopped with its hub), with the
+        secret on its sticker; the trap keeps its name, catches and biofix."""
         trap = own_trap(db, request, trap_id)
         try:
-            fleet.swap_waiting_camera(db, code, trap, farms=v.farms)
+            fleet.swap_waiting_camera(db, code, secret, trap, farms=v.farms)
         except ValueError as e:
             return manage_page(request, db, error=str(e), status_code=422)
         return manage_page(request, db, new_key={"trap": trap, "key": None, "why": "paired"})

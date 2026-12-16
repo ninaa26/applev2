@@ -59,6 +59,10 @@
         <input name="code" id="code" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8"
                placeholder="7F3A2C" pattern="[0-9A-Fa-f]{6}" aria-describedby="code-help">
         <small id="code-help">6 letters and digits. It has to match a camera shown above.</small></label>
+      <label class="ap-field"><span>Secret, under the code on the sticker</span>
+        <input name="secret" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24"
+               placeholder="K7QM-3XTP-9RWA-B2CD" aria-describedby="secret-help">
+        <small id="secret-help">16 letters and digits. Only this camera knows it, so its key can only go to it.</small></label>
       <label class="ap-field"><span>Name</span><input name="name" placeholder="Row 4, east end" maxlength="120"></label>
       <label class="ap-field"><span>Block</span><input name="block" list="block-names" placeholder="Block A" maxlength="120" autocomplete="off"></label>
       <label class="ap-field"><span>Lure</span>
@@ -69,13 +73,14 @@
   </section>
   <aside class="span-5 ap-card ap-stack" style="gap:var(--space-3)">
     <h2 class="ap-subheading">Where the code is</h2>
-    <svg class="ap-illo" viewBox="0 0 240 150" role="img" aria-label="The camera drawer, with a sticker on its side showing a code such as 7F3A2C">
+    <svg class="ap-illo" viewBox="0 0 240 150" role="img" aria-label="The camera drawer, with a sticker on its side showing a code such as 7F3A2C and a secret under it">
       <path d="M40 40 h160 v80 h-160 z" fill="none" stroke="currentColor" stroke-width="2"/>
       <circle cx="120" cy="40" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
-      <rect x="78" y="66" width="84" height="36" rx="5" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
-      <text x="120" y="90" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" fill="currentColor">7F3A2C</text>
+      <rect x="58" y="60" width="124" height="50" rx="5" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+      <text x="120" y="81" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" fill="currentColor">7F3A2C</text>
+      <text x="120" y="100" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="currentColor">K7QM-3XTP-9RWA-B2CD</text>
     </svg>
-    <p class="ap-caption">On the side of the camera's drawer: the last 6 characters of the board's network address.</p>
+    <p class="ap-caption">On the side of the camera's drawer: the code (the last 6 characters of the board's network address), and under it the camera's secret.</p>
   </aside>
   {% endif %}
 

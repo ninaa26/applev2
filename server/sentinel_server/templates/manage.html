@@ -58,10 +58,11 @@ server_url = "{{ server_url }}"</pre>
 {% if waiting %}
 <section class="ap-card accent ap-stack" style="gap:var(--space-4)">
   <div><h2 class="ap-subheading">New cameras waiting</h2>
-  <p class="ap-caption">These cameras were switched on near a hub and are asking to be added. Match the code with the sticker on the camera.</p></div>
+  <p class="ap-caption">These cameras were switched on near a hub and are asking to be added. Match the code with the sticker on the camera, and type in the secret printed after it.</p></div>
   {% for w in waiting %}
   <form class="ap-form" method="post" action="/manage/waiting/{{ w.code }}">{{ csrf_field }}
     <div class="wide"><span class="ap-code">{{ w.code }}</span> <span class="ap-caption">near hub {{ w.hub_id }}{% if w.rssi is not none %}, signal {{ w.rssi }} dBm{% endif %}, first seen {{ w.first_seen_at|ago }}</span></div>
+    <label class="ap-field"><span>Secret</span><input name="secret" placeholder="On its sticker" required maxlength="24" autocomplete="off" spellcheck="false"></label>
     <label class="ap-field"><span>Trap id</span><input name="trap_id" value="{{ suggest_id }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" maxlength="32"></label>
     <label class="ap-field"><span>Name</span><input name="name" placeholder="Row 4, east end" maxlength="120"></label>
     <label class="ap-field"><span>Block</span><input name="block" list="block-names" placeholder="Block A" maxlength="120" autocomplete="off"></label>
@@ -72,8 +73,9 @@ server_url = "{{ server_url }}"</pre>
   {% set swappable = traps|selectattr('kind', 'equalto', 'esp32')|rejectattr('retired_at')|list %}
   {% if swappable %}
   <form class="ap-inline ap-swap" method="post" action="/manage/waiting/{{ w.code }}/swap">{{ csrf_field }}
-    <span class="ap-caption">Or put {{ w.code }} in place of a dead camera; the trap keeps its name, catches and biofix:</span>
+    <span class="ap-caption">Or put {{ w.code }} in place of a dead camera, or one whose key stopped with its hub; the trap keeps its name, catches and biofix:</span>
     <select name="trap_id" aria-label="Trap whose camera {{ w.code }} replaces">{% for t in swappable %}<option value="{{ t.id }}">{{ t.name or t.id }} ({{ t.id }}){% if health[t.id].state == 'offline' %}, offline{% endif %}</option>{% endfor %}</select>
+    <input name="secret" placeholder="Secret, on its sticker" aria-label="Secret on camera {{ w.code }}'s sticker" required maxlength="24" autocomplete="off" spellcheck="false">
     <button class="ap-btn sm" type="submit" onclick="return confirm('Swap in camera {{ w.code }}? The old camera\'s key stops working.')">Swap in</button>
   </form>
   {% endif %}
@@ -179,7 +181,7 @@ server_url = "{{ server_url }}"</pre>
         <form method="post" action="/manage/traps/{{ t.id }}/restore">{{ csrf_field }}<button type="submit" class="ap-btn sm">Put back</button></form>
         {% else %}
         <form method="post" action="/manage/traps/{{ t.id }}/new-key" onsubmit="return confirm('Give {{ t.id }} a new key? The old one stops working until the device has the new one.')">{{ csrf_field }}<button type="submit" class="ap-btn sm">New key</button></form>
-        <form method="post" action="/manage/traps/{{ t.id }}/remove" onsubmit="return confirm('Remove {{ t.id }} from the orchard? Its photos and counts are kept; it can be put back later.')">{{ csrf_field }}<button type="submit" class="ap-btn sm danger">Remove</button></form>
+        <form method="post" action="/manage/traps/{{ t.id }}/remove" onsubmit="return confirm('Remove {{ t.id }} from the orchard? Its photos and counts are kept; it can be put back later.{% if t.kind in ("hub", "pi") %} Its cameras\' keys stop too: each pairs again, and is added again here with its sticker.{% endif %}')">{{ csrf_field }}<button type="submit" class="ap-btn sm danger">Remove</button></form>
         {% endif %}
       </td>
     </tr>

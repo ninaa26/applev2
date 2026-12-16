@@ -1,16 +1,18 @@
 """Swapping a dead camera while keeping the trap, starred traps, and the pre-season list."""
+import json
 import re
 from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from sentinel_server import auth, services
+from sentinel_server import auth, fleet, services
 from sentinel_server.app import create_app
 from sentinel_server.db import session_scope
 from sentinel_server.models import Capture, Event, PendingCamera, Trap, utcnow
 
 PASSWORD = "correct horse battery"
+SECRET = "K7QM3XTP9RWAB2CD"  # on the waiting camera's sticker
 
 
 def _setup() -> None:
@@ -27,7 +29,8 @@ def _setup() -> None:
                        image_path="x.jpg", battery_v=3.41, status="processed"))
         services.start_new_card(db, "T2")
         services.record_lure(db, db.get_one(Trap, "T2"), "OFM", "1X", services.local_date(utcnow()))
-        db.add(PendingCamera(code="ABC123", hub_id="H1", fw="1.5.0", first_seen_at=utcnow(), last_seen_at=utcnow()))
+        db.add(PendingCamera(code="ABC123", hub_id="H1", fw="1.5.0", first_seen_at=utcnow(), last_seen_at=utcnow(),
+                             proof=fleet.pairing_proof(fleet.pairing_key("ABC123", SECRET))))
 
 
 def _login(client: TestClient, email: str) -> str:
@@ -42,9 +45,11 @@ def test_a_new_camera_takes_a_dead_one_s_place():
     with TestClient(create_app()) as client:
         csrf = _login(client, "owner@farm.test")
         assert "in place of a dead camera" in client.get("/manage").text
-        r = client.post("/manage/waiting/ABC123/swap", data={"csrf": csrf, "trap_id": "T1"})
+        wrong = client.post("/manage/waiting/ABC123/swap", data={"csrf": csrf, "trap_id": "T1", "secret": "K7QM3XTP9RWAB2CE"})
+        assert wrong.status_code == 422 and "check the sticker" in wrong.text
+        r = client.post("/manage/waiting/ABC123/swap", data={"csrf": csrf, "trap_id": "T1", "secret": SECRET})
         assert r.status_code == 200 and "T1 added" in r.text
-        assert client.post("/manage/waiting/ABC123/swap", data={"csrf": csrf, "trap_id": "T2"}).status_code == 422
+        assert client.post("/manage/waiting/ABC123/swap", data={"csrf": csrf, "trap_id": "T2", "secret": SECRET}).status_code == 422
         assert client.post("/manage/waiting/ZZZ999/swap", data={"csrf": csrf, "trap_id": "H1"}).status_code == 422
         assert "Camera swapped" in client.get("/traps/T1").text
     with session_scope() as db:
@@ -52,7 +57,9 @@ def test_a_new_camera_takes_a_dead_one_s_place():
         assert trap.api_key_hash != old_key and trap.firmware_version == "1.5.0"
         assert trap.biofix_date == date(2026, 5, 20) and trap.name == "North gate"  # kept
         row = db.get_one(PendingCamera, "ABC123")
-        assert row.trap_id == "T1" and services.hash_key(row.api_key) == trap.api_key_hash  # goes to the camera via H1
+        assert row.trap_id == "T1" and row.api_key is None  # goes to the camera via H1, sealed with its secret
+        key = fleet.open_key(fleet.pairing_key("ABC123", SECRET), "T1", json.loads(row.sealed))
+        assert services.hash_key(key) == trap.api_key_hash == row.key_hash
 
 
 def test_starred_traps_go_first_for_whoever_starred_them():

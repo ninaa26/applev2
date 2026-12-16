@@ -32,13 +32,17 @@ def test_a_hub_then_a_camera_step_by_step():
 
         key = client.post("/api/v1/hub/claim", json={"code": code}).json()["api_key"]
         hub = {"Authorization": f"Bearer {key}"}
-        client.post("/api/v1/hub/pairing", headers=hub, json={"waiting": [{"code": "7f3a2c", "rssi": -61}]})
+        k = fleet.pairing_key("7F3A2C", "K7QM3XTP9RWAB2CD")  # the camera's, from the secret on its sticker
+        client.post("/api/v1/hub/pairing", headers=hub,
+                    json={"waiting": [{"code": "7f3a2c", "rssi": -61, "proof": fleet.pairing_proof(k)}]})
         assert client.get(f"/setup/status/{hub_id}").json() == {"done": True, "text": "Heard from just now"}
 
         assert "Add a camera" in client.get("/setup").text  # a hub now, so it starts at the camera
         assert client.get("/setup/waiting").json() == [{"code": "7F3A2C", "hub": hub_id, "rssi": -61, "seen": "just now"}]
         assert client.post("/setup/camera", data={"code": "AAAAAA"}).status_code == 422
-        r = client.post("/setup/camera", data={"code": "7F3A2C", "name": "Row 4", "lure": "OFM"}, follow_redirects=False)
+        assert client.post("/setup/camera", data={"code": "7F3A2C", "secret": "K7QM3XTP9RWAB2CE"}).status_code == 422
+        r = client.post("/setup/camera", data={"code": "7F3A2C", "secret": "K7QM-3XTP-9RWA-B2CD", "name": "Row 4",
+                                               "lure": "OFM"}, follow_redirects=False)
         cam_id = r.headers["location"].rsplit("/", 1)[1]
         assert r.headers["location"] == f"/setup/place/{cam_id}"
         place = client.get(r.headers["location"]).text
@@ -48,7 +52,8 @@ def test_a_hub_then_a_camera_step_by_step():
         assert moved.headers["location"] == f"/setup/wait/{cam_id}"
         assert client.get(f"/setup/status/{cam_id}").json()["done"] is False
 
-        cam_key = client.post("/api/v1/hub/pairing", headers=hub, json={"waiting": []}).json()["assigned"]["7F3A2C"]["api_key"]
+        sealed = client.post("/api/v1/hub/pairing", headers=hub, json={"waiting": []}).json()["assigned"]["7F3A2C"]
+        cam_key = fleet.open_key(k, cam_id, sealed)
         meta = {"capture_uid": "first", "trap_id": cam_id, "captured_at": "2026-12-10T15:00:00+00:00"}
         client.post("/api/v1/captures", headers={"Authorization": f"Bearer {cam_key}"},
                     files={"image": ("first.jpg", _jpeg(), "image/jpeg")}, data={"meta": json.dumps(meta)})
